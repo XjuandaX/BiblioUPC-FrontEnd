@@ -1,0 +1,49 @@
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useToast } from '@/components/ui/Toast'
+
+/** Claves de caché centralizadas. Al cambiar de mock a API no se modifican. */
+export const qk = {
+  services: ['services'] as const,
+  resources: (q: string, t: string) => ['resources', q, t] as const,
+  activities: ['activities'] as const,
+  contents: ['contents'] as const,
+  published: ['published'] as const,
+  settings: ['settings'] as const,
+  users: ['users'] as const,
+  requests: (userId?: string) => ['requests', userId] as const,
+  trainingLines: (onlyActive?: boolean) => ['trainingLines', !!onlyActive] as const,
+  trainingRequests: ['trainingRequests'] as const,
+  topics: (onlyActive?: boolean) => ['topics', !!onlyActive] as const,
+  slots: (topicId: string, week: string) => ['slots', topicId, week] as const,
+  appointments: (filter?: object) => ['appointments', filter] as const,
+  spaces: ['spaces'] as const,
+  week: (spaceId: string, week: string) => ['week', spaceId, week] as const,
+  month: (spaceId: string, month: string) => ['month', spaceId, month] as const,
+  reservations: (filter?: object) => ['reservations', filter] as const,
+  blocks: ['blocks'] as const,
+  tablets: ['tablets'] as const,
+  stats: (filters: object) => ['stats', filters] as const,
+}
+
+export { useQuery }
+
+/**
+ * Mutación con aviso de éxito/error e invalidación de cachés.
+ * `invalidate` recibe prefijos de clave (p. ej. ['reservations', 'week']).
+ */
+export function useAction<TVars, TResult>(
+  fn: (vars: TVars) => Promise<TResult>,
+  opts: { success?: string | ((r: TResult) => string); invalidate?: string[]; onSuccess?: (r: TResult, vars: TVars) => void } = {},
+) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (result, vars) => {
+      opts.invalidate?.forEach((k) => qc.invalidateQueries({ queryKey: [k] as QueryKey }))
+      if (opts.success) toast(typeof opts.success === 'function' ? opts.success(result) : opts.success)
+      opts.onSuccess?.(result, vars)
+    },
+    onError: (e) => toast(e instanceof Error ? e.message : 'Ocurrió un error inesperado.', 'error'),
+  })
+}

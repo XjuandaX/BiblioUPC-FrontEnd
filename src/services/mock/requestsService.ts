@@ -1,0 +1,25 @@
+import type { IRequestsService } from '../contracts'
+import { clone, delay } from '@/utils/misc'
+import { db, syncRequest } from './db'
+
+export const requestsService: IRequestsService = {
+  async listForUser(userId) {
+    await delay()
+    return clone(db.requests.filter((r) => r.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+  },
+  async cancel(id) {
+    await delay()
+    const r = db.requests.find((x) => x.id === id)
+    if (!r) throw new Error('Solicitud no encontrada')
+    if (!['Pendiente', 'En revisión', 'Aprobada'].includes(r.status)) throw new Error('Esta solicitud ya no se puede cancelar.')
+    syncRequest(id, 'Cancelada', 'Cancelada por el usuario.')
+    // Refleja la cancelación en la entidad de origen.
+    const res = db.reservations.find((x) => x.id === id)
+    if (res) res.status = 'Cancelada'
+    const tr = db.trainingRequests.find((x) => x.id === id)
+    if (tr) tr.status = 'Cancelada'
+    const ap = db.appointments.find((x) => x.id === id)
+    if (ap) ap.status = 'Cancelada'
+    return clone(r)
+  },
+}

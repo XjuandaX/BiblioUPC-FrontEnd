@@ -1,0 +1,97 @@
+import { cn } from '@/utils/misc'
+import { fmt } from '@/utils/dates'
+import { Icon } from '@/components/ui/Icon'
+
+export type CellVariant = 'available' | 'selected' | 'occupied' | 'blocked' | 'closed'
+
+export interface GridCell {
+  variant: CellVariant
+  label?: string
+}
+
+const styles: Record<CellVariant, string> = {
+  available: 'bg-emerald-200/80 text-brand-900 hover:bg-emerald-300',
+  selected: 'bg-lime text-ink ring-2 ring-brand-700',
+  occupied: 'bg-ink text-white',
+  blocked: 'bg-amber-100 text-amber-800',
+  closed: 'bg-slate-100 text-slate-400',
+}
+
+const legend: { variant: CellVariant; label: string }[] = [
+  { variant: 'available', label: 'Disponible' },
+  { variant: 'selected', label: 'Seleccionado' },
+  { variant: 'occupied', label: 'Ocupado' },
+  { variant: 'blocked', label: 'Bloqueado' },
+  { variant: 'closed', label: 'No disponible' },
+]
+
+export function Legend({ only, labels }: { only?: CellVariant[]; labels?: Partial<Record<CellVariant, string>> }) {
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-tint px-4 py-3 text-xs font-semibold text-ink-soft">
+      <li className="font-bold uppercase tracking-wide">Convenciones:</li>
+      {legend.filter((l) => !only || only.includes(l.variant)).map((l) => (
+        <li key={l.variant} className="flex items-center gap-2">
+          <span className={cn('size-4 rounded', styles[l.variant])} /> {labels?.[l.variant] ?? l.label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function WeekNav({ label, onPrev, onNext, prevDisabled }: { label: string; onPrev: () => void; onNext: () => void; prevDisabled?: boolean }) {
+  return (
+    <div className="flex items-center gap-1 rounded-xl border border-line bg-white p-1">
+      <button type="button" aria-label="Semana anterior" onClick={onPrev} disabled={prevDisabled} className="grid size-9 place-items-center rounded-lg hover:bg-tint disabled:opacity-40"><Icon name="chevron-left" /></button>
+      <span className="min-w-44 px-2 text-center text-sm font-semibold">{label}</span>
+      <button type="button" aria-label="Semana siguiente" onClick={onNext} className="grid size-9 place-items-center rounded-lg hover:bg-tint"><Icon name="chevron-right" /></button>
+    </div>
+  )
+}
+
+interface Props {
+  days: string[] // ISO
+  rows: { key: string; label: string }[]
+  getCell: (day: string, rowKey: string) => GridCell
+  onSelect?: (day: string, rowKey: string) => void
+  /** Si es verdadero, solo las celdas "available" son interactivas. */
+  rowLabelWidth?: string
+}
+
+/** Cuadrícula semanal genérica (franjas × días). Se usa en asesorías y espacios. */
+export function WeekGrid({ days, rows, getCell, onSelect }: Props) {
+  return (
+    <div className="overflow-x-auto">
+      <div className="grid min-w-[34rem] gap-1.5" style={{ gridTemplateColumns: `5.5rem repeat(${days.length}, minmax(0, 1fr))` }} role="grid">
+        <div />
+        {days.map((d) => (
+          <div key={d} role="columnheader" className="rounded-lg bg-tint py-2 text-center text-xs font-bold capitalize text-ink-soft">
+            {fmt(d, 'EEE d')}
+          </div>
+        ))}
+        {rows.map((r) => (
+          <div key={r.key} className="contents" role="row">
+            <div className="flex items-center text-xs font-semibold text-ink-soft">{r.label}</div>
+            {days.map((d) => {
+              const cell = getCell(d, r.key)
+              const interactive = !!onSelect && (cell.variant === 'available' || cell.variant === 'selected')
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  role="gridcell"
+                  disabled={!interactive}
+                  aria-pressed={cell.variant === 'selected'}
+                  aria-label={`${fmt(d, "EEEE d 'de' MMMM")}, ${r.label}: ${cell.label ?? cell.variant}`}
+                  onClick={() => onSelect?.(d, r.key)}
+                  className={cn('flex h-11 items-center justify-center rounded-lg px-1 text-xs font-bold transition-colors disabled:cursor-default', styles[cell.variant])}
+                >
+                  {cell.variant === 'occupied' ? <Icon name="lock" size={13} /> : cell.label}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

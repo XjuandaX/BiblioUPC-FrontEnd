@@ -1,0 +1,99 @@
+import { useState } from 'react'
+import type { SpaceBlock } from '@/types'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Card, CardHeading } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { StatusBadge } from '@/components/ui/StatusBadge'
+import { EmptyState, QueryBoundary } from '@/components/ui/States'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { FormField, Input, Select } from '@/components/ui/FormField'
+import { qk, useAction, useQuery } from '@/hooks/useData'
+import { services } from '@/services'
+import { daysFromToday, fmtShort, fmtTime } from '@/utils/dates'
+
+const kinds: SpaceBlock['kind'][] = ['Evento institucional', 'Mantenimiento', 'Cierre administrativo']
+
+/** RF20: bloqueos institucionales con vista previa de reservas afectadas y confirmación. */
+export default function BlocksPage() {
+  const [form, setForm] = useState({ spaceId: '', from: daysFromToday(1), to: daysFromToday(1), kind: kinds[0], reason: '' })
+  const [confirm, setConfirm] = useState(false)
+  const [toRemove, setToRemove] = useState<SpaceBlock | null>(null)
+
+  const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list() })
+  const blocks = useQuery({ queryKey: qk.blocks, queryFn: () => services.spaces.listBlocks() })
+
+  const valid = !!form.spaceId && !!form.from && !!form.to && form.to >= form.from && form.reason.trim().length >= 5
+  const preview = useQuery({
+    queryKey: ['blockPreview', form.spaceId, form.from, form.to],
+    queryFn: () => services.spaces.previewBlock({ ...form }),
+    enabled: !!form.spaceId && !!form.from && form.to >= form.from,
+  })
+  const affected = preview.data?.affected ?? []
+
+  const create = useAction(() => services.spaces.createBlock({ ...form }, true), {
+    success: 'Bloqueo aplicado.',
+    invalidate: ['blocks', 'reservations', 'requests', 'week', 'month', 'blockPreview'],
+    onSuccess: () => { setConfirm(false); setForm({ ...form, reason: '' }) },
+  })
+  const remove = useAction((id: string) => services.spaces.removeBlock(id), { success: 'Bloqueo retirado.', invalidate: ['blocks', 'week', 'month', 'blockPreview'], onSuccess: () => setToRemove(null) })
+
+  const spaceName = (id: string) => spaces.data?.find((s) => s.id === id)?.name ?? id
+
+  return (
+    <>
+      <PageHeader title="Bloqueos institucionales" description="Bloquea espacios por franjas, días o rangos de fechas para actividades prioritarias. Las reservas afectadas se cancelan de forma controlada y trazable." />
+      <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
+        <Card>
+          <CardHeading icon="ban" title="Nuevo bloqueo" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Espacio" required className="sm:col-span-2">
+              {(p) => <Select {...p} value={form.spaceId} onChange={(e) => setForm({ ...form, spaceId: e.target.value })}><option value="">Selecciona…</option>{spaces.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}
+            </FormField>
+            <FormField label="Desde" required>{(p) => <Input {...p} type="date" min={daysFromToday(0)} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value, to: form.to < e.target.value ? e.target.value : form.to })} />}</FormField>
+            <FormField label="Hasta" required error={form.to < form.from ? 'Debe ser igual o posterior a “Desde”.' : undefined}>{(p) => <Input {...p} type="date" min={form.from} value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} invalid={p['aria-invalid']} />}</FormField>
+            <FormField label="Tipo de bloqueo" className="sm:col-span-2">
+              {(p) => <Select {...p} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as SpaceBlock['kind'] })}>{kinds.map((k) => <option key={k}>{k}</option>)}</Select>}
+            </FormField>
+            <FormField label="Motivo" required className="sm:col-span-2">{(p) => <Input {...p} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Ej.: jornada institucional" />}</FormField>
+          </div>
+
+          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
+            <p className="font-bold text-amber-900">Reservas afectadas: {affected.length}</p>
+            {affected.length > 0 ? (
+              <ul className="mt-2 space-y-1 text-amber-900">
+                {affected.map((r) => <li key={r.id}>• {r.requesterName} · {fmtShort(r.date)} {fmtTime(r.start)}–{fmtTime(r.end)} <span className="font-mono text-xs">#{r.id}</span></li>)}
+              </ul>
+            ) : <p className="text-amber-800">{form.spaceId ? 'Ninguna reserva activa en ese rango.' : 'Selecciona un espacio para ver el impacto.'}</p>}
+          </div>
+          <Button className="mt-5" icon="ban" disabled={!valid} onClick={() => setConfirm(true)}>Aplicar bloqueo</Button>
+        </Card>
+
+        <Card>
+          <CardHeading title="Bloqueos vigentes" />
+          <QueryBoundary query={blocks} isEmpty={(d) => d.length === 0} empty={<EmptyState icon="ban" title="Sin bloqueos" />}>
+            {(list) => (
+              <ul className="space-y-3">
+                {list.map((b) => (
+                  <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/70 p-4">
+                    <div>
+                      <p className="font-bold">{spaceName(b.spaceId)}</p>
+                      <p className="text-sm text-ink-soft">{fmtShort(b.from)} → {fmtShort(b.to)} · {b.reason}</p>
+                      <StatusBadge status={b.kind} tone="amber" className="mt-1" />
+                    </div>
+                    <Button size="sm" variant="dangerSoft" icon="trash" onClick={() => setToRemove(b)}>Retirar</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </QueryBoundary>
+        </Card>
+      </div>
+
+      <ConfirmDialog open={confirm} title="¿Aplicar el bloqueo?" confirmLabel="Aplicar bloqueo" tone="danger" loading={create.isPending} onCancel={() => setConfirm(false)} onConfirm={() => create.mutate(undefined)}>
+        <p className="text-sm text-ink-soft">{spaceName(form.spaceId)} quedará bloqueado del {fmtShort(form.from)} al {fmtShort(form.to)}.</p>
+        {affected.length > 0 && <p className="mt-2 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-800">Se cancelarán {affected.length} reserva(s) activas y quedará registrado el motivo.</p>}
+      </ConfirmDialog>
+      <ConfirmDialog open={!!toRemove} title="Retirar bloqueo" message="El espacio volverá a estar disponible en esas fechas. Las reservas ya canceladas no se restauran." confirmLabel="Retirar" loading={remove.isPending} onCancel={() => setToRemove(null)} onConfirm={() => toRemove && remove.mutate(toRemove.id)} />
+    </>
+  )
+}

@@ -1,0 +1,306 @@
+export type Role =
+  | 'visitante'
+  | 'estudiante'
+  | 'docente'
+  | 'administrativo'
+  | 'facilitador'
+  | 'biblioteca'
+  | 'administrador'
+
+export interface User {
+  id: string
+  name: string
+  email: string
+  role: Role
+  program: string
+  campus: string
+  active: boolean
+  phone?: string
+  backupEmail?: string
+  userType?: string
+  /** false hasta que el usuario completa su perfil la primera vez (HU-06). */
+  profileComplete: boolean
+}
+
+export type RequestStatus =
+  | 'Pendiente'
+  | 'En revisión'
+  | 'Aprobada'
+  | 'Rechazada'
+  | 'Completada'
+  | 'Cancelada'
+
+export type ServiceKind = 'capacitacion' | 'asesoria' | 'espacio' | 'tablet' | 'deposito'
+
+export interface ServiceRequest {
+  id: string // radicado
+  userId: string
+  kind: ServiceKind
+  title: string
+  status: RequestStatus
+  createdAt: string // ISO
+  updatedAt: string // ISO
+  scheduledFor?: string // yyyy-MM-dd
+  detail?: string
+  reason?: string // motivo de rechazo / cancelación
+}
+
+export type Modality = 'Presencial' | 'Virtual' | 'Híbrida'
+
+export interface TrainingLine {
+  id: string
+  name: string
+  description: string
+  active: boolean
+  durationHours: number
+  modality: Modality
+}
+
+export interface TrainingRequest {
+  id: string
+  requesterId: string
+  requesterName: string
+  lineId: string
+  lineName: string
+  modality: Modality
+  date: string // yyyy-MM-dd
+  time: string // HH:mm
+  objective: string
+  group: string
+  participants: number
+  status: RequestStatus
+  assignee?: string
+  proposedDate?: string
+  decisionReason?: string
+  result?: string
+}
+
+/** Objeto JSON que el formulario RF10 enviará a la API. */
+export type TrainingRequestPayload = Pick<
+  TrainingRequest,
+  'modality' | 'lineId' | 'date' | 'time' | 'objective' | 'group' | 'participants'
+>
+
+export interface AdvisoryTopic {
+  id: string
+  name: string
+  description: string
+  icon: string
+  facilitatorId: string
+  facilitatorName: string
+  days: number[] // 0=domingo … 6=sábado
+  startTime: string
+  endTime: string
+  slotMinutes: number
+  capacity: number // cupos por franja
+  modalities: Modality[]
+  validFrom: string
+  validTo: string
+  exceptions: string[] // fechas yyyy-MM-dd sin atención
+  active: boolean
+}
+
+export type SlotState = 'Disponible' | 'Ocupado' | 'No disponible'
+
+export interface AdvisorySlot {
+  date: string
+  time: string
+  state: SlotState
+}
+
+export interface Appointment {
+  id: string
+  topicId: string
+  topicName: string
+  facilitatorId: string
+  date: string
+  time: string
+  modality: Modality
+  requesterId: string
+  requesterName: string
+  requesterProgram: string
+  requesterEmail: string
+  need: string
+  status: 'Agendada' | 'Completada' | 'Cancelada'
+  result?: string
+}
+
+export interface AppointmentPayload {
+  topicId: string
+  date: string
+  time: string
+  modality: Modality
+  program: string
+  need: string
+}
+
+export type SpaceStatus = 'Activo' | 'Inactivo' | 'En mantenimiento'
+
+export interface Space {
+  id: string
+  name: string
+  kind: string
+  description: string
+  capacity: number
+  minCapacity: number
+  photo: string
+  openTime: string
+  closeTime: string
+  status: SpaceStatus
+  features: string[]
+  floor: string
+}
+
+export interface ReservationEvent {
+  at: string
+  by: string
+  action: string
+  reason?: string
+}
+
+export interface Reservation {
+  id: string
+  spaceId: string
+  spaceName: string
+  requesterId: string
+  requesterName: string
+  date: string
+  start: string
+  end: string
+  purpose: string
+  attendees: number
+  extras: string[]
+  status: RequestStatus
+  history: ReservationEvent[]
+}
+
+export interface ReservationPayload {
+  spaceId: string
+  date: string
+  start: string
+  end: string
+  purpose: string
+  attendees: number
+  extras: string[]
+  onBehalfOf?: string
+}
+
+export type CellState = 'Disponible' | 'Reservado' | 'Bloqueado' | 'Cerrado'
+
+export interface SpaceBlock {
+  id: string
+  spaceId: string
+  from: string
+  to: string
+  kind: 'Evento institucional' | 'Mantenimiento' | 'Cierre administrativo'
+  reason: string
+}
+
+export type TabletStatus = 'Disponible' | 'Prestada' | 'En mantenimiento' | 'No disponible'
+
+export interface Tablet {
+  id: string
+  code: string
+  serial: string
+  model: string
+  accessories: string[]
+  status: TabletStatus
+}
+
+export type ContentType = 'Servicio' | 'Aviso' | 'Informativo'
+export type ContentStatus = 'Publicado' | 'Borrador' | 'Oculto'
+
+export interface ContentItem {
+  id: string
+  title: string
+  type: ContentType
+  status: ContentStatus
+  location: string
+  body: string
+  updatedAt: string
+  order: number
+}
+
+export type Tone = 'violet' | 'cyan' | 'lime' | 'orange' | 'brand'
+
+export interface ServiceInfo {
+  id: string
+  name: string
+  tag: string
+  description: string
+  audience: string
+  howTo: string
+  schedule: string
+  to: string
+  tone: Tone
+  icon: string
+}
+
+export interface ResourceResult {
+  id: string
+  title: string
+  author: string
+  type: 'Libro' | 'Artículo' | 'Tesis' | 'Recurso académico' | 'Base de datos'
+  source: string
+  description: string
+}
+
+export interface ActivityItem {
+  id: string
+  title: string
+  description: string
+  date: string
+  time: string
+  modality: Modality
+  place?: string
+}
+
+export interface StatsFilters {
+  period: '30d' | '90d' | 'semestre'
+  service: 'todos' | ServiceKind
+  userType: 'todos' | 'Pregrado' | 'Posgrado' | 'Docente' | 'Administrativo'
+  modality: 'todas' | Modality
+  status: 'todos' | RequestStatus
+}
+
+export interface StatsReport {
+  indicators: { key: string; label: string; value: number; delta: number }[]
+  monthly: { label: string; solicitudes: number; reservas: number; capacitaciones: number; asesorias: number }[]
+  byService: { name: string; value: number }[]
+  spaceUsage: { name: string; value: number }[]
+  tabletUsage: { label: string; value: number }[]
+  rows: { service: string; total: number; approved: number; rejected: number; pending: number }[]
+}
+
+export interface AcademicPeriod {
+  id: string
+  name: string
+  start: string
+  end: string
+  current: boolean
+}
+
+export interface Holiday {
+  id: string
+  date: string
+  name: string
+}
+
+export interface OpeningHour {
+  day: number // 0=domingo … 6=sábado
+  closed: boolean
+  open: string
+  close: string
+}
+
+export type MessageKey = "creada" | "aprobada" | "rechazada" | "cancelada" | "recordatorio"
+
+/** Parámetros generales administrables (HU-28 / RF28). */
+export interface GeneralSettings {
+  periods: AcademicPeriod[]
+  holidays: Holiday[]
+  openingHours: OpeningHour[]
+  minHoursToRequest: number
+  minHoursToCancel: number
+  messages: Record<MessageKey, string>
+}

@@ -1,0 +1,123 @@
+import { createBrowserRouter } from 'react-router-dom'
+import { PublicLayout } from '@/components/layout/PublicLayout'
+import { ManagementLayout } from '@/components/layout/ManagementLayout'
+import { ProtectedRoute } from './ProtectedRoute'
+import { adminRoles, institutionalRoles, libraryRoles, staffRoles } from '@/config/roles'
+
+import HomePage from '@/pages/public/HomePage'
+import ServicesPage from '@/pages/public/ServicesPage'
+import ResourcesPage from '@/pages/public/ResourcesPage'
+import TrainingInfoPage from '@/pages/public/TrainingInfoPage'
+import AdvisoryPage from '@/pages/public/AdvisoryPage'
+import SpacesPage from '@/pages/public/SpacesPage'
+import TabletsPage from '@/pages/public/TabletsPage'
+import LoginPage from '@/pages/public/LoginPage'
+import NotFoundPage from '@/pages/public/NotFoundPage'
+
+import AccountLayout from '@/pages/user/AccountLayout'
+import AccountPage from '@/pages/user/AccountPage'
+import MyRequestsPage from '@/pages/user/MyRequestsPage'
+import MyReservationsPage from '@/pages/user/MyReservationsPage'
+import TrainingRequestPage from '@/pages/user/TrainingRequestPage'
+import ReservePage from '@/pages/user/ReservePage'
+
+import FacilitatorDashboardPage from '@/pages/facilitator/FacilitatorDashboardPage'
+import FacilitatorAgendaPage from '@/pages/facilitator/FacilitatorAgendaPage'
+
+import LibraryDashboardPage from '@/pages/library/LibraryDashboardPage'
+import TrainingRequestsAdminPage from '@/pages/library/TrainingRequestsAdminPage'
+import ReservationsAdminPage from '@/pages/library/ReservationsAdminPage'
+import BlocksPage from '@/pages/library/BlocksPage'
+import TabletsAdminPage from '@/pages/library/TabletsAdminPage'
+
+import ContentsAdminPage from '@/pages/admin/ContentsAdminPage'
+import UsersAdminPage from '@/pages/admin/UsersAdminPage'
+import TrainingLinesAdminPage from '@/pages/admin/TrainingLinesAdminPage'
+import AdvisoryAdminPage from '@/pages/admin/AdvisoryAdminPage'
+import SpacesAdminPage from '@/pages/admin/SpacesAdminPage'
+import StatisticsPage from '@/pages/admin/StatisticsPage'
+import SettingsPage from '@/pages/admin/SettingsPage'
+import ProfileCompletePage from '@/pages/user/ProfileCompletePage'
+import { ProfileGate } from './ProfileGate'
+
+/** Mapa de rutas. Cada grupo de ProtectedRoute declara los roles permitidos. */
+export const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  {
+    element: <PublicLayout />,
+    children: [
+      // Módulo público
+      { index: true, element: <HomePage /> },
+      { path: 'servicios', element: <ServicesPage /> },
+      { path: 'recursos', element: <ResourcesPage /> },
+      { path: 'capacitaciones', element: <TrainingInfoPage /> },
+      { path: 'asesorias', element: <AdvisoryPage /> },
+      { path: 'espacios', element: <SpacesPage /> },
+      { path: 'tablets', element: <TabletsPage /> },
+
+      // Módulo usuario
+      {
+        element: <ProtectedRoute roles={institutionalRoles} />,
+        children: [
+          {
+            path: 'mi-espacio',
+            element: <ProfileGate />,
+            children: [
+              { path: 'completar-perfil', element: <ProfileCompletePage /> },
+              {
+                element: <AccountLayout />,
+                children: [
+                  { index: true, element: <AccountPage /> },
+                  { path: 'solicitudes', element: <MyRequestsPage /> },
+                  { path: 'reservas', element: <MyReservationsPage /> },
+                ],
+              },
+              { path: 'capacitacion/nueva', element: <TrainingRequestPage /> },
+              { path: 'reservar', element: <ReservePage /> },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+
+  // Módulos de gestión (facilitador, biblioteca, administrador)
+  {
+    element: <ProtectedRoute roles={staffRoles} />,
+    children: [
+      {
+        element: <ManagementLayout />,
+        children: [
+          {
+            element: <ProtectedRoute roles={['facilitador']} />,
+            children: [{ path: 'facilitador', element: <FacilitatorDashboardPage /> }],
+          },
+          { path: 'facilitador/agenda', element: <FacilitatorAgendaPage /> },
+          {
+            element: <ProtectedRoute roles={libraryRoles} />,
+            children: [
+              { path: 'biblioteca', element: <LibraryDashboardPage /> },
+              { path: 'biblioteca/capacitaciones', element: <TrainingRequestsAdminPage /> },
+              { path: 'biblioteca/reservas', element: <ReservationsAdminPage /> },
+              { path: 'biblioteca/bloqueos', element: <BlocksPage /> },
+              { path: 'biblioteca/tablets', element: <TabletsAdminPage /> },
+            ],
+          },
+          {
+            element: <ProtectedRoute roles={adminRoles} />,
+            children: [
+              { path: 'admin/contenidos', element: <ContentsAdminPage /> },
+              { path: 'admin/usuarios', element: <UsersAdminPage /> },
+              { path: 'admin/lineas-formacion', element: <TrainingLinesAdminPage /> },
+              { path: 'admin/asesorias', element: <AdvisoryAdminPage /> },
+              { path: 'admin/espacios', element: <SpacesAdminPage /> },
+              { path: 'admin/estadisticas', element: <StatisticsPage /> },
+              { path: 'admin/parametros', element: <SettingsPage /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+])
