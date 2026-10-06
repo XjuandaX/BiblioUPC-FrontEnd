@@ -1,0 +1,151 @@
+/**
+ * CONTRATOS DE SERVICIO
+ *
+ * Cada interfaz describe lo que la interfaz de usuario necesita del backend.
+ * Hoy las implementa `services/mock`; cuando exista la API real, se crea la
+ * implementación en `services/api` y se cambia UNA línea en `services/index.ts`.
+ * Las páginas y componentes no deben cambiar.
+ */
+import type {
+  ActivityItem,
+  AdvisorySlot,
+  AdvisoryTopic,
+  Appointment,
+  AppointmentPayload,
+  CellState,
+  ContentItem,
+  ContentStatus,
+  GeneralSettings,
+  Reservation,
+  ReservationPayload,
+  ResourceResult,
+  RequestStatus,
+  Role,
+  ServiceInfo,
+  ServiceRequest,
+  Space,
+  SpaceBlock,
+  StatsFilters,
+  StatsReport,
+  Tablet,
+  TabletStatus,
+  TrainingLine,
+  TrainingRequest,
+  TrainingRequestPayload,
+  User,
+} from '@/types'
+
+export interface IAuthService {
+  /** Sesión de demostración. La implementación real usará la autenticación institucional. */
+  /** Inicio de sesión con correo y contraseña. Lanza Error con el mensaje a mostrar al usuario. */
+  signIn(email: string, password: string): Promise<User>
+  signInDemo(role: Role): Promise<User | null>
+  signOut(): Promise<void>
+  updateProfile(userId: string, patch: Partial<Pick<User, 'name' | 'phone' | 'program' | 'campus' | 'backupEmail' | 'userType' | 'profileComplete'>>): Promise<User>
+}
+
+export interface IUsersService {
+  list(): Promise<User[]>
+  setRole(userId: string, role: Role): Promise<User>
+  setActive(userId: string, active: boolean): Promise<User>
+}
+
+export interface IContentService {
+  listServices(): Promise<ServiceInfo[]>
+  searchResources(query: string, type: ResourceResult['type'] | 'Todas'): Promise<ResourceResult[]>
+  listActivities(): Promise<ActivityItem[]>
+  /** Contenidos administrables (RF04). */
+  listContents(): Promise<ContentItem[]>
+  /** Solo contenidos publicados (lo que ve el portal público). */
+  listPublished(): Promise<ContentItem[]>
+  moveContent(id: string, direction: 'up' | 'down'): Promise<void>
+  saveContent(item: Partial<ContentItem> & Pick<ContentItem, 'title'>): Promise<ContentItem>
+  setContentStatus(id: string, status: ContentStatus): Promise<ContentItem>
+  removeContent(id: string): Promise<void>
+}
+
+export interface IRequestsService {
+  listForUser(userId: string): Promise<ServiceRequest[]>
+  cancel(id: string): Promise<ServiceRequest>
+}
+
+export type TrainingDecision =
+  | { action: 'aprobar' }
+  | { action: 'rechazar'; reason: string }
+  | { action: 'proponer-fecha'; date: string }
+  | { action: 'asignar'; assignee: string }
+  | { action: 'realizada'; result: string }
+
+export interface ITrainingService {
+  listLines(onlyActive?: boolean): Promise<TrainingLine[]>
+  saveLine(line: Partial<TrainingLine> & Pick<TrainingLine, 'name'>): Promise<TrainingLine>
+  setLineActive(id: string, active: boolean): Promise<TrainingLine>
+  submitRequest(userId: string, payload: TrainingRequestPayload): Promise<TrainingRequest>
+  listRequests(): Promise<TrainingRequest[]>
+  decide(id: string, decision: TrainingDecision): Promise<TrainingRequest>
+}
+
+export interface IAdvisoryService {
+  listTopics(onlyActive?: boolean): Promise<AdvisoryTopic[]>
+  saveTopic(topic: Partial<AdvisoryTopic> & Pick<AdvisoryTopic, 'name'>): Promise<AdvisoryTopic>
+  /** Franjas de lunes a sábado de la semana que inicia en `weekStart` (yyyy-MM-dd). */
+  getSlots(topicId: string, weekStart: string): Promise<AdvisorySlot[]>
+  book(userId: string, payload: AppointmentPayload): Promise<Appointment>
+  listAppointments(filter?: { facilitatorId?: string; userId?: string }): Promise<Appointment[]>
+  recordResult(id: string, result: string): Promise<Appointment>
+}
+
+export type ReservationDecision =
+  | { action: 'aprobar' }
+  | { action: 'rechazar'; reason: string }
+  | { action: 'cancelar'; reason: string }
+  | { action: 'modificar'; patch: Partial<Pick<Reservation, 'date' | 'start' | 'end'>>; reason: string }
+
+export interface BlockPreview {
+  affected: Reservation[]
+}
+
+export interface ISpacesService {
+  list(): Promise<Space[]>
+  save(space: Partial<Space> & Pick<Space, 'name'>): Promise<Space>
+  /** Disponibilidad pública: nunca incluye datos del solicitante. */
+  getWeek(spaceId: string, weekStart: string): Promise<Record<string, Record<string, CellState>>>
+  getMonth(spaceId: string, month: string): Promise<Record<string, CellState>>
+  listReservations(filter?: { userId?: string }): Promise<Reservation[]>
+  createReservation(requesterId: string, payload: ReservationPayload): Promise<Reservation>
+  decide(id: string, decision: ReservationDecision, by: string): Promise<Reservation>
+  listBlocks(): Promise<SpaceBlock[]>
+  previewBlock(block: Omit<SpaceBlock, 'id'>): Promise<BlockPreview>
+  createBlock(block: Omit<SpaceBlock, 'id'>, cancelAffected: boolean): Promise<SpaceBlock>
+  removeBlock(id: string): Promise<void>
+}
+
+export interface ITabletsService {
+  list(): Promise<Tablet[]>
+  save(tablet: Partial<Tablet> & Pick<Tablet, 'code'>): Promise<Tablet>
+  setStatus(id: string, status: TabletStatus): Promise<Tablet>
+}
+
+export interface IStatisticsService {
+  getReport(filters: StatsFilters): Promise<StatsReport>
+}
+
+export interface ISettingsService {
+  get(): Promise<GeneralSettings>
+  save(settings: GeneralSettings): Promise<GeneralSettings>
+}
+
+export interface Services {
+  auth: IAuthService
+  users: IUsersService
+  content: IContentService
+  requests: IRequestsService
+  training: ITrainingService
+  advisory: IAdvisoryService
+  spaces: ISpacesService
+  tablets: ITabletsService
+  statistics: IStatisticsService
+  settings: ISettingsService
+}
+
+export type { RequestStatus }

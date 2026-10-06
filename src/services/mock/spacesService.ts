@@ -1,0 +1,209 @@
+import { eachDayOfInterval, endOfMonth, parseISO, startOfMonth } from 'date-fns'
+import type { ISpacesService } from '../contracts'
+import type { CellState, Reservation, Space } from '@/types'
+import { addDaysISO, overlaps, toISODate, today } from '@/utils/dates'
+import { clone, delay, nextId } from '@/utils/misc'
+import { SPACE_SLOTS, WEEK_DAYS, slotKey } from '@/config/schedule'
+import { db, pushRequest, syncRequest } from './db'
+
+const ACTIVE = ['Pendiente', 'En revisión', 'Aprobada']
+const activeReservations = (spaceId: string, date: string, ignoreId?: string) =>
+  db.reservations.filter((r) => r.spaceId === spaceId && r.date === date && ACTIVE.includes(r.status) && r.id !== ignoreId)
+const isBlocked = (spaceId: string, date: string) => db.blocks.some((b) => b.spaceId === spaceId && date >= b.from && date <= b.to)
+
+function cellState(space: Space, date: string, start: string, end: string): CellState {
+  if (space.status !== 'Activo' || date < today() || start < space.openTime || end > space.closeTime) return 'Cerrado'
+  if (isBlocked(space.id, date)) return 'Bloqueado'
+  if (activeReservations(space.id, date).some((r) => overlaps(r.start, r.end, start, end))) return 'Reservado'
+  return 'Disponible'
+}
+
+const getSpace = (id: string) => {
+  const s = db.spaces.find((x) => x.id === id)
+  if (!s) throw new Error('Espacio no encontrado')
+  return s
+}
+const getReservation = (id: string) => {
+  const r = db.reservations.find((x) => x.id === id)
+  if (!r) throw new Error('Reserva no encontrada')
+  return r
+}
+
+function assertFree(space: Space, date: string, start: string, end: string, ignoreId?: string) {
+  if (space.status !== 'Activo') throw new Error('Este espacio no está disponible para reservas.')
+  if (date < today()) throw new Error('No se pueden reservar fechas pasadas.')
+  if (end <= start) throw new Error('La hora de finalización debe ser posterior a la de inicio.')
+  if (start < space.openTime || end > space.closeTime) throw new Error(`El espacio funciona de ${space.openTime} a ${space.closeTime}.`)
+  if (isBlocked(space.id, date)) throw new Error('El espacio está bloqueado en esa fecha.')
+  if (activeReservations(space.id, date, ignoreId).some((r) => overlaps(r.start, r.end, start, end))) {
+    throw new Error('El horario ya no está disponible. Elige otra franja.')
+  }
+}
+
+export const spacesService: ISpacesService = {
+  async list() {
+    await delay(200)
+    return clone(db.spaces)
+  },
+  async save(space) {
+    await delay()
+    if (space.id) {
+      const existing = getSpace(space.id)
+      Object.assign(existing, space)
+      return clone(existing)
+    }
+    const created: Space = {
+      id: nextId('s'),
+      kind: 'Sala de estudio',
+      description: '',
+      capacity: 10,
+      minCapacity: 1,
+      photo: '',
+      openTime: '08:00',
+      closeTime: '20:00',
+      status: 'Activo',
+      features: [],
+      floor: 'Piso 1',
+      ...space,
+    }
+    db.spaces.push(created)
+    return clone(created)
+  },
+  async getWeek(spaceId, weekStart) {
+    await delay(250)
+    const space = getSpace(spaceId)
+    const week: Record<string, Record<string, CellState>> = {}
+    for (let i = 0; i < WEEK_DAYS; i++) {
+      const date = addDaysISO(weekStart, i)
+      week[date] = Object.fromEntries(SPACE_SLOTS.map(([s, e]) => [slotKey(s, e), cellState(space, date, s, e)]))
+    }
+    return week
+  },
+  async getMonth(spaceId, month) {
+    await delay(250)
+    const space = getSpace(spaceId)
+    const first = parseISO(`${month}-01`)
+    const result: Record<string, CellState> = {}
+    for (const d of eachDayOfInterval({ start: startOfMonth(first), end: endOfMonth(first) })) {
+      const date = toISODate(d)
+      const states = SPACE_SLOTS.map(([s, e]) => cellState(space, date, s, e))
+      result[date] = states.includes('Disponible')
+        ? 'Disponible'
+        : states.includes('Bloqueado')
+          ? 'Bloqueado'
+          : states.includes('Reservado')
+            ? 'Reservado'
+            : 'Cerrado'
+    }
+    return result
+  },
+  async listReservations(filter) {
+    await delay()
+    return clone(
+      db.reservations
+        .filter((r) => !filter?.userId || r.requesterId === filter.userId)
+        .sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`)),
+    )
+  },
+  async createReservation(requesterId, payload) {
+    await delay(700)
+    const space = getSpace(payload.spaceId)
+    const requester = db.users.find((u) => u.id === (payload.onBehalfOf ?? requesterId))
+    if (!requester) throw new Error('Solicitante no encontrado')
+    if (payload.attendees < space.minCapacity || payload.attendees > space.capacity) {
+      throw new Error(`El número de asistentes debe estar entre ${space.minCapacity} y ${space.capacity}.`)
+    }
+    assertFree(space, payload.date, payload.start, payload.end)
+    const now = new Date().toISOString()
+    const byStaff = !!payload.onBehalfOf
+    const res: Reservation = {
+      id: nextId('RS'),
+      spaceId: space.id,
+      spaceName: space.name,
+      requesterId: requester.id,
+      requesterName: requester.name,
+      date: payload.date,
+      start: payload.start,
+      end: payload.end,
+      purpose: payload.purpose,
+      attendees: payload.attendees,
+      extras: payload.extras,
+      status: byStaff ? 'Aprobada' : 'Pendiente',
+      history: [{ at: now, by: byStaff ? 'Personal de Biblioteca' : requester.name, action: byStaff ? 'Reserva creada por el personal' : 'Solicitud creada' }],
+    }
+    db.reservations.unshift(res)
+    pushRequest({
+      id: res.id,
+      userId: requester.id,
+      kind: 'espacio',
+      title: `Reserva: ${space.name}`,
+      status: res.status,
+      createdAt: now,
+      updatedAt: now,
+      scheduledFor: res.date,
+      detail: `${res.purpose} · ${res.attendees} personas`,
+    })
+    return clone(res)
+  },
+  async decide(id, decision, by) {
+    await delay(400)
+    const r = getReservation(id)
+    const at = new Date().toISOString()
+    switch (decision.action) {
+      case 'aprobar':
+        r.status = 'Aprobada'
+        r.history.push({ at, by, action: 'Aprobada' })
+        syncRequest(id, 'Aprobada')
+        break
+      case 'rechazar':
+        r.status = 'Rechazada'
+        r.history.push({ at, by, action: 'Rechazada', reason: decision.reason })
+        syncRequest(id, 'Rechazada', decision.reason)
+        break
+      case 'cancelar':
+        r.status = 'Cancelada'
+        r.history.push({ at, by, action: 'Cancelada', reason: decision.reason })
+        syncRequest(id, 'Cancelada', decision.reason)
+        break
+      case 'modificar': {
+        const next = { date: r.date, start: r.start, end: r.end, ...decision.patch }
+        assertFree(getSpace(r.spaceId), next.date, next.start, next.end, r.id)
+        Object.assign(r, next)
+        r.history.push({ at, by, action: 'Modificada', reason: decision.reason })
+        syncRequest(id, r.status)
+        break
+      }
+    }
+    return clone(r)
+  },
+  async listBlocks() {
+    await delay(200)
+    return clone(db.blocks)
+  },
+  async previewBlock(block) {
+    await delay(200)
+    return {
+      affected: clone(
+        db.reservations.filter((r) => r.spaceId === block.spaceId && r.date >= block.from && r.date <= block.to && ACTIVE.includes(r.status)),
+      ),
+    }
+  },
+  async createBlock(block, cancelAffected) {
+    await delay(500)
+    const created = { id: nextId('b'), ...block }
+    if (cancelAffected) {
+      const at = new Date().toISOString()
+      for (const r of db.reservations.filter((x) => x.spaceId === block.spaceId && x.date >= block.from && x.date <= block.to && ACTIVE.includes(x.status))) {
+        r.status = 'Cancelada'
+        r.history.push({ at, by: 'Personal de Biblioteca', action: 'Cancelada por bloqueo institucional', reason: block.reason })
+        syncRequest(r.id, 'Cancelada', `Bloqueo institucional: ${block.reason}`)
+      }
+    }
+    db.blocks.unshift(created)
+    return clone(created)
+  },
+  async removeBlock(id) {
+    await delay(200)
+    db.blocks = db.blocks.filter((b) => b.id !== id)
+  },
+}

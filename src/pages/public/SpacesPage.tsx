@@ -1,0 +1,115 @@
+import { useEffect, useMemo, useState } from 'react'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Card, CardHeading } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { Segmented } from '@/components/ui/Segmented'
+import { LoadingState, QueryBoundary } from '@/components/ui/States'
+import { Legend, WeekGrid, WeekNav, type CellVariant } from '@/components/calendar/WeekGrid'
+import { MonthGrid } from '@/components/calendar/MonthGrid'
+import { SpaceCard } from '@/components/domain/SpaceCard'
+import { qk, useQuery } from '@/hooks/useData'
+import { services } from '@/services'
+import { SPACE_SLOTS, WEEK_DAYS, slotKey } from '@/config/schedule'
+import { addDaysISO, fmt, fmtTime, mondayOf, today } from '@/utils/dates'
+import type { CellState } from '@/types'
+
+const variantOf: Record<CellState, CellVariant> = { Disponible: 'available', Reservado: 'occupied', Bloqueado: 'blocked', Cerrado: 'closed' }
+const labelOf: Record<CellState, string> = { Disponible: 'Disponible', Reservado: 'Reservado', Bloqueado: 'Bloqueado', Cerrado: 'No disponible' }
+
+/** RF17: consulta pública de disponibilidad (semanal y mensual) sin datos personales. */
+export default function SpacesPage() {
+  const [spaceId, setSpaceId] = useState<string>()
+  const [view, setView] = useState<'semana' | 'mes'>('semana')
+  const [week, setWeek] = useState(mondayOf(today()))
+  const [month, setMonth] = useState(today().slice(0, 7))
+  const [pick, setPick] = useState<{ date: string; slot: string } | null>(null)
+
+  const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list() })
+  useEffect(() => { if (!spaceId && spaces.data?.length) setSpaceId(spaces.data[0].id) }, [spaces.data, spaceId])
+  useEffect(() => setPick(null), [spaceId, week, view])
+
+  const space = spaces.data?.find((s) => s.id === spaceId)
+  const weekQ = useQuery({ queryKey: qk.week(spaceId ?? '', week), queryFn: () => services.spaces.getWeek(spaceId!, week), enabled: !!spaceId && view === 'semana' })
+  const monthQ = useQuery({ queryKey: qk.month(spaceId ?? '', month), queryFn: () => services.spaces.getMonth(spaceId!, month), enabled: !!spaceId && view === 'mes' })
+
+  const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDaysISO(week, i)), [week])
+  const reserveHref = pick
+    ? `/mi-espacio/reservar?space=${spaceId}&date=${pick.date}&start=${pick.slot.split('-')[0]}&end=${pick.slot.split('-')[1]}`
+    : `/mi-espacio/reservar?space=${spaceId ?? ''}`
+
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Servicios', to: '/servicios' }, { label: 'Espacios' }]}
+        title="Reserva de espacios académicos"
+        description="Espacios para el trabajo colaborativo, el estudio en grupo y los eventos académicos de la comunidad universitaria."
+      />
+
+      <section aria-labelledby="paso-espacio">
+        <p className="text-xs font-bold uppercase tracking-wider text-brand-700">Paso 1 de 2</p>
+        <h2 id="paso-espacio" className="mb-3 text-xl font-extrabold">Selecciona el espacio de trabajo</h2>
+        <QueryBoundary query={spaces}>
+          {(list) => (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((s) => <SpaceCard key={s.id} space={s} selected={s.id === spaceId} onSelect={() => setSpaceId(s.id)} />)}
+            </div>
+          )}
+        </QueryBoundary>
+      </section>
+
+      {space && (
+        <div className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+          <Card>
+            <CardHeading
+              title={space.name}
+              subtitle={`${space.floor} · horario ${fmtTime(space.openTime)} – ${fmtTime(space.closeTime)} · disponibilidad en tiempo real`}
+              action={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Segmented label="Tipo de vista" value={view} onChange={setView} options={[{ value: 'semana', label: 'Semanal' }, { value: 'mes', label: 'Mensual' }]} />
+                  {view === 'semana' && (
+                    <WeekNav label={`${fmt(week, 'd')} al ${fmt(addDaysISO(week, WEEK_DAYS - 1), "d MMM, yyyy")}`} onPrev={() => setWeek(addDaysISO(week, -7))} onNext={() => setWeek(addDaysISO(week, 7))} prevDisabled={week <= mondayOf(today())} />
+                  )}
+                </div>
+              }
+            />
+            <Legend labels={{ occupied: 'Reservado (privacidad protegida)' }} />
+            <div className="mt-4">
+              {view === 'semana' ? (
+                weekQ.isLoading ? <LoadingState label="Consultando disponibilidad…" /> : (
+                  <WeekGrid
+                    days={days}
+                    rows={SPACE_SLOTS.map(([s, e]) => ({ key: slotKey(s, e), label: `${s} – ${e}` }))}
+                    getCell={(d, key) => {
+                      if (pick?.date === d && pick.slot === key) return { variant: 'selected', label: 'Seleccionado' }
+                      const st = weekQ.data?.[d]?.[key] ?? 'Cerrado'
+                      return { variant: variantOf[st], label: labelOf[st] }
+                    }}
+                    onSelect={(d, key) => setPick({ date: d, slot: key })}
+                  />
+                )
+              ) : monthQ.isLoading ? <LoadingState label="Consultando disponibilidad…" /> : (
+                <MonthGrid month={month} onMonthChange={setMonth} states={monthQ.data ?? {}} selectedDay={pick?.date} onSelectDay={(d) => setPick({ date: d, slot: '' })} />
+              )}
+            </div>
+            <p className="mt-4 text-xs text-ink-soft">Las salas se asignan por bloques máximos de 2 horas continuas por grupo. Por privacidad no se muestra quién realizó cada reserva.</p>
+          </Card>
+
+          <Card className="h-fit">
+            <CardHeading icon="door-open" title="Reservar espacio" subtitle="Solicitud en línea" />
+            <div className="mb-4 rounded-xl border-l-4 border-lime bg-tint p-3 text-sm">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Espacio preseleccionado</p>
+              <p className="font-bold text-brand-700">{space.name}</p>
+              <p className="text-xs text-ink-soft">Capacidad: {space.minCapacity}–{space.capacity} personas</p>
+            </div>
+            <p className="mb-1 text-sm font-semibold">Fecha y franja horaria</p>
+            <p className="mb-4 rounded-xl bg-tint px-3.5 py-2.5 text-sm text-ink-soft">
+              {pick ? `${fmt(pick.date, "EEEE d 'de' MMMM")}${pick.slot ? `, ${pick.slot.replace('-', ' – ')}` : ''}` : 'Elige una franja disponible en el calendario'}
+            </p>
+            <Button to={reserveHref} full icon="door-open" disabled={space.status !== 'Activo'}>Continuar con la reserva</Button>
+            <p className="mt-3 text-center text-xs text-ink-soft">Requiere iniciar sesión con tu correo institucional.</p>
+          </Card>
+        </div>
+      )}
+    </>
+  )
+}
