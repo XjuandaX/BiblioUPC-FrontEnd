@@ -3,7 +3,7 @@ import type { ISpacesService } from '../contracts'
 import type { CellState, Reservation, Space } from '@/types'
 import { addDaysISO, overlaps, toISODate, today } from '@/utils/dates'
 import { clone, delay, nextId } from '@/utils/misc'
-import { SPACE_SLOTS, WEEK_DAYS, slotKey } from '@/config/schedule'
+import { SPACE_SLOTS, WEEK_DAYS, isOfficeSlot, slotKey } from '@/config/schedule'
 import { db, pushRequest, syncRequest } from './db'
 
 const ACTIVE = ['Pendiente', 'En revisión', 'Aprobada']
@@ -13,6 +13,8 @@ const isBlocked = (spaceId: string, date: string) => db.blocks.some((b) => b.spa
 
 function cellState(space: Space, date: string, start: string, end: string): CellState {
   if (space.status !== 'Activo' || date < today() || start < space.openTime || end > space.closeTime) return 'Cerrado'
+  // Horario de oficina: 12:00–14:00 cerrado de lunes a viernes; sábados solo 8:00–12:00; domingo cerrado.
+  if (!isOfficeSlot(parseISO(date).getDay(), start, end)) return 'Cerrado'
   if (isBlocked(space.id, date)) return 'Bloqueado'
   if (activeReservations(space.id, date).some((r) => overlaps(r.start, r.end, start, end))) return 'Reservado'
   return 'Disponible'
@@ -34,6 +36,9 @@ function assertFree(space: Space, date: string, start: string, end: string, igno
   if (date < today()) throw new Error('No se pueden reservar fechas pasadas.')
   if (end <= start) throw new Error('La hora de finalización debe ser posterior a la de inicio.')
   if (start < space.openTime || end > space.closeTime) throw new Error(`El espacio funciona de ${space.openTime} a ${space.closeTime}.`)
+  if (!isOfficeSlot(parseISO(date).getDay(), start, end)) {
+    throw new Error('El horario debe estar dentro del horario de oficina: lunes a viernes 8:00–12:00 y 14:00–18:00; sábados 8:00–12:00.')
+  }
   if (isBlocked(space.id, date)) throw new Error('El espacio está bloqueado en esa fecha.')
   if (activeReservations(space.id, date, ignoreId).some((r) => overlaps(r.start, r.end, start, end))) {
     throw new Error('El horario ya no está disponible. Elige otra franja.')
@@ -127,7 +132,6 @@ export const spacesService: ISpacesService = {
       end: payload.end,
       purpose: payload.purpose,
       attendees: payload.attendees,
-      extras: payload.extras,
       status: byStaff ? 'Aprobada' : 'Pendiente',
       history: [{ at: now, by: byStaff ? 'Personal de Biblioteca' : requester.name, action: byStaff ? 'Reserva creada por el personal' : 'Solicitud creada' }],
     }

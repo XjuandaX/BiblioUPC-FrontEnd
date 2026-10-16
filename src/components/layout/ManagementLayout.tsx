@@ -3,9 +3,10 @@ import { NavLink, Outlet, ScrollRestoration, useNavigate } from 'react-router-do
 import { useAuth } from '@/context/AuthContext'
 import { canSee, managementNav } from '@/config/navigation'
 import { roleLabels } from '@/config/roles'
-import { cn, initials } from '@/utils/misc'
+import { cn } from '@/utils/misc'
+import { Avatar } from '@/components/ui/Avatar'
 import { Icon } from '@/components/ui/Icon'
-import { LogoMark } from './Logo'
+import { LogoFull } from './Logo'
 import { RoleSwitcher } from './RoleSwitcher'
 
 /** Layout del área de gestión (biblioteca, facilitador, administrador): sidebar + contenido. */
@@ -15,17 +16,14 @@ export function ManagementLayout() {
   const [open, setOpen] = useState(false)
 
   const groups = managementNav
-    .map((g) => ({ ...g, items: g.items.filter((i) => canSee(i, role)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => canSee(i, user)) }))
     .filter((g) => g.items.length > 0)
 
   const sidebar = (
     <div className="flex h-full flex-col bg-white">
       <div className="flex items-center gap-3 px-5 py-5">
-        <LogoMark className="size-11" />
-        <div className="leading-tight">
-          <p className="text-[11px] font-bold uppercase text-brand-700">Universidad Popular del Cesar</p>
-          <p className="text-sm font-extrabold">CRAI UPC – Gestión</p>
-        </div>
+        <LogoFull className="h-9" />
+        <p className="border-l border-line pl-3 text-sm font-extrabold leading-tight text-brand-700">Biblioteca<span className="block text-xs font-semibold text-ink-soft">Gestión</span></p>
       </div>
       <nav aria-label="Gestión" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {groups.map((g) => (
@@ -87,7 +85,7 @@ export function ManagementLayout() {
                   <span className="block text-sm font-bold">{user.name}</span>
                   <span className="block text-xs text-ink-soft">{roleLabels[role]}</span>
                 </span>
-                <span className="grid size-10 place-items-center rounded-full bg-brand-700 text-sm font-bold text-white">{initials(user.name)}</span>
+                <Avatar name={user.name} photo={user.photo} />
               </div>
             )}
           </div>

@@ -15,7 +15,7 @@ import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { SPACE_SLOTS, slotKey } from '@/config/schedule'
-import { spaceExtras, spacePurposes } from '@/mocks/spaces'
+import { spacePurposes } from '@/mocks/spaces'
 import { fmt, fmtTime, mondayOf, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
@@ -42,14 +42,13 @@ export default function ReservePage() {
   const schema = z.object({
     purpose: z.string().min(1, 'Selecciona el propósito.'),
     attendees: z.coerce.number<number>({ message: 'Escribe un número.' }).int().min(space?.minCapacity ?? 1, `Mínimo ${space?.minCapacity ?? 1} asistentes.`).max(space?.capacity ?? 100, `Capacidad máxima: ${space?.capacity ?? 100} personas.`),
-    extras: z.array(z.string()).optional(),
   })
-  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { purpose: '', attendees: 2, extras: [] } })
+  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { purpose: '', attendees: 2 } })
 
   const reserve = useAction(
     (v: z.output<typeof schema>) => {
       const [start, end] = slot.split('-')
-      return services.spaces.createReservation(user!.id, { spaceId, date, start, end, purpose: v.purpose, attendees: v.attendees, extras: v.extras ?? [] })
+      return services.spaces.createReservation(user!.id, { spaceId, date, start, end, purpose: v.purpose, attendees: v.attendees })
     },
     { success: 'Solicitud de reserva enviada.', invalidate: ['reservations', 'requests', 'week', 'month'], onSuccess: setDone },
   )
@@ -134,14 +133,6 @@ export default function ReservePage() {
             <FormField label="Número de asistentes" required error={errors.attendees?.message} hint={space ? `Entre ${space.minCapacity} y ${space.capacity} personas` : undefined}>
               {(p) => <Input {...p} type="number" {...form.register('attendees')} invalid={p['aria-invalid']} />}
             </FormField>
-            <fieldset className="sm:col-span-2">
-              <legend className="mb-2 text-sm font-semibold">Requerimientos adicionales</legend>
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
-                {spaceExtras.map((x) => (
-                  <label key={x} className="flex items-center gap-2 text-sm"><input type="checkbox" value={x} {...form.register('extras')} className="size-4 accent-brand-700" /> {x}</label>
-                ))}
-              </div>
-            </fieldset>
             <div className="rounded-xl bg-tint p-4 text-sm sm:col-span-2">
               <p className="font-semibold">Resumen</p>
               <p className="text-ink-soft">{space?.name ?? 'Sin espacio'} · {date ? fmt(date, "EEEE d 'de' MMMM") : 'sin fecha'} · {slot ? slot.replace('-', ' – ') : 'sin franja'}</p>

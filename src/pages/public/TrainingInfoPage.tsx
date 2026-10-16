@@ -1,16 +1,12 @@
 import { PageHeader } from '@/components/ui/PageHeader'
-import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { StatusBadge } from '@/components/ui/StatusBadge'
 import { QueryBoundary } from '@/components/ui/States'
 import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
-import { fmt, fmtTime } from '@/utils/dates'
 
 export default function TrainingInfoPage() {
   const lines = useQuery({ queryKey: qk.trainingLines(true), queryFn: () => services.training.listLines(true) })
-  const activities = useQuery({ queryKey: qk.activities, queryFn: () => services.content.listActivities() })
 
   return (
     <>
@@ -36,25 +32,6 @@ export default function TrainingInfoPage() {
           </div>
         )}
       </QueryBoundary>
-
-      <Card className="mt-8">
-        <CardHeading icon="calendar-days" title="Próximas actividades" subtitle="Actividades de ejemplo programadas por el CRAI" />
-        <QueryBoundary query={activities}>
-          {(list) => (
-            <ul className="divide-y divide-line">
-              {list.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="font-bold">{a.title}</p>
-                    <p className="text-sm text-ink-soft">{fmt(a.date, "EEEE d 'de' MMMM")} · {fmtTime(a.time)}{a.place ? ` · ${a.place}` : ''}</p>
-                  </div>
-                  <StatusBadge status={a.modality} tone="violet" />
-                </li>
-              ))}
-            </ul>
-          )}
-        </QueryBoundary>
-      </Card>
     </>
   )
 }

@@ -52,7 +52,7 @@ export default function ContentsAdminPage() {
 
   return (
     <>
-      <PageHeader title="Gestión de contenidos" description="Administra los servicios, avisos y contenidos informativos que se muestran en el portal CRAI." actions={<Button icon="plus" onClick={() => open(blank)}>Crear contenido</Button>} />
+      <PageHeader title="Gestión de contenidos" description="Administra los servicios, avisos y contenidos informativos que se muestran en el portal de la Biblioteca." actions={<Button icon="plus" onClick={() => open(blank)}>Crear contenido</Button>} />
       <Card className="mb-4 grid gap-3 sm:grid-cols-3">
         <label className="relative">
           <span className="sr-only">Buscar contenido</span>

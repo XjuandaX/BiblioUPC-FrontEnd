@@ -3,7 +3,8 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { publicNav, servicePills } from '@/config/navigation'
 import { homeByRole, institutionalRoles, roleLabels, staffRoles } from '@/config/roles'
-import { cn, initials } from '@/utils/misc'
+import { cn } from '@/utils/misc'
+import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { toneStyles } from '@/components/ui/Card'
@@ -42,7 +43,7 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
           {loggedIn ? (
             <>
               <div className="hidden items-center gap-2 rounded-full border border-line bg-white py-1 pl-1 pr-3 sm:flex">
-                <span className="grid size-8 place-items-center rounded-full bg-brand-700 text-xs font-bold text-white">{initials(user.name)}</span>
+                <Avatar name={user.name} photo={user.photo} className="size-8 text-xs" />
                 <span className="leading-tight">
                   <span className="block text-xs font-bold">{user.name}</span>
                   <span className="block text-[11px] text-brand-700">{roleLabels[role]}</span>
@@ -85,7 +86,7 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
 
       {showPills && (
         <div className="border-t border-line/60 bg-white">
-          <ul className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-2.5 sm:px-6">
+          <ul className="mx-auto flex w-max max-w-full gap-2 overflow-x-auto px-4 py-2.5 sm:px-6">
             {servicePills.map((p) => {
               const t = toneStyles[p.tone]
               return (

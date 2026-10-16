@@ -13,10 +13,11 @@ export const usersService: IUsersService = {
     await delay()
     return clone(db.users)
   },
-  async setRole(userId, role) {
+  async setRole(userId, role, areas = []) {
     await delay()
     const u = find(userId)
     u.role = role
+    u.areas = role === 'facilitador' ? areas : []
     return clone(u)
   },
   async setActive(userId, active) {

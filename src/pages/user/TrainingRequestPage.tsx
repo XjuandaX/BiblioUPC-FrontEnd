@@ -14,10 +14,10 @@ import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { daysFromToday, fmt, fmtTime } from '@/utils/dates'
 
-const modalities: Modality[] = ['Presencial', 'Virtual', 'Híbrida']
+const modalities: Modality[] = ['Presencial', 'Virtual']
 
 const schema = z.object({
-  modality: z.enum(['Presencial', 'Virtual', 'Híbrida'], { message: 'Selecciona la modalidad.' }),
+  modality: z.enum(['Presencial', 'Virtual'], { message: 'Selecciona la modalidad.' }),
   lineId: z.string().min(1, 'Selecciona una línea de formación.'),
   date: z.string().min(1, 'Selecciona la fecha deseada.').refine((d) => d >= daysFromToday(1), 'La fecha debe ser posterior a hoy.'),
   time: z.string().min(1, 'Indica la hora deseada.'),
@@ -64,7 +64,7 @@ export default function TrainingRequestPage() {
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Capacitaciones', to: '/capacitaciones' }, { label: 'Solicitar capacitación' }]}
         title="Solicitar una capacitación"
-        description="Cuéntanos qué necesitas y el equipo del CRAI revisará tu solicitud."
+        description="Cuéntanos qué necesitas y el equipo de la Biblioteca revisará tu solicitud."
       />
       <Card className="max-w-3xl">
         <form onSubmit={handleSubmit((v) => submit.mutate(v as TrainingRequestPayload))} className="grid gap-5 sm:grid-cols-2" noValidate>

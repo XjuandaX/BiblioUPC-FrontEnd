@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Ban, Bell, BookOpen, Bookmark, Building, CalendarDays, Calendar, Check,
+  AlertTriangle, ArrowLeft, ArrowRight, Ban, Bell, BookOpen, Bookmark, Building, CalendarDays, Calendar, Camera, Check,
   CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChartColumn, ClipboardList, Clock, DoorOpen, Database,
   Download, ExternalLink, Eye, EyeOff, FileText, Filter, GraduationCap, Headset, Home, Info, LayoutDashboard,
   LayoutGrid, Library, Lock, LogOut, Mail, MapPin, Menu, Pencil, Phone, Plus, Quote, RefreshCw, Search, Send,
@@ -10,7 +10,7 @@ import {
 const icons: Record<string, LucideIcon> = {
   'alert-triangle': AlertTriangle, 'arrow-left': ArrowLeft, 'arrow-right': ArrowRight, ban: Ban, bell: Bell,
   'book-open': BookOpen, bookmark: Bookmark, building: Building, 'calendar-days': CalendarDays, calendar: Calendar,
-  check: Check, 'check-circle': CheckCircle2, 'chevron-down': ChevronDown, 'chevron-left': ChevronLeft,
+  camera: Camera, check: Check, 'check-circle': CheckCircle2, 'chevron-down': ChevronDown, 'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight, 'chevron-up': ChevronUp, 'bar-chart': ChartColumn, 'clipboard-list': ClipboardList, clock: Clock,
   'door-open': DoorOpen, database: Database, download: Download, 'external-link': ExternalLink, eye: Eye,
   'eye-off': EyeOff, 'file-text': FileText, filter: Filter, 'graduation-cap': GraduationCap, headset: Headset,

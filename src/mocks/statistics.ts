@@ -46,11 +46,8 @@ export function buildMockStats(filters: StatsFilters): StatsReport {
     monthly,
     byService,
     spaceUsage: [
-      { name: 'Sala de estudio', value: 72 },
-      { name: 'Sala de reuniones', value: 64 },
-      { name: 'Sala multimedia', value: 48 },
-      { name: 'Cubículos', value: 81 },
-      { name: 'Laboratorio', value: 35 },
+      { name: 'Sala de Reuniones 1', value: 72 },
+      { name: 'Sala de Reuniones 2', value: 64 },
     ],
     tabletUsage: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].map((label, i) => ({ label, value: [18, 24, 27, 22, 30, 9][i] })),
     rows: byService.map((s) => ({

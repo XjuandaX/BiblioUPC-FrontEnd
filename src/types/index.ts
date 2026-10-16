@@ -1,11 +1,10 @@
-export type Role =
-  | 'visitante'
-  | 'estudiante'
-  | 'docente'
-  | 'administrativo'
-  | 'facilitador'
-  | 'biblioteca'
-  | 'administrador'
+export type Role = 'visitante' | 'estudiante' | 'facilitador' | 'administrador'
+
+/**
+ * Áreas de gestión que el administrador puede asignar a un facilitador.
+ * El administrador tiene acceso a todas.
+ */
+export type Area = 'asesorias' | 'capacitaciones' | 'actividades' | 'espacios' | 'tablets'
 
 export interface User {
   id: string
@@ -17,6 +16,10 @@ export interface User {
   active: boolean
   phone?: string
   backupEmail?: string
+  /** Foto de perfil (data URL). */
+  photo?: string
+  /** Áreas de gestión asignadas (solo facilitadores). */
+  areas: Area[]
   userType?: string
   /** false hasta que el usuario completa su perfil la primera vez (HU-06). */
   profileComplete: boolean
@@ -45,7 +48,7 @@ export interface ServiceRequest {
   reason?: string // motivo de rechazo / cancelación
 }
 
-export type Modality = 'Presencial' | 'Virtual' | 'Híbrida'
+export type Modality = 'Presencial' | 'Virtual'
 
 export interface TrainingLine {
   id: string
@@ -88,10 +91,8 @@ export interface AdvisoryTopic {
   icon: string
   facilitatorId: string
   facilitatorName: string
-  days: number[] // 0=domingo … 6=sábado
-  startTime: string
-  endTime: string
-  slotMinutes: number
+  /** Franjas recurrentes que el administrador bloquea para este tema: "<díaSemana>-<HH:mm>" (1=lunes … 6=sábado). */
+  blockedSlots: string[]
   capacity: number // cupos por franja
   modalities: Modality[]
   validFrom: string
@@ -130,6 +131,7 @@ export interface AppointmentPayload {
   date: string
   time: string
   modality: Modality
+  faculty: string
   program: string
   need: string
 }
@@ -169,7 +171,6 @@ export interface Reservation {
   end: string
   purpose: string
   attendees: number
-  extras: string[]
   status: RequestStatus
   history: ReservationEvent[]
 }
@@ -181,7 +182,6 @@ export interface ReservationPayload {
   end: string
   purpose: string
   attendees: number
-  extras: string[]
   onBehalfOf?: string
 }
 
@@ -249,10 +249,11 @@ export interface ActivityItem {
   id: string
   title: string
   description: string
-  date: string
-  time: string
-  modality: Modality
-  place?: string
+  date: string // yyyy-MM-dd
+  time: string // HH:mm
+  place: string
+  /** Breve resumen de lo ocurrido (solo actividades ya realizadas). */
+  summary?: string
 }
 
 export interface StatsFilters {

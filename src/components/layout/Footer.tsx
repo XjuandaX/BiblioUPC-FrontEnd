@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { LogoMark } from './Logo'
+import { LogoFull } from './Logo'
 import { externalLinks } from '@/config/externalLinks'
 
 const columns = [
@@ -23,7 +23,7 @@ const columns = [
   {
     title: 'Atención al usuario',
     links: [
-      { label: 'Servicios del CRAI', to: '/servicios' },
+      { label: 'Servicios de la Biblioteca', to: '/servicios' },
       { label: 'Mi cuenta', to: '/mi-espacio' },
     ],
   },
@@ -34,9 +34,9 @@ export function Footer() {
     <footer className="mt-16 bg-brand-950 text-brand-100">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4">
         <div>
-          <div className="flex items-center gap-3 text-xl font-extrabold text-white"><span className="rounded-xl bg-white p-1.5"><LogoMark /></span> CRAI – UPC</div>
+          <div className="flex items-center gap-3 text-xl font-extrabold text-white"><span className="rounded-xl bg-white px-3 py-2"><LogoFull className="h-9" /></span> Biblioteca</div>
           <p className="mt-4 text-sm text-brand-200">
-            Centro de Recursos para el Aprendizaje y la Investigación. Un solo lugar para acceder a los servicios de la Biblioteca.
+            Un solo lugar para acceder a los servicios de la Biblioteca de la Universidad Popular del Cesar.
           </p>
           <p className="mt-4 text-xs text-brand-200/70">Datos de contacto: por definir con la Biblioteca.</p>
         </div>
@@ -58,7 +58,7 @@ export function Footer() {
         ))}
       </div>
       <div className="border-t border-white/10 px-4 py-5 text-center text-xs text-brand-200/80">
-        © {new Date().getFullYear()} CRAI – Universidad Popular del Cesar. Prototipo de interfaz con datos de demostración.
+        © {new Date().getFullYear()} Biblioteca – Universidad Popular del Cesar. Prototipo de interfaz con datos de demostración.
       </div>
     </footer>
   )

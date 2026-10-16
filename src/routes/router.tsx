@@ -2,7 +2,7 @@ import { createBrowserRouter } from 'react-router-dom'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { ManagementLayout } from '@/components/layout/ManagementLayout'
 import { ProtectedRoute } from './ProtectedRoute'
-import { adminRoles, institutionalRoles, libraryRoles, staffRoles } from '@/config/roles'
+import { adminRoles, institutionalRoles, staffRoles } from '@/config/roles'
 
 import HomePage from '@/pages/public/HomePage'
 import ServicesPage from '@/pages/public/ServicesPage'
@@ -13,6 +13,8 @@ import SpacesPage from '@/pages/public/SpacesPage'
 import TabletsPage from '@/pages/public/TabletsPage'
 import LoginPage from '@/pages/public/LoginPage'
 import NotFoundPage from '@/pages/public/NotFoundPage'
+import ActivitiesPage from '@/pages/public/ActivitiesPage'
+import ActivitiesAdminPage from '@/pages/library/ActivitiesAdminPage'
 
 import AccountLayout from '@/pages/user/AccountLayout'
 import AccountPage from '@/pages/user/AccountPage'
@@ -50,6 +52,7 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'servicios', element: <ServicesPage /> },
       { path: 'recursos', element: <ResourcesPage /> },
+      { path: 'actividades', element: <ActivitiesPage /> },
       { path: 'capacitaciones', element: <TrainingInfoPage /> },
       { path: 'asesorias', element: <AdvisoryPage /> },
       { path: 'espacios', element: <SpacesPage /> },
@@ -89,21 +92,24 @@ export const router = createBrowserRouter([
       {
         element: <ManagementLayout />,
         children: [
+          { path: 'biblioteca', element: <LibraryDashboardPage /> },
           {
-            element: <ProtectedRoute roles={['facilitador']} />,
-            children: [{ path: 'facilitador', element: <FacilitatorDashboardPage /> }],
-          },
-          { path: 'facilitador/agenda', element: <FacilitatorAgendaPage /> },
-          {
-            element: <ProtectedRoute roles={libraryRoles} />,
+            element: <ProtectedRoute area="asesorias" />,
             children: [
-              { path: 'biblioteca', element: <LibraryDashboardPage /> },
-              { path: 'biblioteca/capacitaciones', element: <TrainingRequestsAdminPage /> },
-              { path: 'biblioteca/reservas', element: <ReservationsAdminPage /> },
-              { path: 'biblioteca/bloqueos', element: <BlocksPage /> },
-              { path: 'biblioteca/tablets', element: <TabletsAdminPage /> },
+              { path: 'facilitador', element: <FacilitatorDashboardPage /> },
+              { path: 'facilitador/agenda', element: <FacilitatorAgendaPage /> },
             ],
           },
+          { element: <ProtectedRoute area="capacitaciones" />, children: [{ path: 'biblioteca/capacitaciones', element: <TrainingRequestsAdminPage /> }] },
+          { element: <ProtectedRoute area="actividades" />, children: [{ path: 'biblioteca/actividades', element: <ActivitiesAdminPage /> }] },
+          {
+            element: <ProtectedRoute area="espacios" />,
+            children: [
+              { path: 'biblioteca/reservas', element: <ReservationsAdminPage /> },
+              { path: 'biblioteca/bloqueos', element: <BlocksPage /> },
+            ],
+          },
+          { element: <ProtectedRoute area="tablets" />, children: [{ path: 'biblioteca/tablets', element: <TabletsAdminPage /> }] },
           {
             element: <ProtectedRoute roles={adminRoles} />,
             children: [
