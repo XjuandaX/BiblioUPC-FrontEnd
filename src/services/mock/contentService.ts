@@ -1,6 +1,6 @@
 import type { IContentService } from '../contracts'
 import { mockServices } from '@/mocks/services'
-import { mockActivities, mockResources } from '@/mocks/resources'
+import { mockResources } from '@/mocks/resources'
 import { clone, delay, nextId } from '@/utils/misc'
 import { db } from './db'
 
@@ -22,7 +22,23 @@ export const contentService: IContentService = {
   },
   async listActivities() {
     await delay(150)
-    return clone(mockActivities)
+    return clone([...db.activities].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)))
+  },
+  async saveActivity(item) {
+    await delay()
+    if (item.id) {
+      const existing = db.activities.find((a) => a.id === item.id)
+      if (!existing) throw new Error('Actividad no encontrada')
+      Object.assign(existing, item)
+      return clone(existing)
+    }
+    const created = { id: nextId('a'), description: '', date: '', time: '09:00', place: 'Biblioteca', ...item }
+    db.activities.push(created)
+    return clone(created)
+  },
+  async removeActivity(id) {
+    await delay(200)
+    db.activities = db.activities.filter((a) => a.id !== id)
   },
   async listContents() {
     await delay()

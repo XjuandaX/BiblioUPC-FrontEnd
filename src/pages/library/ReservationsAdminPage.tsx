@@ -35,7 +35,7 @@ export default function ReservationsAdminPage() {
 
   const refresh = ['reservations', 'requests', 'week', 'month']
   const decide = useAction((v: { id: string; d: ReservationDecision }) => services.spaces.decide(v.id, v.d, by), { success: 'Reserva actualizada.', invalidate: refresh, onSuccess: () => setDialog(null) })
-  const create = useAction(() => services.spaces.createReservation(user!.id, { spaceId: form.spaceId, date: form.date, start: form.start, end: form.end, purpose: form.purpose, attendees: Number(form.attendees), extras: [], onBehalfOf: form.onBehalfOf }), {
+  const create = useAction(() => services.spaces.createReservation(user!.id, { spaceId: form.spaceId, date: form.date, start: form.start, end: form.end, purpose: form.purpose, attendees: Number(form.attendees), onBehalfOf: form.onBehalfOf }), {
     success: 'Reserva creada.',
     invalidate: refresh,
     onSuccess: () => setCreating(false),

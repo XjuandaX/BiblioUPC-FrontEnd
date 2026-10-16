@@ -2,66 +2,80 @@ import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading, DashboardCard } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/States'
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import { QueryBoundary } from '@/components/ui/States'
 import { useAuth } from '@/context/AuthContext'
+import { areaLabels } from '@/config/roles'
 import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtShort, fmtTime, today } from '@/utils/dates'
 
-/** Panel principal del personal de biblioteca: pendientes y accesos rápidos. */
+/** Panel de gestión: muestra únicamente las áreas que el usuario puede administrar. */
 export default function LibraryDashboardPage() {
-  const { user } = useAuth()
-  const training = useQuery({ queryKey: qk.trainingRequests, queryFn: () => services.training.listRequests() })
-  const reservations = useQuery({ queryKey: qk.reservations(), queryFn: () => services.spaces.listReservations() })
-  const appointments = useQuery({ queryKey: qk.appointments({}), queryFn: () => services.advisory.listAppointments() })
-  const tablets = useQuery({ queryKey: qk.tablets, queryFn: () => services.tablets.list() })
+  const { user, canArea } = useAuth()
+  const training = useQuery({ queryKey: qk.trainingRequests, queryFn: () => services.training.listRequests(), enabled: canArea('capacitaciones') })
+  const reservations = useQuery({ queryKey: qk.reservations(), queryFn: () => services.spaces.listReservations(), enabled: canArea('espacios') })
+  const appointments = useQuery({ queryKey: qk.appointments({}), queryFn: () => services.advisory.listAppointments(), enabled: canArea('asesorias') })
+  const tablets = useQuery({ queryKey: qk.tablets, queryFn: () => services.tablets.list(), enabled: canArea('tablets') })
+  const activities = useQuery({ queryKey: qk.activities, queryFn: () => services.content.listActivities(), enabled: canArea('actividades') })
 
   const pendingTraining = training.data?.filter((r) => r.status === 'Pendiente') ?? []
   const pendingRes = reservations.data?.filter((r) => r.status === 'Pendiente') ?? []
   const todayAppts = appointments.data?.filter((a) => a.date === today() && a.status === 'Agendada').length ?? 0
   const available = tablets.data?.filter((t) => t.status === 'Disponible').length ?? 0
+  const upcoming = activities.data?.filter((a) => a.date >= today()).length ?? 0
+
+  const areas = (['asesorias', 'capacitaciones', 'actividades', 'espacios', 'tablets'] as const).filter((a) => canArea(a))
+  if (areas.length === 0) {
+    return (
+      <>
+        <PageHeader title="Panel principal" description={`Bienvenido/a, ${user?.name}.`} />
+        <EmptyState icon="lock" title="Aún no tienes áreas asignadas" description="Un administrador debe asignarte las áreas que vas a gestionar (asesorías, capacitaciones, actividades, espacios o tablets)." />
+      </>
+    )
+  }
 
   return (
     <>
-      <PageHeader title={`Panel principal`} description={`Bienvenido/a, ${user?.name}. Estos son los pendientes de hoy (datos de demostración).`} />
+      <PageHeader title="Panel principal" description={`Bienvenido/a, ${user?.name}. Estas son tus áreas de gestión: ${areas.map((a) => areaLabels[a]).join(', ')}. Datos de demostración.`} />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <DashboardCard label="Capacitaciones por revisar" value={pendingTraining.length} icon="graduation-cap" tone="violet" />
-        <DashboardCard label="Reservas por aprobar" value={pendingRes.length} icon="door-open" tone="lime" />
-        <DashboardCard label="Asesorías de hoy" value={todayAppts} icon="headset" tone="cyan" />
-        <DashboardCard label="Tablets disponibles" value={available} icon="tablet" tone="orange" />
+        {canArea('capacitaciones') && <DashboardCard label="Capacitaciones por revisar" value={pendingTraining.length} icon="graduation-cap" tone="violet" />}
+        {canArea('espacios') && <DashboardCard label="Reservas por aprobar" value={pendingRes.length} icon="door-open" tone="lime" />}
+        {canArea('asesorias') && <DashboardCard label="Asesorías de hoy" value={todayAppts} icon="headset" tone="cyan" />}
+        {canArea('tablets') && <DashboardCard label="Tablets disponibles" value={available} icon="tablet" tone="orange" />}
+        {canArea('actividades') && <DashboardCard label="Actividades próximas" value={upcoming} icon="calendar" tone="brand" />}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Card>
-          <CardHeading title="Solicitudes recientes" subtitle="Pendientes de decisión" />
-          <QueryBoundary query={reservations}>
-            {() => (
-              <ul className="divide-y divide-line">
-                {pendingTraining.map((r) => (
+          <CardHeading title="Solicitudes pendientes" subtitle="Pendientes de decisión en tus áreas" />
+          <ul className="divide-y divide-line">
+                {canArea('capacitaciones') && pendingTraining.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                     <div><p className="font-bold">{r.requesterName}</p><p className="text-sm text-ink-soft">Capacitación · {r.lineName} · {fmtShort(r.date)}</p></div>
                     <div className="flex items-center gap-2"><StatusBadge status={r.status} /><Link to="/biblioteca/capacitaciones" className="text-sm font-bold text-brand-700">Revisar</Link></div>
                   </li>
                 ))}
-                {pendingRes.map((r) => (
+                {canArea('espacios') && pendingRes.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                     <div><p className="font-bold">{r.requesterName}</p><p className="text-sm text-ink-soft">Reserva · {r.spaceName} · {fmtShort(r.date)} {fmtTime(r.start)}</p></div>
                     <div className="flex items-center gap-2"><StatusBadge status={r.status} /><Link to="/biblioteca/reservas" className="text-sm font-bold text-brand-700">Revisar</Link></div>
                   </li>
                 ))}
-                {pendingTraining.length + pendingRes.length === 0 && <li className="py-6 text-center text-sm text-ink-soft">No hay solicitudes pendientes. ¡Todo al día!</li>}
-              </ul>
-            )}
-          </QueryBoundary>
+                {(canArea('capacitaciones') ? pendingTraining.length : 0) + (canArea('espacios') ? pendingRes.length : 0) === 0 && (
+                  <li className="py-6 text-center text-sm text-ink-soft">No hay solicitudes pendientes. ¡Todo al día!</li>
+                )}
+          </ul>
         </Card>
         <Card>
           <CardHeading title="Accesos rápidos" />
           <div className="space-y-2">
-            <Button to="/biblioteca/reservas" variant="soft" icon="door-open" full>Gestionar reservas</Button>
-            <Button to="/biblioteca/capacitaciones" variant="soft" icon="graduation-cap" full>Solicitudes de capacitación</Button>
-            <Button to="/biblioteca/bloqueos" variant="soft" icon="ban" full>Bloquear un espacio</Button>
-            <Button to="/biblioteca/tablets" variant="soft" icon="tablet" full>Inventario de tablets</Button>
+            {canArea('asesorias') && <Button to="/facilitador/agenda" variant="soft" icon="calendar-days" full>Agenda de asesorías</Button>}
+            {canArea('capacitaciones') && <Button to="/biblioteca/capacitaciones" variant="soft" icon="graduation-cap" full>Solicitudes de capacitación</Button>}
+            {canArea('actividades') && <Button to="/biblioteca/actividades" variant="soft" icon="calendar" full>Gestionar actividades</Button>}
+            {canArea('espacios') && <Button to="/biblioteca/reservas" variant="soft" icon="door-open" full>Gestionar reservas</Button>}
+            {canArea('espacios') && <Button to="/biblioteca/bloqueos" variant="soft" icon="ban" full>Bloquear un espacio</Button>}
+            {canArea('tablets') && <Button to="/biblioteca/tablets" variant="soft" icon="tablet" full>Inventario de tablets</Button>}
           </div>
         </Card>
       </div>

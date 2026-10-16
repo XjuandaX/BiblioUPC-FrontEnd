@@ -9,18 +9,21 @@ import { LoadingState, QueryBoundary } from '@/components/ui/States'
 import { Modal } from '@/components/ui/Modal'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { Legend, WeekGrid, WeekNav } from '@/components/calendar/WeekGrid'
-import { WEEK_DAYS } from '@/config/schedule'
+import { ALL_ADVISORY_TIMES, WEEK_DAYS, advisoryStartTimes } from '@/config/schedule'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { addDaysISO, fmt, fmtShort, fmtTime, mondayOf, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
 const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
-const modalities: Modality[] = ['Presencial', 'Virtual', 'Híbrida']
+const modalities: Modality[] = ['Presencial', 'Virtual']
 type Draft = Partial<AdvisoryTopic> & { name: string }
-const blank: Draft = { name: '', description: '', days: [1, 2, 3, 4, 5], startTime: '08:00', endTime: '12:00', slotMinutes: 60, capacity: 1, modalities: ['Virtual'], validFrom: today(), validTo: addDaysISO(today(), 90), exceptions: [], active: true }
+const blank: Draft = { name: '', description: '', blockedSlots: [], capacity: 1, modalities: ['Virtual'], validFrom: today(), validTo: addDaysISO(today(), 90), exceptions: [], active: true }
 
-/** RF13: temas de asesoría y jornadas recurrentes, con vista previa en calendario. */
+/**
+ * RF13: temas de asesoría. Todas las asesorías comparten el horario de oficina;
+ * el administrador bloquea las franjas en las que cada tema NO se atiende.
+ */
 export default function AdvisoryAdminPage() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [touched, setTouched] = useState(false)
@@ -30,35 +33,39 @@ export default function AdvisoryAdminPage() {
 
   const topics = useQuery({ queryKey: qk.topics(false), queryFn: () => services.advisory.listTopics() })
   const users = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
-  const facilitators = users.data?.filter((u) => u.role === 'facilitador') ?? []
+  const facilitators = users.data?.filter((u) => u.role === 'facilitador' && u.areas.includes('asesorias')) ?? []
   useEffect(() => { if (!previewId && topics.data?.length) setPreviewId(topics.data[0].id) }, [topics.data, previewId])
 
   const slots = useQuery({ queryKey: qk.slots(previewId ?? '', week), queryFn: () => services.advisory.getSlots(previewId!, week), enabled: !!previewId })
-  const save = useAction((d: Draft) => services.advisory.saveTopic(d), { success: 'Tema de asesoría guardado.', invalidate: ['topics', 'slots'], onSuccess: () => setDraft(null) })
+  const save = useAction((d: Draft) => services.advisory.saveTopic(d), { success: 'Tema de asesoría guardado.', invalidate: ['topics', 'slots', 'month'], onSuccess: () => setDraft(null) })
 
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDaysISO(week, i)), [week])
-  const times = useMemo(() => [...new Set(slots.data?.map((s) => s.time))].sort(), [slots.data])
 
   const open = (d: Draft) => { setTouched(false); setException(''); setDraft(d) }
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d))
   const errs = draft && {
     name: !draft.name.trim() ? 'El tema es obligatorio.' : undefined,
-    days: !draft.days?.length ? 'Selecciona al menos un día.' : undefined,
-    time: (draft.endTime ?? '') <= (draft.startTime ?? '') ? 'La hora final debe ser posterior a la inicial.' : undefined,
+    facilitator: !draft.facilitatorId ? 'Selecciona un facilitador.' : undefined,
+    modalities: !draft.modalities?.length ? 'Selecciona al menos una modalidad.' : undefined,
     period: (draft.validTo ?? '') < (draft.validFrom ?? '') ? 'El periodo de vigencia no es válido.' : undefined,
   }
   const hasErrors = !!errs && Object.values(errs).some(Boolean)
+  const show = (k: keyof NonNullable<typeof errs>) => (touched ? errs?.[k] : undefined)
   const submit = () => {
     if (!draft) return
     if (hasErrors) return setTouched(true)
     const f = facilitators.find((u) => u.id === draft.facilitatorId)
     save.mutate({ ...draft, facilitatorName: f?.name ?? draft.facilitatorName })
   }
-  const show = (k: keyof NonNullable<typeof errs>) => (touched ? errs?.[k] : undefined)
+  const toggleSlot = (dow: number, time: string) => {
+    const key = `${dow}-${time}`
+    const cur = draft?.blockedSlots ?? []
+    set({ blockedSlots: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] })
+  }
 
   return (
     <>
-      <PageHeader title="Asesorías y jornadas" description="Configura los temas de asesoría y sus jornadas recurrentes: facilitador, días, horario, franjas, cupos, vigencia y excepciones." actions={<Button icon="plus" onClick={() => open(blank)}>Nuevo tema</Button>} />
+      <PageHeader title="Asesorías y jornadas" description="Todas las asesorías comparten el horario de oficina (lunes a viernes 8:00–12:00 y 14:00–18:00; sábados 8:00–12:00). Aquí bloqueas las franjas en las que cada tema no se atiende." actions={<Button icon="plus" onClick={() => open(blank)}>Nuevo tema</Button>} />
       <QueryBoundary query={topics}>
         {(list) => (
           <div className="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
@@ -70,11 +77,10 @@ export default function AdvisoryAdminPage() {
                     <StatusBadge status={t.active ? 'Activa' : 'Inactiva'} />
                   </div>
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-xs text-ink-soft">
-                    <div><dt className="font-bold">Días</dt><dd>{t.days.map((d) => dayNames[d]).join(', ')}</dd></div>
-                    <div><dt className="font-bold">Horario</dt><dd>{fmtTime(t.startTime)} – {fmtTime(t.endTime)} · {t.slotMinutes} min</dd></div>
+                    <div><dt className="font-bold">Franjas bloqueadas</dt><dd>{t.blockedSlots.length} por semana</dd></div>
                     <div><dt className="font-bold">Cupos / franja</dt><dd>{t.capacity} · {t.modalities.join(', ')}</dd></div>
                     <div><dt className="font-bold">Vigencia</dt><dd>{fmtShort(t.validFrom)} → {fmtShort(t.validTo)}</dd></div>
-                    {t.exceptions.length > 0 && <div className="col-span-2"><dt className="font-bold">Excepciones</dt><dd>{t.exceptions.map(fmtShort).join(', ')}</dd></div>}
+                    {t.exceptions.length > 0 && <div><dt className="font-bold">Excepciones</dt><dd>{t.exceptions.map(fmtShort).join(', ')}</dd></div>}
                   </dl>
                   <div className="mt-3 flex gap-2">
                     <Button size="sm" variant="soft" icon="pencil" onClick={() => open(t)}>Configurar</Button>
@@ -96,7 +102,7 @@ export default function AdvisoryAdminPage() {
                 {slots.isLoading ? <LoadingState /> : (
                   <WeekGrid
                     days={days}
-                    rows={times.map((t) => ({ key: t, label: fmtTime(t) }))}
+                    rows={ALL_ADVISORY_TIMES.map((t) => ({ key: t, label: fmtTime(t) }))}
                     getCell={(d, t) => {
                       const s = slots.data?.find((x) => x.date === d && x.time === t)
                       return s?.state === 'Disponible' ? { variant: 'available', label: t } : s?.state === 'Ocupado' ? { variant: 'occupied' } : { variant: 'closed', label: '—' }
@@ -114,34 +120,57 @@ export default function AdvisoryAdminPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Tema" required error={show('name')} className="sm:col-span-2">{(p) => <Input {...p} value={draft.name} onChange={(e) => set({ name: e.target.value })} invalid={p['aria-invalid']} />}</FormField>
             <FormField label="Descripción" className="sm:col-span-2">{(p) => <Textarea {...p} rows={2} value={draft.description ?? ''} onChange={(e) => set({ description: e.target.value })} />}</FormField>
-            <FormField label="Facilitador">
+            <FormField label="Facilitador" required error={show('facilitator')} hint="Solo facilitadores con el área de asesorías.">
               {(p) => (
-                <Select {...p} value={draft.facilitatorId ?? ''} onChange={(e) => set({ facilitatorId: e.target.value })}>
+                <Select {...p} value={draft.facilitatorId ?? ''} onChange={(e) => set({ facilitatorId: e.target.value })} invalid={p['aria-invalid']}>
                   <option value="">Selecciona…</option>
                   {facilitators.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </Select>
               )}
             </FormField>
             <FormField label="Cupos por franja">{(p) => <Input {...p} type="number" min={1} value={draft.capacity ?? 1} onChange={(e) => set({ capacity: Number(e.target.value) })} />}</FormField>
+
             <fieldset className="sm:col-span-2">
-              <legend className="mb-1.5 text-sm font-semibold">Días de atención</legend>
-              <div className="flex flex-wrap gap-2">
-                {dayNames.map((n, i) => {
-                  const on = draft.days?.includes(i)
-                  return <button key={n} type="button" aria-pressed={on} onClick={() => set({ days: on ? draft.days!.filter((d) => d !== i) : [...(draft.days ?? []), i] })} className={cn('rounded-full px-3 py-1 text-sm font-semibold', on ? 'bg-brand-700 text-white' : 'bg-tint text-ink-soft')}>{n}</button>
-                })}
+              <legend className="mb-1 text-sm font-semibold">Franjas en las que este tema se atiende</legend>
+              <p className="mb-2 text-xs text-ink-soft">Haz clic en una franja para bloquearla o liberarla (se repite cada semana). Las franjas grises están fuera del horario de oficina.</p>
+              <div className="overflow-x-auto">
+                <div className="grid min-w-[30rem] gap-1.5" style={{ gridTemplateColumns: '4.5rem repeat(6, minmax(0, 1fr))' }}>
+                  <div />
+                  {[1, 2, 3, 4, 5, 6].map((d) => <div key={d} className="rounded-lg bg-tint py-1.5 text-center text-xs font-bold text-ink-soft">{dayNames[d]}</div>)}
+                  {ALL_ADVISORY_TIMES.map((time) => (
+                    <div key={time} className="contents">
+                      <div className="flex items-center text-xs font-semibold text-ink-soft">{fmtTime(time)}</div>
+                      {[1, 2, 3, 4, 5, 6].map((d) => {
+                        const inOffice = advisoryStartTimes(d).includes(time)
+                        const blocked = draft.blockedSlots?.includes(`${d}-${time}`)
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            disabled={!inOffice}
+                            aria-pressed={!!blocked}
+                            aria-label={`${dayNames[d]} ${fmtTime(time)}: ${!inOffice ? 'fuera de horario' : blocked ? 'bloqueada' : 'se atiende'}`}
+                            onClick={() => toggleSlot(d, time)}
+                            className={cn('h-9 rounded-lg text-xs font-bold transition-colors disabled:cursor-not-allowed', !inOffice ? 'bg-slate-100 text-slate-300' : blocked ? 'bg-amber-100 text-amber-800' : 'bg-emerald-200/80 text-brand-900 hover:bg-emerald-300')}
+                          >
+                            {!inOffice ? '—' : blocked ? 'Bloqueada' : 'Atiende'}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
               </div>
-              {show('days') && <p role="alert" className="mt-1 text-xs font-medium text-red-600">{show('days')}</p>}
             </fieldset>
-            <FormField label="Hora de inicio">{(p) => <Input {...p} type="time" value={draft.startTime} onChange={(e) => set({ startTime: e.target.value })} />}</FormField>
-            <FormField label="Hora de fin" error={show('time')}>{(p) => <Input {...p} type="time" value={draft.endTime} onChange={(e) => set({ endTime: e.target.value })} invalid={p['aria-invalid']} />}</FormField>
-            <FormField label="Duración de cada franja (min)">{(p) => <Select {...p} value={draft.slotMinutes} onChange={(e) => set({ slotMinutes: Number(e.target.value) })}>{[30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} minutos</option>)}</Select>}</FormField>
+
             <fieldset>
               <legend className="mb-1.5 text-sm font-semibold">Modalidad</legend>
               <div className="flex flex-wrap gap-3 pt-1.5">
                 {modalities.map((m) => <label key={m} className="flex items-center gap-1.5 text-sm"><input type="checkbox" className="accent-brand-700" checked={draft.modalities?.includes(m)} onChange={(e) => set({ modalities: e.target.checked ? [...(draft.modalities ?? []), m] : (draft.modalities ?? []).filter((x) => x !== m) })} />{m}</label>)}
               </div>
+              {show('modalities') && <p role="alert" className="mt-1 text-xs font-medium text-red-600">{show('modalities')}</p>}
             </fieldset>
+            <div />
             <FormField label="Vigente desde">{(p) => <Input {...p} type="date" value={draft.validFrom} onChange={(e) => set({ validFrom: e.target.value })} />}</FormField>
             <FormField label="Vigente hasta" error={show('period')}>{(p) => <Input {...p} type="date" value={draft.validTo} onChange={(e) => set({ validTo: e.target.value })} invalid={p['aria-invalid']} />}</FormField>
             <div className="sm:col-span-2">

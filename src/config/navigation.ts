@@ -1,11 +1,12 @@
-import type { Role } from '@/types'
-import { adminRoles, institutionalRoles, libraryRoles, staffRoles } from './roles'
+import type { Area, Role, User } from '@/types'
+import { adminRoles, hasArea, institutionalRoles, staffRoles } from './roles'
 
 export interface NavItem {
   label: string
   to: string
   icon: string
   roles?: Role[] // si se omite, es visible para todos
+  area?: Area // visible solo para el administrador y los facilitadores con esa área
 }
 
 export interface NavGroup {
@@ -18,7 +19,7 @@ export const publicNav: NavItem[] = [
   { label: 'Inicio', to: '/', icon: 'home' },
   { label: 'Servicios', to: '/servicios', icon: 'layout-grid' },
   { label: 'Recursos', to: '/recursos', icon: 'library' },
-  { label: 'Actividades', to: '/capacitaciones', icon: 'calendar' },
+  { label: 'Actividades', to: '/actividades', icon: 'calendar' },
 ]
 
 /** Accesos por servicio (cinta de píldoras bajo la barra superior). */
@@ -30,30 +31,28 @@ export const servicePills: (NavItem & { tone: 'violet' | 'cyan' | 'lime' | 'oran
   { label: 'Recursos & catálogo', to: '/recursos', icon: 'library', tone: 'brand' },
 ]
 
-/** Sidebar del área de gestión (biblioteca, administrador, facilitador). */
+/** Sidebar del área de gestión. Cada ítem se muestra según el rol y las áreas asignadas. */
 export const managementNav: NavGroup[] = [
   {
     title: 'Gestión central',
-    items: [
-      { label: 'Panel principal', to: '/biblioteca', icon: 'layout-dashboard', roles: libraryRoles },
-      { label: 'Mi agenda', to: '/facilitador', icon: 'calendar-days', roles: ['facilitador'] },
-    ],
+    items: [{ label: 'Panel principal', to: '/biblioteca', icon: 'layout-dashboard', roles: staffRoles }],
   },
   {
     title: 'Operación',
     items: [
-      { label: 'Capacitaciones', to: '/biblioteca/capacitaciones', icon: 'graduation-cap', roles: libraryRoles },
-      { label: 'Reservas', to: '/biblioteca/reservas', icon: 'door-open', roles: libraryRoles },
-      { label: 'Bloqueos', to: '/biblioteca/bloqueos', icon: 'ban', roles: libraryRoles },
-      { label: 'Tablets', to: '/biblioteca/tablets', icon: 'tablet', roles: libraryRoles },
-      { label: 'Agenda de asesorías', to: '/facilitador/agenda', icon: 'calendar-days', roles: staffRoles },
+      { label: 'Agenda de asesorías', to: '/facilitador/agenda', icon: 'calendar-days', area: 'asesorias' },
+      { label: 'Capacitaciones', to: '/biblioteca/capacitaciones', icon: 'graduation-cap', area: 'capacitaciones' },
+      { label: 'Actividades', to: '/biblioteca/actividades', icon: 'calendar', area: 'actividades' },
+      { label: 'Reservas', to: '/biblioteca/reservas', icon: 'door-open', area: 'espacios' },
+      { label: 'Bloqueos', to: '/biblioteca/bloqueos', icon: 'ban', area: 'espacios' },
+      { label: 'Tablets', to: '/biblioteca/tablets', icon: 'tablet', area: 'tablets' },
     ],
   },
   {
     title: 'Administración',
     items: [
       { label: 'Contenidos', to: '/admin/contenidos', icon: 'file-text', roles: adminRoles },
-      { label: 'Usuarios y roles', to: '/admin/usuarios', icon: 'users', roles: adminRoles },
+      { label: 'Usuarios y permisos', to: '/admin/usuarios', icon: 'users', roles: adminRoles },
       { label: 'Líneas de formación', to: '/admin/lineas-formacion', icon: 'book-open', roles: adminRoles },
       { label: 'Asesorías y jornadas', to: '/admin/asesorias', icon: 'headset', roles: adminRoles },
       { label: 'Catálogo de espacios', to: '/admin/espacios', icon: 'building', roles: adminRoles },
@@ -70,4 +69,8 @@ export const accountNav: NavItem[] = [
   { label: 'Mis reservas', to: '/mi-espacio/reservas', icon: 'door-open', roles: institutionalRoles },
 ]
 
-export const canSee = (item: { roles?: Role[] }, role: Role) => !item.roles || item.roles.includes(role)
+export const canSee = (item: { roles?: Role[]; area?: Area }, user: Pick<User, 'role' | 'areas'> | null) => {
+  const role: Role = user?.role ?? 'visitante'
+  if (item.area) return hasArea(user, item.area)
+  return !item.roles || item.roles.includes(role)
+}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Role, User } from '@/types'
+import type { Area, Role, User } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, DashboardCard } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -10,19 +10,16 @@ import { EmptyState, QueryBoundary } from '@/components/ui/States'
 import { Modal } from '@/components/ui/Modal'
 import { Input, Select } from '@/components/ui/FormField'
 import { useAuth } from '@/context/AuthContext'
-import { allRoles, roleLabels } from '@/config/roles'
+import { allAreas, allRoles, areaLabels, roleLabels } from '@/config/roles'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { cn, initials } from '@/utils/misc'
 
 const assignable = allRoles.filter((r) => r !== 'visitante')
 const roleHelp: Record<string, string> = {
-  estudiante: 'Acceso básico: reservas, solicitudes y consulta de servicios.',
-  docente: 'Igual que estudiante, orientado a capacitaciones grupales.',
-  administrativo: 'Acceso básico para personal administrativo.',
-  facilitador: 'Imparte capacitaciones y atiende asesorías especializadas.',
-  biblioteca: 'Aprobación y gestión de reservas, capacitaciones, bloqueos y tablets.',
-  administrador: 'Gestión de contenidos, usuarios, configuración y estadísticas.',
+  estudiante: 'Acceso básico: solicitar servicios, reservar espacios y consultar sus solicitudes.',
+  facilitador: 'Gestiona únicamente las áreas que le asignes (asesorías, capacitaciones, actividades, espacios o tablets).',
+  administrador: 'Acceso total: contenidos, usuarios y permisos, configuración, estadísticas y todas las áreas.',
 }
 
 /** RF07: asignar o retirar roles. La verificación real de permisos la hará el backend. */
@@ -32,9 +29,10 @@ export default function UsersAdminPage() {
   const [roleFilter, setRoleFilter] = useState<Role | 'todos'>('todos')
   const [selected, setSelected] = useState<User | null>(null)
   const [role, setRole] = useState<Role>('estudiante')
+  const [areas, setAreas] = useState<Area[]>([])
 
   const query = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
-  const setRoleMut = useAction((v: { id: string; role: Role }) => services.users.setRole(v.id, v.role), { success: 'Rol actualizado.', invalidate: ['users'], onSuccess: () => setSelected(null) })
+  const setRoleMut = useAction((v: { id: string; role: Role; areas?: Area[] }) => services.users.setRole(v.id, v.role, v.areas), { success: 'Rol actualizado.', invalidate: ['users'], onSuccess: () => setSelected(null) })
   const toggle = useAction((u: User) => services.users.setActive(u.id, !u.active), { success: 'Estado actualizado.', invalidate: ['users'] })
 
   const rows = useMemo(
@@ -42,14 +40,14 @@ export default function UsersAdminPage() {
     [query.data, text, roleFilter],
   )
   const all = query.data ?? []
-  const open = (u: User) => { setSelected(u); setRole(u.role) }
+  const open = (u: User) => { setSelected(u); setRole(u.role); setAreas(u.areas) }
 
   return (
     <>
-      <PageHeader title="Usuarios y roles" description="Administra los roles y permisos de los usuarios según sus funciones autorizadas." />
+      <PageHeader title="Usuarios y permisos" description="Administra los roles de los usuarios y asigna a cada facilitador las áreas que puede gestionar (asesorías, capacitaciones, actividades, espacios y tablets)." />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <DashboardCard label="Usuarios registrados" value={all.length} icon="users" tone="brand" />
-        <DashboardCard label="Roles operativos" value={all.filter((u) => ['facilitador', 'biblioteca', 'administrador'].includes(u.role)).length} icon="shield-check" tone="violet" hint="Facilitadores, biblioteca y administradores" />
+        <DashboardCard label="Personal de gestión" value={all.filter((u) => ['facilitador', 'administrador'].includes(u.role)).length} icon="shield-check" tone="violet" hint="Facilitadores y administradores" />
         <DashboardCard label="Facilitadores" value={all.filter((u) => u.role === 'facilitador').length} icon="headset" tone="cyan" />
       </div>
 
@@ -68,6 +66,7 @@ export default function UsersAdminPage() {
               columns={[
                 { header: 'Usuario', cell: (u) => <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{initials(u.name)}</span><div><p className="font-semibold">{u.name}{u.id === me?.id && <span className="ml-2 rounded bg-violet-soft px-1.5 py-0.5 text-[10px] font-bold text-violet">Tu cuenta</span>}</p><p className="font-mono text-xs text-ink-soft">{u.email}</p></div></div> },
                 { header: 'Rol', cell: (u) => roleLabels[u.role] },
+                { header: 'Áreas', cell: (u) => u.role === 'administrador' ? <span className="text-xs text-ink-soft">Todas</span> : u.areas.length ? <span className="flex flex-wrap gap-1">{u.areas.map((x) => <span key={x} className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-800">{areaLabels[x]}</span>)}</span> : <span className="text-xs text-ink-soft">—</span> },
                 { header: 'Estado', cell: (u) => <StatusBadge status={u.active ? 'Activo' : 'Inactivo'} /> },
                 {
                   header: 'Acciones',
@@ -87,7 +86,7 @@ export default function UsersAdminPage() {
 
       <Modal open={!!selected} title="Gestionar rol" description={selected ? `${selected.name} · ${selected.email}` : undefined} onClose={() => setSelected(null)} footer={<>
         <Button variant="dangerSoft" disabled={selected?.role === 'estudiante' || selected?.id === me?.id} loading={setRoleMut.isPending} onClick={() => selected && setRoleMut.mutate({ id: selected.id, role: 'estudiante' })}>Retirar rol</Button>
-        <Button icon="check" disabled={role === selected?.role || selected?.id === me?.id} loading={setRoleMut.isPending} onClick={() => selected && setRoleMut.mutate({ id: selected.id, role })}>Asignar rol</Button>
+        <Button icon="check" disabled={(role === selected?.role && (role !== 'facilitador' || areas.slice().sort().join() === selected?.areas.slice().sort().join())) || selected?.id === me?.id} loading={setRoleMut.isPending} onClick={() => selected && setRoleMut.mutate({ id: selected.id, role, areas })}>Asignar rol</Button>
       </>}>
         {selected?.id === me?.id && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">No puedes modificar tu propio rol.</p>}
         <div role="radiogroup" aria-label="Roles del sistema" className="space-y-2">
@@ -98,6 +97,16 @@ export default function UsersAdminPage() {
             </label>
           ))}
         </div>
+        {role === 'facilitador' && (
+          <fieldset className="mt-4 rounded-xl border border-line p-3">
+            <legend className="px-1 text-sm font-bold">Áreas que puede gestionar</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {allAreas.map((x) => (
+                <label key={x} className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-brand-700" checked={areas.includes(x)} onChange={(e) => setAreas(e.target.checked ? [...areas, x] : areas.filter((y) => y !== x))} />{areaLabels[x]}</label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <p className="mt-3 text-xs text-ink-soft">“Retirar rol” devuelve al usuario al rol base de Estudiante.</p>
       </Modal>
     </>

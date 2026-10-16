@@ -1,21 +1,22 @@
 import { Link } from 'react-router-dom'
 import { cn } from '@/utils/misc'
 
-/** Logo oficial de la Universidad (design/assets/LOGO_UNICESAR_2024.png → public/logo-upc.png). */
+/** Logo institucional (cubo). Archivo oficial de la Universidad, sin modificar. */
 export function LogoMark({ className }: { className?: string }) {
-  return <img src="/logo-upc.png" alt="Logo Universidad Popular del Cesar" className={cn('size-10 object-contain', className)} />
+  return <img src="/logo-upc.png" alt="Universidad Popular del Cesar" className={cn('size-10 object-contain', className)} />
 }
 
-export function Logo({ compact }: { compact?: boolean }) {
+/** Logo institucional horizontal. Archivo oficial de la Universidad, sin modificar. */
+export function LogoFull({ className }: { className?: string }) {
+  return <img src="/logo-upc-horizontal.png" alt="Universidad Popular del Cesar" className={cn('h-10 w-auto', className)} />
+}
+
+/** Logo de la Universidad + nombre del servicio como texto aparte. */
+export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-3" aria-label="CRAI UPC, ir al inicio">
-      <LogoMark />
-      <span className="leading-tight">
-        <span className="block text-lg font-extrabold text-brand-700">
-          CRAI <span className="font-normal text-slate-300">|</span> <span className="text-xs font-bold tracking-wider">BIBLIOTECA</span>
-        </span>
-        {!compact && <span className="block text-[11px] font-medium uppercase text-ink-soft">Universidad Popular del Cesar</span>}
-      </span>
+    <Link to="/" className="flex items-center gap-3" aria-label="Biblioteca, ir al inicio">
+      <LogoFull />
+      <span className="border-l border-line pl-3 text-lg font-extrabold text-brand-700">Biblioteca</span>
     </Link>
   )
 }

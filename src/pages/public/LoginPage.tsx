@@ -4,10 +4,9 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '@/context/AuthContext'
-import { allRoles, homeByRole, roleLabels } from '@/config/roles'
-import { demoUserByRole } from '@/mocks/users'
+import { homeByRole } from '@/config/roles'
 import { mockUsers } from '@/mocks/users'
-import { LogoMark } from '@/components/layout/Logo'
+import { LogoFull } from '@/components/layout/Logo'
 import { Icon } from '@/components/ui/Icon'
 import { Button } from '@/components/ui/Button'
 import { FormField, Input } from '@/components/ui/FormField'
@@ -46,8 +45,8 @@ export default function LoginPage() {
     }
   })
 
-  const fillDemo = (role: keyof typeof demoUserByRole) => {
-    const u = mockUsers.find((x) => x.id === demoUserByRole[role])
+  const fillDemo = (userId: string) => {
+    const u = mockUsers.find((x) => x.id === userId)
     if (!u) return
     form.setValue('email', u.email, { shouldValidate: true })
     form.setValue('password', 'demo', { shouldValidate: true })
@@ -57,15 +56,14 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen place-items-center bg-canvas px-4 py-10">
       <div className="w-full max-w-md">
-        <Link to="/" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-brand-700"><Icon name="arrow-left" size={16} /> Volver al portal CRAI</Link>
+        <Link to="/" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-brand-700"><Icon name="arrow-left" size={16} /> Volver al portal de la Biblioteca</Link>
         <div className="overflow-hidden rounded-2xl border-t-4 border-brand-700 bg-white shadow-xl">
           <form onSubmit={submit} className="space-y-5 p-8" noValidate>
             <div className="text-center">
-              <LogoMark className="mx-auto size-16" />
-              <p className="mt-2 text-xl font-extrabold text-brand-700">CRAI | BIBLIOTECA</p>
-              <p className="text-xs font-semibold uppercase text-ink-soft">Universidad Popular del Cesar</p>
-              <h1 className="mt-5 text-3xl font-extrabold">Ingresa al CRAI</h1>
-              <p className="mt-1 text-sm text-ink-soft">Utiliza tus credenciales institucionales para acceder a los servicios del CRAI.</p>
+              <LogoFull className="mx-auto h-14" />
+              <p className="mt-2 text-xl font-extrabold text-brand-700">Biblioteca</p>
+              <h1 className="mt-5 text-3xl font-extrabold">Ingresa a la Biblioteca</h1>
+              <p className="mt-1 text-sm text-ink-soft">Utiliza tus credenciales institucionales para acceder a los servicios de la Biblioteca.</p>
             </div>
 
             {state?.expired ? (
@@ -101,14 +99,14 @@ export default function LoginPage() {
               <legend className="px-1 text-xs font-bold text-amber-800">Demostración: llenar con un usuario de ejemplo</legend>
               <p className="mb-2 text-[11px] text-amber-900">Cualquier contraseña funciona con un correo de ejemplo. Prueba también un correo inexistente para ver el error.</p>
               <div className="flex flex-wrap gap-1.5">
-                {allRoles.filter((r) => r !== 'visitante').map((r) => (
-                  <button key={r} type="button" onClick={() => fillDemo(r)} className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-soft hover:bg-brand-100">{roleLabels[r]}</button>
+                {[['u-est', 'Estudiante'], ['u-new', 'Estudiante (primer ingreso)'], ['u-fac', 'Facilitador'], ['u-adn', 'Administrador']].map(([id, label]) => (
+                  <button key={id} type="button" onClick={() => fillDemo(id)} className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-soft hover:bg-brand-100">{label}</button>
                 ))}
               </div>
             </fieldset>
           </form>
         </div>
-        <p className="mt-6 text-center text-xs text-ink-soft">© {new Date().getFullYear()} Universidad Popular del Cesar – CRAI Biblioteca. Prototipo.</p>
+        <p className="mt-6 text-center text-xs text-ink-soft">© {new Date().getFullYear()} Universidad Popular del Cesar – Biblioteca. Prototipo.</p>
       </div>
     </div>
   )

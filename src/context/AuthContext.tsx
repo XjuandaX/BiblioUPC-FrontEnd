@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Role, User } from '@/types'
+import type { Area, Role, User } from '@/types'
 import { services } from '@/services'
 import { canSee } from '@/config/navigation'
+import { hasArea } from '@/config/roles'
 
 /**
  * Sesión DEMO: permite cambiar de rol para mostrar todos los paneles.
@@ -17,6 +18,8 @@ interface AuthState {
   signOut: () => Promise<void>
   setUser: (u: User) => void
   can: (roles?: Role[]) => boolean
+  /** ¿Puede gestionar esta área? (administrador siempre; facilitador solo si se le asignó). */
+  canArea: (area: Area) => boolean
 }
 
 const Ctx = createContext<AuthState | null>(null)
@@ -74,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthState>(() => {
     const role = user?.role ?? 'visitante'
-    return { user, role, loading, signIn, signInAs, signOut, setUser, can: (roles) => canSee({ roles }, role) }
+    return { user, role, loading, signIn, signInAs, signOut, setUser, can: (roles) => canSee({ roles }, user), canArea: (area) => hasArea(user, area) }
   }, [user, loading, signIn, signInAs, signOut])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

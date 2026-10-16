@@ -11,7 +11,10 @@ import { FormField, Input } from '@/components/ui/FormField'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useAction, useQuery, qk } from '@/hooks/useData'
 import { services } from '@/services'
-import { initials } from '@/utils/misc'
+import { AvatarUploader } from '@/components/domain/AvatarUploader'
+import { useToast } from '@/components/ui/Toast'
+import { Link } from 'react-router-dom'
+import { fmt, fmtTime, today } from '@/utils/dates'
 
 const schema = z.object({
   phone: z.string().regex(/^\+?[\d\s]{7,16}$/, 'Escribe un teléfono válido (solo números y espacios).'),
@@ -22,13 +25,16 @@ type Values = z.infer<typeof schema>
 /** RF06: el perfil muestra los datos institucionales (bloqueados) y permite completar los demás. */
 export default function AccountPage() {
   const { user, setUser, role } = useAuth()
+  const toast = useToast()
   const [editing, setEditing] = useState(false)
+  const activities = useQuery({ queryKey: qk.activities, queryFn: () => services.content.listActivities() })
   const requests = useQuery({ queryKey: qk.requests(user?.id), queryFn: () => services.requests.listForUser(user!.id), enabled: !!user })
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { phone: user?.phone ?? '', program: user?.program ?? '' } })
   const save = useAction((v: Values) => services.auth.updateProfile(user!.id, v), {
     success: 'Datos actualizados.',
     onSuccess: (u) => { setUser(u); setEditing(false) },
   })
+  const savePhoto = useAction((photo: string | undefined) => services.auth.updateProfile(user!.id, { photo }), { success: 'Foto de perfil actualizada.', onSuccess: (u) => setUser(u) })
   if (!user) return null
 
   const active = requests.data?.filter((r) => ['Pendiente', 'En revisión', 'Aprobada'].includes(r.status)).length ?? 0
@@ -37,7 +43,7 @@ export default function AccountPage() {
     <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
       <Card className="h-fit border-t-4 border-t-brand-700">
         <div className="flex items-center gap-3">
-          <span className="grid size-14 place-items-center rounded-full bg-brand-700 text-lg font-bold text-white">{initials(user.name)}</span>
+          <AvatarUploader name={user.name} photo={user.photo} onChange={(p) => savePhoto.mutate(p)} onError={(m) => toast(m, 'error')} />
           <div>
             <h2 className="text-lg font-extrabold leading-tight">{user.name}</h2>
             <StatusBadge status={user.active ? 'Activo' : 'Inactivo'} />
@@ -88,6 +94,18 @@ export default function AccountPage() {
             </div>
             <Button to="/mi-espacio/solicitudes" iconRight="arrow-right">Ir a Mis solicitudes</Button>
           </div>
+        </Card>
+
+        <Card>
+          <CardHeading icon="calendar-days" title="Próximas actividades" subtitle="Actividades de la Biblioteca" action={<Link to="/actividades" className="text-sm font-bold text-brand-700 hover:underline">Ver todas ›</Link>} />
+          <ul className="divide-y divide-line">
+            {(activities.data ?? []).filter((a) => a.date >= today()).slice(0, 3).map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <div><p className="font-bold">{a.title}</p><p className="text-sm text-ink-soft">{fmt(a.date, "d 'de' MMMM")} · {fmtTime(a.time)} · {a.place}</p></div>
+                <Button to={`/actividades?ver=${a.id}`} size="sm" variant="outline">Ver detalles</Button>
+              </li>
+            ))}
+          </ul>
         </Card>
 
         <div className="grid gap-4 sm:grid-cols-3">

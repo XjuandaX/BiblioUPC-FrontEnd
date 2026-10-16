@@ -1,6 +1,6 @@
-# CRAI UPC — Frontend
+# Biblioteca UPC — Frontend
 
-Portal integrado de servicios de la Biblioteca (CRAI) de la Universidad Popular del Cesar.
+Portal integrado de servicios de la Biblioteca (Biblioteca) de la Universidad Popular del Cesar.
 **Avance de frontend con datos de demostración**: no hay backend, autenticación ni APIs reales.
 
 ## Ejecutar
@@ -17,17 +17,12 @@ Vite · React 19 · TypeScript · React Router · Tailwind CSS 4 · TanStack Que
 
 ## Demo por roles
 
-Usa el selector **“Demo: …”** de la barra superior (o la pantalla `/login`) para cambiar de rol:
-Visitante, Estudiante, Docente, Administrativo, Facilitador, Personal de Biblioteca y Administrador.
+Usa el selector **“Demo: …”** de la barra superior (o `/login`) para cambiar de rol: **Visitante, Estudiante, Facilitador y Administrador**.
 Los datos son ficticios y viven en memoria: se reinician al recargar.
 
-Flujos completos para probar:
-1. **Estudiante** → Capacitaciones → *Solicitar capacitación* → Mis solicitudes (queda *Pendiente*).
-   Luego **Biblioteca** → Capacitaciones → *Aprobar*; vuelve a Estudiante y verás *Aprobada*.
-2. **Estudiante** → Espacios → elegir franja → *Continuar con la reserva* → confirmar.
-   **Biblioteca** → Reservas → aprobar/rechazar/modificar/cancelar. Un **bloqueo** cancela las reservas afectadas.
-3. **Estudiante** → Asesorías → elegir tema y franja → agendar. **Facilitador** → Agenda → *Registrar resultado*.
-4. **Administrador** → Contenidos, Usuarios y roles, Líneas de formación, Asesorías y jornadas, Espacios, Estadísticas.
+- **Administrador:** acceso total.
+- **Facilitador:** solo ve las **áreas** que el administrador le asigna (Usuarios y permisos → Gestionar rol): asesorías, capacitaciones, actividades, espacios y tablets.
+- El usuario "Estudiante (primer ingreso)" del login muestra la pantalla de completar perfil.
 
 ## Estructura
 

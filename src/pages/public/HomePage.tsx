@@ -8,7 +8,7 @@ import { externalLinks, kohaSearchUrl } from '@/config/externalLinks'
 import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { cn } from '@/utils/misc'
-import { fmt, fmtTime } from '@/utils/dates'
+import { fmt, fmtTime, today } from '@/utils/dates'
 
 type SearchMode = 'general' | 'bases' | 'catalogo' | 'repositorio'
 const modes: { key: SearchMode; label: string }[] = [
@@ -101,8 +101,8 @@ export default function HomePage() {
       </section>
 
       <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-brand-800 to-brand-600 p-8 text-white sm:p-10">
-        <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">Novedad CRAI UPC</span>
-        <h2 className="mt-4 max-w-2xl text-2xl font-extrabold sm:text-3xl">Porque tú lo pediste, tenemos nuevos recursos en el CRAI</h2>
+        <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">Novedad Biblioteca UPC</span>
+        <h2 className="mt-4 max-w-2xl text-2xl font-extrabold sm:text-3xl">Porque tú lo pediste, tenemos nuevos recursos en la Biblioteca</h2>
         <p className="mt-2 max-w-2xl text-brand-100">Encuentra contenidos en múltiples temas con acceso libre para estudiantes y docentes.</p>
         <Button to="/recursos" variant="accent" className="mt-6 !bg-lime !text-ink" iconRight="arrow-right">¡Accede aquí!</Button>
       </section>
@@ -149,12 +149,12 @@ export default function HomePage() {
             <p className="text-xs font-bold uppercase tracking-wider text-brand-700">Agenda académica</p>
             <h2 className="text-3xl font-extrabold">Próximas actividades</h2>
           </div>
-          <Link to="/capacitaciones" className="text-sm font-bold text-brand-700 hover:underline">Ver agenda completa ›</Link>
+          <Link to="/actividades" className="text-sm font-bold text-brand-700 hover:underline">Ver agenda completa ›</Link>
         </div>
         <QueryBoundary query={activitiesQuery}>
-          {(list) => (
+          {(all) => (
             <ul className="space-y-3">
-              {list.map((a) => (
+              {all.filter((a) => a.date >= today()).slice(0, 3).map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-line/70 bg-white p-4">
                   <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-brand-700 text-center text-white">
                     <span className="text-2xl font-extrabold leading-none">{fmt(a.date, 'd')}</span>
@@ -162,13 +162,13 @@ export default function HomePage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap gap-2 text-xs font-semibold text-brand-700">
-                      <span className="rounded bg-brand-50 px-2 py-0.5">{a.modality}{a.place ? ` – ${a.place}` : ''}</span>
+                      <span className="rounded bg-brand-50 px-2 py-0.5">{a.place}</span>
                       <span className="text-ink-soft">{fmtTime(a.time)}</span>
                     </p>
                     <h3 className="font-bold">{a.title}</h3>
                     <p className="text-sm text-ink-soft">{a.description}</p>
                   </div>
-                  <Button to="/capacitaciones" variant="outline" size="sm" iconRight="arrow-right">Ver actividad</Button>
+                  <Button to={`/actividades?ver=${a.id}`} variant="outline" size="sm" iconRight="arrow-right">Ver actividad</Button>
                 </li>
               ))}
             </ul>
@@ -180,7 +180,7 @@ export default function HomePage() {
         <span className="grid size-12 place-items-center rounded-full bg-brand-700 text-white"><Icon name="info" size={22} /></span>
         <div className="flex-1">
           <h2 className="text-lg font-extrabold">¿Necesitas ayuda rápida con tus consultas?</h2>
-          <p className="text-sm text-ink-soft">Agenda una asesoría con el equipo del CRAI y resuelve tus dudas de forma personalizada.</p>
+          <p className="text-sm text-ink-soft">Agenda una asesoría con el equipo de la Biblioteca y resuelve tus dudas de forma personalizada.</p>
         </div>
         <Button to="/asesorias" icon="headset">Agendar asesoría</Button>
       </section>

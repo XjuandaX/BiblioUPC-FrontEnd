@@ -47,7 +47,7 @@ export default function ProfileCompletePage() {
         <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-white shadow-sm"><LogoMark className="size-12" /></span>
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Primer ingreso</p>
-          <h1 className="text-2xl font-extrabold">¡Bienvenido/a al CRAI UPC!</h1>
+          <h1 className="text-2xl font-extrabold">¡Bienvenido/a a la Biblioteca UPC!</h1>
           <p className="text-sm text-ink-soft">Valida y completa tu información académica para habilitar préstamos y reservas.</p>
         </div>
       </Card>
@@ -96,7 +96,7 @@ export default function ProfileCompletePage() {
           <label className="flex gap-3">
             <input type="checkbox" {...form.register('accept')} aria-invalid={!!errors.accept} className="mt-1 size-5 shrink-0 accent-brand-700" />
             <span>
-              <span className="font-bold">Acepto el reglamento general de servicios y préstamos del CRAI UPC <span className="text-red-600">*</span></span>
+              <span className="font-bold">Acepto el reglamento general de servicios y préstamos de la Biblioteca UPC <span className="text-red-600">*</span></span>
               <span className="mt-1 block text-sm text-ink-soft">Me comprometo a hacer uso responsable del fondo bibliográfico, las salas, los dispositivos portátiles y los recursos de investigación. (Texto de ejemplo: el reglamento oficial lo define la Biblioteca.)</span>
             </span>
           </label>

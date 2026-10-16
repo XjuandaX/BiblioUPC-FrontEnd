@@ -38,7 +38,7 @@ export default function StatisticsPage() {
     <>
       <PageHeader
         title="Estadísticas y reportes"
-        description="Indicadores de uso de los servicios del CRAI."
+        description="Indicadores de uso de los servicios de la Biblioteca."
         actions={
           <>
             <Button variant="soft" icon="download" disabled={!query.data} onClick={() => { exportCsv(query.data!); toast('Archivo CSV generado.') }}>Exportar CSV</Button>
@@ -52,7 +52,7 @@ export default function StatisticsPage() {
         <label><span className="mb-1 block text-xs font-bold uppercase text-ink-soft">Periodo</span><Select value={filters.period} onChange={(e) => set('period', e.target.value as StatsFilters['period'])}><option value="30d">Últimos 30 días</option><option value="90d">Últimos 90 días</option><option value="semestre">Semestre actual</option></Select></label>
         <label><span className="mb-1 block text-xs font-bold uppercase text-ink-soft">Servicio</span><Select value={filters.service} onChange={(e) => set('service', e.target.value as StatsFilters['service'])}><option value="todos">Todos</option><option value="capacitacion">Capacitaciones</option><option value="asesoria">Asesorías</option><option value="espacio">Espacios</option><option value="tablet">Tablets</option></Select></label>
         <label><span className="mb-1 block text-xs font-bold uppercase text-ink-soft">Tipo de usuario</span><Select value={filters.userType} onChange={(e) => set('userType', e.target.value as StatsFilters['userType'])}>{['todos', 'Pregrado', 'Posgrado', 'Docente', 'Administrativo'].map((v) => <option key={v} value={v}>{v === 'todos' ? 'Todos' : v}</option>)}</Select></label>
-        <label><span className="mb-1 block text-xs font-bold uppercase text-ink-soft">Modalidad</span><Select value={filters.modality} onChange={(e) => set('modality', e.target.value as StatsFilters['modality'])}>{['todas', 'Presencial', 'Virtual', 'Híbrida'].map((v) => <option key={v} value={v}>{v === 'todas' ? 'Todas' : v}</option>)}</Select></label>
+        <label><span className="mb-1 block text-xs font-bold uppercase text-ink-soft">Modalidad</span><Select value={filters.modality} onChange={(e) => set('modality', e.target.value as StatsFilters['modality'])}>{['todas', 'Presencial', 'Virtual'].map((v) => <option key={v} value={v}>{v === 'todas' ? 'Todas' : v}</option>)}</Select></label>
         <label><span className="mb-1 block text-xs font-bold uppercase text-ink-soft">Estado</span><Select value={filters.status} onChange={(e) => set('status', e.target.value as StatsFilters['status'])}>{['todos', 'Pendiente', 'Aprobada', 'Rechazada', 'Completada', 'Cancelada'].map((v) => <option key={v} value={v}>{v === 'todos' ? 'Todos' : v}</option>)}</Select></label>
       </Card>
 

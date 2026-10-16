@@ -1,39 +1,37 @@
-import type { Role } from '@/types'
+import type { Area, Role, User } from '@/types'
 
 export const roleLabels: Record<Role, string> = {
   visitante: 'Visitante',
   estudiante: 'Estudiante',
-  docente: 'Docente',
-  administrativo: 'Administrativo',
   facilitador: 'Facilitador',
-  biblioteca: 'Personal de Biblioteca',
   administrador: 'Administrador',
 }
 
 export const allRoles = Object.keys(roleLabels) as Role[]
 
-/** Roles con sesión institucional iniciada (acceso a Mi espacio). */
-export const institutionalRoles: Role[] = [
-  'estudiante',
-  'docente',
-  'administrativo',
-  'facilitador',
-  'biblioteca',
-  'administrador',
-]
-
-export const libraryRoles: Role[] = ['biblioteca', 'administrador']
+/** Roles con sesión iniciada (acceso a Mi cuenta). */
+export const institutionalRoles: Role[] = ['estudiante', 'facilitador', 'administrador']
 export const adminRoles: Role[] = ['administrador']
-export const facilitatorRoles: Role[] = ['facilitador', 'administrador']
-export const staffRoles: Role[] = ['facilitador', 'biblioteca', 'administrador']
+/** Roles con acceso al área de gestión; qué ve cada uno depende de sus áreas. */
+export const staffRoles: Role[] = ['facilitador', 'administrador']
+
+export const areaLabels: Record<Area, string> = {
+  asesorias: 'Asesorías',
+  capacitaciones: 'Capacitaciones',
+  actividades: 'Actividades',
+  espacios: 'Espacios y reservas',
+  tablets: 'Préstamo de tablets',
+}
+export const allAreas = Object.keys(areaLabels) as Area[]
+
+/** El administrador accede a todas las áreas; el facilitador solo a las que se le asignaron. */
+export const hasArea = (user: Pick<User, 'role' | 'areas'> | null | undefined, area: Area) =>
+  !!user && (user.role === 'administrador' || (user.role === 'facilitador' && user.areas.includes(area)))
 
 /** Pantalla inicial de cada rol tras iniciar sesión. */
 export const homeByRole: Record<Role, string> = {
   visitante: '/',
   estudiante: '/mi-espacio',
-  docente: '/mi-espacio',
-  administrativo: '/mi-espacio',
-  facilitador: '/facilitador',
-  biblioteca: '/biblioteca',
+  facilitador: '/biblioteca',
   administrador: '/biblioteca',
 }

@@ -11,7 +11,7 @@ import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 
-const modalities: Modality[] = ['Presencial', 'Virtual', 'Híbrida']
+const modalities: Modality[] = ['Presencial', 'Virtual']
 type Draft = Partial<TrainingLine> & { name: string }
 const blank: Draft = { name: '', description: '', durationHours: 2, modality: 'Presencial' }
 

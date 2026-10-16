@@ -8,6 +8,7 @@
  */
 import type {
   ActivityItem,
+  Area,
   AdvisorySlot,
   AdvisoryTopic,
   Appointment,
@@ -41,19 +42,23 @@ export interface IAuthService {
   signIn(email: string, password: string): Promise<User>
   signInDemo(role: Role): Promise<User | null>
   signOut(): Promise<void>
-  updateProfile(userId: string, patch: Partial<Pick<User, 'name' | 'phone' | 'program' | 'campus' | 'backupEmail' | 'userType' | 'profileComplete'>>): Promise<User>
+  updateProfile(userId: string, patch: Partial<Pick<User, 'name' | 'phone' | 'program' | 'campus' | 'backupEmail' | 'userType' | 'profileComplete' | 'photo'>>): Promise<User>
 }
 
 export interface IUsersService {
   list(): Promise<User[]>
-  setRole(userId: string, role: Role): Promise<User>
+  /** Asigna rol y, para facilitadores, las áreas de gestión que puede administrar. */
+  setRole(userId: string, role: Role, areas?: Area[]): Promise<User>
   setActive(userId: string, active: boolean): Promise<User>
 }
 
 export interface IContentService {
   listServices(): Promise<ServiceInfo[]>
   searchResources(query: string, type: ResourceResult['type'] | 'Todas'): Promise<ResourceResult[]>
+  /** Todas las actividades (próximas y realizadas). */
   listActivities(): Promise<ActivityItem[]>
+  saveActivity(item: Partial<ActivityItem> & Pick<ActivityItem, 'title'>): Promise<ActivityItem>
+  removeActivity(id: string): Promise<void>
   /** Contenidos administrables (RF04). */
   listContents(): Promise<ContentItem[]>
   /** Solo contenidos publicados (lo que ve el portal público). */
@@ -90,6 +95,8 @@ export interface IAdvisoryService {
   saveTopic(topic: Partial<AdvisoryTopic> & Pick<AdvisoryTopic, 'name'>): Promise<AdvisoryTopic>
   /** Franjas de lunes a sábado de la semana que inicia en `weekStart` (yyyy-MM-dd). */
   getSlots(topicId: string, weekStart: string): Promise<AdvisorySlot[]>
+  /** Estado por día del mes (yyyy-MM): Disponible si queda al menos una franja libre. */
+  getMonth(topicId: string, month: string): Promise<Record<string, CellState>>
   book(userId: string, payload: AppointmentPayload): Promise<Appointment>
   listAppointments(filter?: { facilitatorId?: string; userId?: string }): Promise<Appointment[]>
   recordResult(id: string, result: string): Promise<Appointment>
