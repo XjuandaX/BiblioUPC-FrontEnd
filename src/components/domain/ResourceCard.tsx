@@ -15,9 +15,13 @@ export function ResourceCard({ resource }: { resource: ResourceResult }) {
         <p className="text-sm text-ink-soft">{resource.author}</p>
         <p className="mt-1 text-sm text-ink-soft">{resource.description}</p>
       </div>
-      <Button href={externalLinks.vortal} variant="outline" size="sm" iconRight="external-link" className="shrink-0">
-        Consultar recurso
-      </Button>
+      {resource.requiresLogin ? (
+        <Button to="/login" variant="outline" size="sm" iconRight="arrow-right" className="shrink-0">Inicia sesión para acceder</Button>
+      ) : (
+        <Button href={resource.url ?? externalLinks.vortal} variant="outline" size="sm" iconRight="external-link" className="shrink-0">
+          Consultar recurso
+        </Button>
+      )}
     </article>
   )
 }

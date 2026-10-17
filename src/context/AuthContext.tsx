@@ -25,13 +25,6 @@ interface AuthState {
 const Ctx = createContext<AuthState | null>(null)
 const STORAGE_KEY = 'crai.demoRole'
 
-const readStoredRole = (): Role | null => {
-  try {
-    return localStorage.getItem(STORAGE_KEY) as Role | null
-  } catch {
-    return null
-  }
-}
 const storeRole = (role: Role | null) => {
   try {
     role ? localStorage.setItem(STORAGE_KEY, role) : localStorage.removeItem(STORAGE_KEY)
@@ -66,13 +59,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => signInAs('visitante').then(() => undefined), [signInAs])
 
+  // Al recargar: recupera la sesión guardada (token del backend, o el rol de la demostración).
   useEffect(() => {
-    const stored = readStoredRole()
-    if (!stored || stored === 'visitante') return setLoading(false)
-    services.auth.signInDemo(stored).then((u) => {
-      setUser(u)
-      setLoading(false)
-    })
+    services.auth
+      .restoreSession()
+      .then(setUser)
+      .finally(() => setLoading(false))
+  }, [])
+
+  // El token venció y no se pudo renovar: se cierra la sesión.
+  useEffect(() => {
+    const expired = () => setUser(null)
+    window.addEventListener('auth:expired', expired)
+    return () => window.removeEventListener('auth:expired', expired)
   }, [])
 
   const value = useMemo<AuthState>(() => {

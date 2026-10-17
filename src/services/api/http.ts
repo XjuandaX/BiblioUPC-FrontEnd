@@ -1,0 +1,182 @@
+import { API_URL } from '@/config/env'
+
+const TOKENS_KEY = 'biblioteca.tokens'
+
+interface Tokens {
+  access: string
+  refresh: string
+}
+
+const read = (): Tokens | null => {
+  try {
+    const raw = localStorage.getItem(TOKENS_KEY)
+    return raw ? (JSON.parse(raw) as Tokens) : null
+  } catch {
+    return null
+  }
+}
+export const tokenStore = {
+  get: read,
+  set(tokens: Tokens) {
+    try {
+      localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens))
+    } catch {
+      /* almacenamiento no disponible: la sesión dura hasta recargar */
+    }
+  },
+  clear() {
+    try {
+      localStorage.removeItem(TOKENS_KEY)
+    } catch {
+      /* nada */
+    }
+  },
+}
+
+/** Error de la API con un mensaje listo para mostrar al usuario. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public data?: unknown,
+  ) {
+    super(message)
+  }
+}
+
+/** Nombres amigables de los campos que devuelve el backend en sus errores de validación. */
+const FIELD_LABELS: Record<string, string> = {
+  desired_date: 'Fecha deseada',
+  desired_time: 'Hora deseada',
+  training_line: 'Línea de formación',
+  modality: 'Modalidad',
+  objective: 'Objetivo',
+  group_or_subject: 'Grupo o asignatura',
+  estimated_participants: 'Participantes',
+  title: 'Título',
+  slug: 'Identificador (slug)',
+  body: 'Contenido',
+  content_type: 'Tipo de contenido',
+  status: 'Estado',
+  name: 'Nombre',
+  start_date: 'Fecha de inicio',
+  end_date: 'Fecha de fin',
+  date: 'Fecha',
+  opening_time: 'Hora de apertura',
+  closing_time: 'Hora de cierre',
+  phone: 'Teléfono',
+  program: 'Programa',
+  role: 'Rol',
+  value: 'Valor',
+}
+
+/** Convierte el cuerpo de un error DRF en un texto legible. */
+export function errorMessage(data: unknown, fallback: string): string {
+  if (!data) return fallback
+  if (typeof data === 'string') return data
+  if (Array.isArray(data)) return data.map(String).join(' ')
+  if (typeof data === 'object') {
+    const obj = data as Record<string, unknown>
+    if (typeof obj.detail === 'string') return obj.detail
+    const parts = Object.entries(obj).map(([field, v]) => {
+      const text = Array.isArray(v) ? v.map(String).join(' ') : typeof v === 'string' ? v : ''
+      if (!text) return ''
+      return field === 'non_field_errors' ? text : `${FIELD_LABELS[field] ?? field}: ${text}`
+    })
+    const joined = parts.filter(Boolean).join(' · ')
+    if (joined) return joined
+  }
+  return fallback
+}
+
+let refreshing: Promise<boolean> | null = null
+
+async function refreshAccess(): Promise<boolean> {
+  const tokens = tokenStore.get()
+  if (!tokens?.refresh) return false
+  refreshing ??= fetch(`${API_URL}/token/refresh/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh: tokens.refresh }),
+  })
+    .then(async (res) => {
+      if (!res.ok) return false
+      const data = (await res.json()) as Partial<Tokens>
+      if (!data.access) return false
+      tokenStore.set({ access: data.access, refresh: data.refresh ?? tokens.refresh })
+      return true
+    })
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null
+    })
+  return refreshing
+}
+
+interface Options {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+  body?: unknown
+  query?: Record<string, string | number | undefined>
+  /** false = endpoint público (no envía el token). */
+  auth?: boolean
+}
+
+async function send(url: string, opts: Options, retry = true): Promise<Response> {
+  const headers: Record<string, string> = {}
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
+  const tokens = tokenStore.get()
+  if (opts.auth !== false && tokens?.access) headers.Authorization = `Bearer ${tokens.access}`
+
+  let res: Response
+  try {
+    res = await fetch(url, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) })
+  } catch {
+    throw new ApiError('No se pudo conectar con el servidor. Verifica que el backend esté encendido.', 0)
+  }
+
+  if (res.status === 401 && retry && opts.auth !== false && tokens?.refresh) {
+    if (await refreshAccess()) return send(url, opts, false)
+    tokenStore.clear()
+    window.dispatchEvent(new Event('auth:expired'))
+  }
+  return res
+}
+
+async function parse<T>(res: Response): Promise<T> {
+  if (res.status === 204) return undefined as T
+  const text = await res.text()
+  const data = text ? (JSON.parse(text) as unknown) : undefined
+  if (!res.ok) {
+    const fallback =
+      res.status === 401 ? 'Tu sesión no es válida. Inicia sesión de nuevo.' : res.status === 403 ? 'No tienes permiso para realizar esta acción.' : res.status === 404 ? 'No se encontró lo solicitado.' : 'Ocurrió un error en el servidor.'
+    throw new ApiError(errorMessage(data, fallback), res.status, data)
+  }
+  return data as T
+}
+
+const buildUrl = (path: string, query?: Options['query']) => {
+  const url = path.startsWith('http') ? new URL(path) : new URL(`${API_URL}${path}`)
+  Object.entries(query ?? {}).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, String(v)))
+  return url.toString()
+}
+
+export const http = {
+  request: <T>(path: string, opts: Options = {}) => send(buildUrl(path, opts.query), opts).then((r) => parse<T>(r)),
+  get: <T>(path: string, opts: Omit<Options, 'method' | 'body'> = {}) => http.request<T>(path, { ...opts, method: 'GET' }),
+  post: <T>(path: string, body?: unknown, opts: Omit<Options, 'method' | 'body'> = {}) => http.request<T>(path, { ...opts, method: 'POST', body: body ?? {} }),
+  patch: <T>(path: string, body: unknown) => http.request<T>(path, { method: 'PATCH', body }),
+  delete: (path: string) => http.request<void>(path, { method: 'DELETE' }),
+
+  /** Recorre todas las páginas de un listado paginado de DRF ({count, next, results}). */
+  async all<T>(path: string, query?: Options['query'], auth = true): Promise<T[]> {
+    const out: T[] = []
+    let next: string | null = buildUrl(path, query)
+    while (next) {
+      const page: { results?: T[]; next?: string | null } | T[] = await send(next, { auth }).then((r) => parse(r))
+      if (Array.isArray(page)) return page
+      out.push(...(page.results ?? []))
+      next = page.next ?? null
+    }
+    return out
+  },
+}

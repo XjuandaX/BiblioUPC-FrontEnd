@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/Icon'
 import { Card } from '@/components/ui/Card'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
 import { ResourceCard } from '@/components/domain/ResourceCard'
+import { apiMode } from '@/config/env'
 import { externalLinks, kohaSearchUrl } from '@/config/externalLinks'
 import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
@@ -82,7 +83,11 @@ export default function ResourcesPage() {
         />
 
         <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <strong>Resultados de ejemplo.</strong> Aún no existe integración con las bases de datos: estos resultados solo ilustran cómo se verá la búsqueda centralizada.
+          {apiMode ? (
+            <><strong>Recursos de la Biblioteca.</strong> Se muestran los recursos configurados en el sistema; si todavía no hay ninguno cargado, verás resultados de ejemplo.</>
+          ) : (
+            <><strong>Resultados de ejemplo.</strong> Aún no existe integración con las bases de datos: estos resultados solo ilustran cómo se verá la búsqueda centralizada.</>
+          )}
         </p>
 
         <div className="mt-5 space-y-3">

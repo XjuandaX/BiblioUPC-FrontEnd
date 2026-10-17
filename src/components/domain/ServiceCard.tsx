@@ -20,9 +20,15 @@ export function ServiceCard({ service, detailed }: { service: ServiceInfo; detai
           <div><dt className="inline font-semibold">Horario: </dt><dd className="inline text-ink-soft">{service.schedule}</dd></div>
         </dl>
       )}
-      <Link to={service.to} className="mt-5 flex items-center justify-between border-t border-line pt-4 text-xs font-bold uppercase tracking-wider text-brand-700 hover:text-brand-900">
-        Ver servicio <Icon name="arrow-right" size={16} />
-      </Link>
+      {/^https?:/.test(service.to) ? (
+        <a href={service.to} className="mt-5 flex items-center justify-between border-t border-line pt-4 text-xs font-bold uppercase tracking-wider text-brand-700 hover:text-brand-900">
+          Ver servicio <Icon name="external-link" size={16} />
+        </a>
+      ) : (
+        <Link to={service.to} className="mt-5 flex items-center justify-between border-t border-line pt-4 text-xs font-bold uppercase tracking-wider text-brand-700 hover:text-brand-900">
+          Ver servicio <Icon name="arrow-right" size={16} />
+        </Link>
+      )}
     </article>
   )
 }

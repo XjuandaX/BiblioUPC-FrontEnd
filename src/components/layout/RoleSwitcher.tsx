@@ -3,11 +3,14 @@ import { useAuth } from '@/context/AuthContext'
 import { allRoles, homeByRole, roleLabels } from '@/config/roles'
 import type { Role } from '@/types'
 import { Icon } from '@/components/ui/Icon'
+import { apiMode } from '@/config/env'
 
 /** Solo para la demostración: cambia el rol del usuario mock. Se elimina con la autenticación real. */
 export function RoleSwitcher({ className }: { className?: string }) {
   const { role, signInAs } = useAuth()
   const navigate = useNavigate()
+  // Con el backend conectado el rol lo define la cuenta, no este selector.
+  if (apiMode) return null
 
   const change = async (next: Role) => {
     await signInAs(next)

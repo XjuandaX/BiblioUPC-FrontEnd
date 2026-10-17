@@ -14,6 +14,18 @@ export const authService: IAuthService = {
     if (!user.active) throw new Error('Tu cuenta está inactiva. Comunícate con la Biblioteca.')
     return clone(user)
   },
+  /** Modo ejemplo: el rol elegido se recuerda en el navegador. */
+  async restoreSession() {
+    let stored: string | null = null
+    try {
+      stored = localStorage.getItem('crai.demoRole')
+    } catch {
+      /* sin almacenamiento */
+    }
+    const id = stored ? demoUserByRole[stored] : undefined
+    const user = db.users.find((u) => u.id === id)
+    return user ? clone(user) : null
+  },
   async signInDemo(role) {
     await delay(200)
     const id = demoUserByRole[role]

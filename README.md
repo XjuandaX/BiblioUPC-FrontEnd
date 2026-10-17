@@ -1,15 +1,24 @@
 # Biblioteca UPC — Frontend
 
 Portal integrado de servicios de la Biblioteca (Biblioteca) de la Universidad Popular del Cesar.
-**Avance de frontend con datos de demostración**: no hay backend, autenticación ni APIs reales.
+**Avance de frontend**, conectado al backend (Django) en lo que este ya expone; el resto usa datos de demostración.
 
 ## Ejecutar
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # compila y verifica tipos
+npm run dev       # con backend (usa .env.development → http://localhost:8000/api/v1)
+npm run dev:mock  # sin backend: todo con datos de demostración
+npm run build     # compila y verifica tipos
 ```
+
+### Con el backend
+1. Levantar el backend (ver su README): `docker compose up` → http://localhost:8000/api/docs/
+2. Crear un usuario: `docker compose exec web python manage.py createsuperuser`
+3. En el admin de Django (http://localhost:8000/admin/) crear las **Líneas de formación** en este orden: *Búsqueda y recuperación de información*, *Normas de citación y referenciación*, *Gestores bibliográficos*, *Publicación científica* (el backend aún no las expone por API, el frontend asume ids 1 a 4).
+4. `npm run dev` e iniciar sesión con ese usuario.
+
+**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, solicitud de capacitación, usuarios y roles y parámetros generales. Con datos de ejemplo: asesorías, espacios, tablets, estadísticas, actividades y "Mis solicitudes".
 
 ## Stack
 
