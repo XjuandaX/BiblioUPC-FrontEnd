@@ -1,10 +1,10 @@
 # Implementación real (API)
 
-Esta carpeta está vacía a propósito. Cuando el equipo de backend entregue la API:
+Aquí vive la conexión con el backend Django (`VITE_API_URL`, ver `.env.development`).
 
-1. Crear aquí un archivo por servicio (p. ej. `spacesService.ts`) que implemente la interfaz
-   correspondiente de `../contracts/index.ts` usando `fetch`/axios.
-2. Exportar un objeto `apiServices: Services` en `index.ts`.
-3. En `../index.ts` cambiar `mockServices` por `apiServices` (o usar `VITE_USE_MOCKS=false`).
+- `http.ts`: cliente (JWT, renovación del token, errores en español, paginación).
+- `roleMapping.ts`: traduce los roles del backend (Administrador, Facilitador, Personal autorizado, Responsable de préstamos, Usuario) al modelo del frontend (rol + áreas).
+- `*Service.ts`: un archivo por servicio ya disponible en el backend.
+- `index.ts`: **modo mixto**. Lo que no está aquí sigue saliendo de `../mock`.
 
-Las páginas y componentes no necesitan cambios.
+Para conectar otro módulo (asesorías, espacios, tablets…): implementar su interfaz de `../contracts` en un archivo nuevo y agregarlo a `index.ts`.

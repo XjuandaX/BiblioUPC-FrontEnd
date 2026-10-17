@@ -243,6 +243,9 @@ export interface ResourceResult {
   type: 'Libro' | 'Artículo' | 'Tesis' | 'Recurso académico' | 'Base de datos'
   source: string
   description: string
+  /** Enlace al recurso (null si requiere iniciar sesión). */
+  url?: string | null
+  requiresLogin?: boolean
 }
 
 export interface ActivityItem {

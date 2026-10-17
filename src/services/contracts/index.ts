@@ -40,6 +40,8 @@ export interface IAuthService {
   /** Sesión de demostración. La implementación real usará la autenticación institucional. */
   /** Inicio de sesión con correo y contraseña. Lanza Error con el mensaje a mostrar al usuario. */
   signIn(email: string, password: string): Promise<User>
+  /** Recupera la sesión guardada al recargar la página (null si no hay). */
+  restoreSession(): Promise<User | null>
   signInDemo(role: Role): Promise<User | null>
   signOut(): Promise<void>
   updateProfile(userId: string, patch: Partial<Pick<User, 'name' | 'phone' | 'program' | 'campus' | 'backupEmail' | 'userType' | 'profileComplete' | 'photo'>>): Promise<User>

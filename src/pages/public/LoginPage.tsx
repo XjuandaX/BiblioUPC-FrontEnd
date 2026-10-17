@@ -9,6 +9,7 @@ import { mockUsers } from '@/mocks/users'
 import { LogoFull } from '@/components/layout/Logo'
 import { Icon } from '@/components/ui/Icon'
 import { Button } from '@/components/ui/Button'
+import { apiMode } from '@/config/env'
 import { FormField, Input } from '@/components/ui/FormField'
 
 const schema = z.object({
@@ -95,15 +96,17 @@ export default function LoginPage() {
               <p className="rounded-xl bg-tint p-3 text-xs text-ink-soft">Ingresa con el mismo correo y contraseña de tu cuenta institucional. Si olvidaste tu contraseña o tu cuenta está bloqueada, comunícate con la Dirección de Tecnologías de la Información (datos de contacto por definir).</p>
             )}
 
-            <fieldset className="rounded-xl border border-dashed border-amber-400 bg-amber-50 p-3">
-              <legend className="px-1 text-xs font-bold text-amber-800">Demostración: llenar con un usuario de ejemplo</legend>
-              <p className="mb-2 text-[11px] text-amber-900">Cualquier contraseña funciona con un correo de ejemplo. Prueba también un correo inexistente para ver el error.</p>
-              <div className="flex flex-wrap gap-1.5">
-                {[['u-est', 'Estudiante'], ['u-new', 'Estudiante (primer ingreso)'], ['u-fac', 'Facilitador'], ['u-adn', 'Administrador']].map(([id, label]) => (
-                  <button key={id} type="button" onClick={() => fillDemo(id)} className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-soft hover:bg-brand-100">{label}</button>
-                ))}
-              </div>
-            </fieldset>
+            {!apiMode && (
+              <fieldset className="rounded-xl border border-dashed border-amber-400 bg-amber-50 p-3">
+                <legend className="px-1 text-xs font-bold text-amber-800">Demostración: llenar con un usuario de ejemplo</legend>
+                <p className="mb-2 text-[11px] text-amber-900">Cualquier contraseña funciona con un correo de ejemplo. Prueba también un correo inexistente para ver el error.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[['u-est', 'Estudiante'], ['u-new', 'Estudiante (primer ingreso)'], ['u-fac', 'Facilitador'], ['u-adn', 'Administrador']].map(([id, label]) => (
+                    <button key={id} type="button" onClick={() => fillDemo(id)} className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-soft hover:bg-brand-100">{label}</button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
           </form>
         </div>
         <p className="mt-6 text-center text-xs text-ink-soft">© {new Date().getFullYear()} Universidad Popular del Cesar – Biblioteca. Prototipo.</p>
