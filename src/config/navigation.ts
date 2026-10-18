@@ -67,6 +67,7 @@ export const accountNav: NavItem[] = [
   { label: 'Mi información', to: '/mi-espacio', icon: 'user', roles: institutionalRoles },
   { label: 'Mis solicitudes', to: '/mi-espacio/solicitudes', icon: 'clipboard-list', roles: institutionalRoles },
   { label: 'Mis reservas', to: '/mi-espacio/reservas', icon: 'door-open', roles: institutionalRoles },
+  { label: 'Notificaciones', to: '/mi-espacio/notificaciones', icon: 'bell', roles: institutionalRoles },
 ]
 
 export const canSee = (item: { roles?: Role[]; area?: Area }, user: Pick<User, 'role' | 'areas'> | null) => {

@@ -23,7 +23,8 @@ type Dialog = { type: 'rechazar' | 'cancelar' | 'modificar' | 'detalle'; res: Re
 export default function ReservationsAdminPage() {
   const { user } = useAuth()
   const by = user?.name ?? 'Personal de Biblioteca'
-  const [filter, setFilter] = useState<RequestStatus | 'Todas'>('Todas')
+  const [filter, setFilter] = useState<RequestStatus | 'Todas'>('Pendiente')
+  const [text, setText] = useState('')
   const [dialog, setDialog] = useState<Dialog>(null)
   const [creating, setCreating] = useState(false)
   const [edit, setEdit] = useState({ date: '', start: '', end: '', reason: '' })
@@ -46,14 +47,21 @@ export default function ReservationsAdminPage() {
     <>
       <PageHeader title="Gestión de reservas" description="Crea reservas en nombre de terceros y revisa, aprueba, rechaza, modifica o cancela solicitudes." actions={<Button icon="plus" onClick={() => setCreating(true)}>Nueva reserva</Button>} />
       <Card padded={false} className="p-2 sm:p-4">
-        <div className="mb-4 px-2 pt-2">
-          <Segmented label="Filtrar por estado" value={filter} onChange={setFilter} options={(['Todas', 'Pendiente', 'Aprobada', 'Rechazada', 'Cancelada'] as const).map((s) => ({ value: s, label: s }))} />
-        </div>
         <QueryBoundary query={query}>
           {(all) => {
-            const rows = all.filter((r) => filter === 'Todas' || r.status === filter)
-            if (!rows.length) return <EmptyState icon="door-open" title="Sin reservas" description="No hay reservas con ese estado." />
+            const q = text.trim().toLowerCase()
+            const count = (s: RequestStatus) => all.filter((r) => r.status === s).length
+            const rows = all.filter((r) => (filter === 'Todas' || r.status === filter) && (!q || `${r.id} ${r.requesterName} ${r.spaceName} ${r.purpose}`.toLowerCase().includes(q)))
+            const toolbar = (
+              <div className="mb-4 space-y-3 px-2 pt-2">
+                <Segmented label="Filtrar por estado" value={filter} onChange={setFilter} options={[{ value: 'Todas', label: 'Todas', count: all.length }, ...((['Pendiente', 'Aprobada', 'Rechazada', 'Cancelada'] as const).map((s) => ({ value: s, label: s, count: count(s) })))]} />
+                <label className="block"><span className="sr-only">Buscar reserva</span><Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por radicado, solicitante, espacio o propósito…" /></label>
+              </div>
+            )
+            if (!rows.length) return <>{toolbar}<EmptyState icon="door-open" title="Sin reservas" description="No hay reservas con ese estado o búsqueda." /></>
             return (
+              <>
+              {toolbar}
               <DataTable
                 caption="Reservas"
                 rows={rows}
@@ -78,6 +86,7 @@ export default function ReservationsAdminPage() {
                   },
                 ]}
               />
+              </>
             )
           }}
         </QueryBoundary>

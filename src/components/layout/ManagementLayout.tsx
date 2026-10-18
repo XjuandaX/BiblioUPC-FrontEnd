@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Icon } from '@/components/ui/Icon'
 import { LogoFull } from './Logo'
 import { RoleSwitcher } from './RoleSwitcher'
+import { NotificationBell } from '@/components/domain/NotificationBell'
 
 /** Layout del área de gestión (biblioteca, facilitador, administrador): sidebar + contenido. */
 export function ManagementLayout() {
@@ -79,6 +80,7 @@ export function ManagementLayout() {
           <p className="hidden text-sm text-ink-soft sm:block">Panel de gestión · datos de demostración</p>
           <div className="ml-auto flex items-center gap-3">
             <RoleSwitcher className="hidden sm:block" />
+            <NotificationBell />
             {user && (
               <div className="flex items-center gap-2">
                 <span className="hidden text-right leading-tight sm:block">

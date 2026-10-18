@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -22,11 +23,13 @@ import { cn } from '@/utils/misc'
 /** RF18: espacio → fecha → disponibilidad → horario → datos → confirmación (validando disponibilidad). */
 export default function ReservePage() {
   const { user } = useAuth()
+  const qc = useQueryClient()
   const [params] = useSearchParams()
   const [spaceId, setSpaceId] = useState(params.get('space') ?? '')
   const [date, setDate] = useState(params.get('date') ?? '')
   const [slot, setSlot] = useState(params.get('start') && params.get('end') ? slotKey(params.get('start')!, params.get('end')!) : '')
   const [done, setDone] = useState<Reservation | null>(null)
+  const [conflict, setConflict] = useState(false)
 
   const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list() })
   const space = spaces.data?.find((s) => s.id === spaceId)
@@ -39,6 +42,13 @@ export default function ReservePage() {
     if (week.data) setSlot((s) => (week.data[date]?.[s] === 'Disponible' ? s : ''))
   }, [week.data, date])
 
+  // HU-18: si ese día no tiene franjas libres, o la franja elegida se ocupó mientras se llenaba el formulario, se ofrecen alternativas.
+  const dayFull = !!week.data?.[date] && SPACE_SLOTS.every(([s, e]) => week.data![date][slotKey(s, e)] !== 'Disponible')
+  const showAlternatives = !!spaceId && !!date && (dayFull || conflict)
+  const alternatives = useQuery({ queryKey: qk.alternatives(spaceId, date), queryFn: () => services.spaces.suggestAlternatives(spaceId, date, 4), enabled: showAlternatives })
+  useEffect(() => setConflict(false), [spaceId, date])
+  const pickAlternative = (a: { date: string; start: string; end: string }) => { setConflict(false); setDate(a.date); setSlot(slotKey(a.start, a.end)) }
+
   const schema = z.object({
     purpose: z.string().min(1, 'Selecciona el propósito.'),
     attendees: z.coerce.number<number>({ message: 'Escribe un número.' }).int().min(space?.minCapacity ?? 1, `Mínimo ${space?.minCapacity ?? 1} asistentes.`).max(space?.capacity ?? 100, `Capacidad máxima: ${space?.capacity ?? 100} personas.`),
@@ -50,7 +60,7 @@ export default function ReservePage() {
       const [start, end] = slot.split('-')
       return services.spaces.createReservation(user!.id, { spaceId, date, start, end, purpose: v.purpose, attendees: v.attendees })
     },
-    { success: 'Solicitud de reserva enviada.', invalidate: ['reservations', 'requests', 'week', 'month'], onSuccess: setDone },
+    { success: 'Solicitud de reserva enviada.', invalidate: ['reservations', 'requests', 'week', 'month'], onSuccess: setDone, onError: () => { setConflict(true); void qc.invalidateQueries({ queryKey: ['week'] }) } },
   )
 
   if (done) {
@@ -118,6 +128,26 @@ export default function ReservePage() {
             </div>
           )}
         </Card>
+
+        {showAlternatives && (
+          <Card className="border-amber-300 bg-amber-50/60">
+            <CardHeading icon="clock" title="Horarios alternativos" subtitle={conflict ? 'La franja elegida ya no está disponible. Estas son las próximas franjas libres.' : 'No quedan franjas libres ese día. Estas son las próximas disponibles.'} />
+            {alternatives.isLoading ? <LoadingState label="Buscando franjas…" /> : (alternatives.data ?? []).length === 0 ? (
+              <p className="text-sm text-ink-soft">No encontramos franjas libres en los próximos días.</p>
+            ) : (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {alternatives.data!.map((a) => (
+                  <li key={`${a.date}${a.start}`}>
+                    <button type="button" onClick={() => pickAlternative(a)} className="flex w-full items-center justify-between rounded-xl bg-white px-4 py-3 text-left text-sm font-bold shadow-sm hover:ring-2 hover:ring-brand-600">
+                      <span className="first-letter:uppercase">{fmt(a.date, "EEE d 'de' MMM")}</span>
+                      <span className="text-brand-700">{a.start} – {a.end}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
 
         <Card>
           <CardHeading title="3. Detalles de la actividad" />

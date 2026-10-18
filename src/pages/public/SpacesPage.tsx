@@ -32,6 +32,9 @@ export default function SpacesPage() {
   const weekQ = useQuery({ queryKey: qk.week(spaceId ?? '', week), queryFn: () => services.spaces.getWeek(spaceId!, week), enabled: !!spaceId && view === 'semana' })
   const monthQ = useQuery({ queryKey: qk.month(spaceId ?? '', month), queryFn: () => services.spaces.getMonth(spaceId!, month), enabled: !!spaceId && view === 'mes' })
 
+  // Vista mensual: al elegir un día se consultan las franjas de esa semana para mostrar el detalle del día.
+  const dayQ = useQuery({ queryKey: qk.week(spaceId ?? '', pick ? mondayOf(pick.date) : ''), queryFn: () => services.spaces.getWeek(spaceId!, mondayOf(pick!.date)), enabled: !!spaceId && view === 'mes' && !!pick })
+
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDaysISO(week, i)), [week])
   const reserveHref = pick
     ? `/mi-espacio/reservar?space=${spaceId}&date=${pick.date}&start=${pick.slot.split('-')[0]}&end=${pick.slot.split('-')[1]}`
@@ -88,7 +91,30 @@ export default function SpacesPage() {
                   />
                 )
               ) : monthQ.isLoading ? <LoadingState label="Consultando disponibilidad…" /> : (
-                <MonthGrid month={month} onMonthChange={setMonth} states={monthQ.data ?? {}} selectedDay={pick?.date} onSelectDay={(d) => setPick({ date: d, slot: '' })} />
+                <>
+                  <MonthGrid month={month} onMonthChange={setMonth} states={monthQ.data ?? {}} selectedDay={pick?.date} onSelectDay={(d) => setPick({ date: d, slot: '' })} />
+                  {pick && (
+                    <div className="mt-5 border-t border-line pt-4">
+                      <p className="mb-2 text-sm font-bold first-letter:uppercase">{fmt(pick.date, "EEEE d 'de' MMMM")} — franjas del día</p>
+                      {dayQ.isLoading ? <LoadingState /> : (
+                        <ul className="grid gap-2 sm:grid-cols-2">
+                          {SPACE_SLOTS.map(([st, en]) => {
+                            const key = slotKey(st, en)
+                            const state: CellState = dayQ.data?.[pick.date]?.[key] ?? 'Cerrado'
+                            const selected = pick.slot === key
+                            return (
+                              <li key={key}>
+                                <button type="button" disabled={state !== 'Disponible'} aria-pressed={selected} onClick={() => setPick({ date: pick.date, slot: key })} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-bold disabled:cursor-default ${selected ? 'bg-lime ring-2 ring-brand-700' : state === 'Disponible' ? 'bg-emerald-200/80 text-brand-900 hover:bg-emerald-300' : state === 'Reservado' ? 'bg-ink text-white' : state === 'Bloqueado' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-400'}`}>
+                                  {st} – {en}<span className="text-xs font-semibold">{selected ? 'Seleccionado' : labelOf[state]}</span>
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </>
               )}
             </div>
             <p className="mt-4 text-xs text-ink-soft">Las salas se asignan por bloques máximos de 2 horas continuas por grupo. Por privacidad no se muestra quién realizó cada reserva.</p>

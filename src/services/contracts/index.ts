@@ -8,6 +8,8 @@
  */
 import type {
   ActivityItem,
+  AppNotification,
+  SlotSuggestion,
   Area,
   AdvisorySlot,
   AdvisoryTopic,
@@ -127,6 +129,14 @@ export interface ISpacesService {
   previewBlock(block: Omit<SpaceBlock, 'id'>): Promise<BlockPreview>
   createBlock(block: Omit<SpaceBlock, 'id'>, cancelAffected: boolean): Promise<SpaceBlock>
   removeBlock(id: string): Promise<void>
+  /** Próximas franjas libres a partir de `date` (para ofrecer horarios alternativos). */
+  suggestAlternatives(spaceId: string, date: string, limit?: number): Promise<SlotSuggestion[]>
+}
+
+export interface INotificationsService {
+  listForUser(userId: string): Promise<AppNotification[]>
+  markRead(id: string): Promise<void>
+  markAllRead(userId: string): Promise<void>
 }
 
 export interface ITabletsService {
@@ -155,6 +165,7 @@ export interface Services {
   tablets: ITabletsService
   statistics: IStatisticsService
   settings: ISettingsService
+  notifications: INotificationsService
 }
 
 export type { RequestStatus }

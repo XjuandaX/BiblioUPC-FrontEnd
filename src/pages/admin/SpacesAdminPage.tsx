@@ -7,6 +7,7 @@ import { QueryBoundary } from '@/components/ui/States'
 import { Modal } from '@/components/ui/Modal'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { SpacePhoto } from '@/components/domain/SpaceCard'
+import { PhotoField } from '@/components/domain/PhotoField'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtTime } from '@/utils/dates'
@@ -69,7 +70,7 @@ export default function SpacesAdminPage() {
             <FormField label="Apertura">{(p) => <Input {...p} type="time" value={draft.openTime} onChange={(e) => setDraft({ ...draft, openTime: e.target.value })} />}</FormField>
             <FormField label="Cierre" error={errors.hours}>{(p) => <Input {...p} type="time" value={draft.closeTime} onChange={(e) => setDraft({ ...draft, closeTime: e.target.value })} invalid={p['aria-invalid']} />}</FormField>
             <FormField label="Estado">{(p) => <Select {...p} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as SpaceStatus })}>{statuses.map((s) => <option key={s}>{s}</option>)}</Select>}</FormField>
-            <FormField label="Fotografía (URL)" hint="Opcional; se podrá subir un archivo con el backend.">{(p) => <Input {...p} value={draft.photo} onChange={(e) => setDraft({ ...draft, photo: e.target.value })} placeholder="https://…" />}</FormField>
+            <div className="sm:col-span-2"><PhotoField label="Fotografía del espacio" value={draft.photo} onChange={(photo) => setDraft({ ...draft, photo })} /></div>
             <FormField label="Características" hint="Separadas por coma" className="sm:col-span-2">{(p) => <Input {...p} value={features} onChange={(e) => setFeatures(e.target.value)} placeholder="Pizarra acrílica, Tomas de red" />}</FormField>
           </div>
         )}
