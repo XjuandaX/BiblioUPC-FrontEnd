@@ -9,6 +9,7 @@ import { spacesService } from './spacesService'
 import { tabletsService } from './tabletsService'
 import { statisticsService } from './statisticsService'
 import { settingsService } from './settingsService'
+import { notificationsService } from './notificationsService'
 
 export const mockImplementation: Services = {
   auth: authService,
@@ -21,4 +22,5 @@ export const mockImplementation: Services = {
   tablets: tabletsService,
   statistics: statisticsService,
   settings: settingsService,
+  notifications: notificationsService,
 }

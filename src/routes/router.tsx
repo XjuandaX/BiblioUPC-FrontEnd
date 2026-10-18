@@ -20,6 +20,7 @@ import AccountLayout from '@/pages/user/AccountLayout'
 import AccountPage from '@/pages/user/AccountPage'
 import MyRequestsPage from '@/pages/user/MyRequestsPage'
 import MyReservationsPage from '@/pages/user/MyReservationsPage'
+import NotificationsPage from '@/pages/user/NotificationsPage'
 import TrainingRequestPage from '@/pages/user/TrainingRequestPage'
 import ReservePage from '@/pages/user/ReservePage'
 
@@ -73,6 +74,7 @@ export const router = createBrowserRouter([
                   { index: true, element: <AccountPage /> },
                   { path: 'solicitudes', element: <MyRequestsPage /> },
                   { path: 'reservas', element: <MyReservationsPage /> },
+                  { path: 'notificaciones', element: <NotificationsPage /> },
                 ],
               },
               { path: 'capacitacion/nueva', element: <TrainingRequestPage /> },

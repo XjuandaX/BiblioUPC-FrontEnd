@@ -1,21 +1,29 @@
 import { eachDayOfInterval, endOfMonth, parseISO, startOfMonth } from 'date-fns'
 import type { ISpacesService } from '../contracts'
-import type { CellState, Reservation, Space } from '@/types'
-import { addDaysISO, overlaps, toISODate, today } from '@/utils/dates'
+import type { CellState, Reservation, SlotSuggestion, Space, SpaceBlock } from '@/types'
+import { addDaysISO, fmt, fmtTime, overlaps, toISODate, today } from '@/utils/dates'
 import { clone, delay, nextId } from '@/utils/misc'
 import { SPACE_SLOTS, WEEK_DAYS, isOfficeSlot, slotKey } from '@/config/schedule'
 import { db, pushRequest, syncRequest } from './db'
+import { notify } from './notify'
 
 const ACTIVE = ['Pendiente', 'En revisión', 'Aprobada']
 const activeReservations = (spaceId: string, date: string, ignoreId?: string) =>
   db.reservations.filter((r) => r.spaceId === spaceId && r.date === date && ACTIVE.includes(r.status) && r.id !== ignoreId)
-const isBlocked = (spaceId: string, date: string) => db.blocks.some((b) => b.spaceId === spaceId && date >= b.from && date <= b.to)
+/** ¿El bloqueo cubre esa franja? Sin horas, bloquea el día completo. */
+const blockCovers = (b: Pick<SpaceBlock, 'from' | 'to' | 'startTime' | 'endTime'>, date: string, start: string, end: string) =>
+  date >= b.from && date <= b.to && (!b.startTime || !b.endTime || overlaps(b.startTime, b.endTime, start, end))
+const isBlocked = (spaceId: string, date: string, start: string, end: string) =>
+  db.blocks.some((b) => b.spaceId === spaceId && blockCovers(b, date, start, end))
+const affectedBy = (block: Pick<SpaceBlock, 'spaceId' | 'from' | 'to' | 'startTime' | 'endTime'>) =>
+  db.reservations.filter((r) => r.spaceId === block.spaceId && ACTIVE.includes(r.status) && blockCovers(block, r.date, r.start, r.end))
+const when = (r: Pick<Reservation, 'date' | 'start'>) => `${fmt(r.date, "d 'de' MMMM")}, ${fmtTime(r.start)}`
 
 function cellState(space: Space, date: string, start: string, end: string): CellState {
   if (space.status !== 'Activo' || date < today() || start < space.openTime || end > space.closeTime) return 'Cerrado'
   // Horario de oficina: 12:00–14:00 cerrado de lunes a viernes; sábados solo 8:00–12:00; domingo cerrado.
   if (!isOfficeSlot(parseISO(date).getDay(), start, end)) return 'Cerrado'
-  if (isBlocked(space.id, date)) return 'Bloqueado'
+  if (isBlocked(space.id, date, start, end)) return 'Bloqueado'
   if (activeReservations(space.id, date).some((r) => overlaps(r.start, r.end, start, end))) return 'Reservado'
   return 'Disponible'
 }
@@ -39,7 +47,7 @@ function assertFree(space: Space, date: string, start: string, end: string, igno
   if (!isOfficeSlot(parseISO(date).getDay(), start, end)) {
     throw new Error('El horario debe estar dentro del horario de oficina: lunes a viernes 8:00–12:00 y 14:00–18:00; sábados 8:00–12:00.')
   }
-  if (isBlocked(space.id, date)) throw new Error('El espacio está bloqueado en esa fecha.')
+  if (isBlocked(space.id, date, start, end)) throw new Error('El espacio está bloqueado en ese horario.')
   if (activeReservations(space.id, date, ignoreId).some((r) => overlaps(r.start, r.end, start, end))) {
     throw new Error('El horario ya no está disponible. Elige otra franja.')
   }
@@ -147,6 +155,7 @@ export const spacesService: ISpacesService = {
       scheduledFor: res.date,
       detail: `${res.purpose} · ${res.attendees} personas`,
     })
+    notify(requester.id, byStaff ? 'aprobada' : 'creada', { servicio: space.name, fecha: when(res) }, '/mi-espacio/reservas')
     return clone(res)
   },
   async decide(id, decision, by) {
@@ -158,16 +167,19 @@ export const spacesService: ISpacesService = {
         r.status = 'Aprobada'
         r.history.push({ at, by, action: 'Aprobada' })
         syncRequest(id, 'Aprobada')
+        notify(r.requesterId, 'aprobada', { servicio: r.spaceName, fecha: when(r) }, '/mi-espacio/reservas')
         break
       case 'rechazar':
         r.status = 'Rechazada'
         r.history.push({ at, by, action: 'Rechazada', reason: decision.reason })
         syncRequest(id, 'Rechazada', decision.reason)
+        notify(r.requesterId, 'rechazada', { servicio: r.spaceName, fecha: when(r), motivo: decision.reason }, '/mi-espacio/reservas')
         break
       case 'cancelar':
         r.status = 'Cancelada'
         r.history.push({ at, by, action: 'Cancelada', reason: decision.reason })
         syncRequest(id, 'Cancelada', decision.reason)
+        notify(r.requesterId, 'cancelada', { servicio: r.spaceName, fecha: when(r), motivo: decision.reason }, '/mi-espacio/reservas')
         break
       case 'modificar': {
         const next = { date: r.date, start: r.start, end: r.end, ...decision.patch }
@@ -175,6 +187,7 @@ export const spacesService: ISpacesService = {
         Object.assign(r, next)
         r.history.push({ at, by, action: 'Modificada', reason: decision.reason })
         syncRequest(id, r.status)
+        notify(r.requesterId, 'modificada', { servicio: r.spaceName, fecha: when(r), motivo: decision.reason }, '/mi-espacio/reservas')
         break
       }
     }
@@ -186,25 +199,35 @@ export const spacesService: ISpacesService = {
   },
   async previewBlock(block) {
     await delay(200)
-    return {
-      affected: clone(
-        db.reservations.filter((r) => r.spaceId === block.spaceId && r.date >= block.from && r.date <= block.to && ACTIVE.includes(r.status)),
-      ),
-    }
+    return { affected: clone(affectedBy(block)) }
   },
   async createBlock(block, cancelAffected) {
     await delay(500)
     const created = { id: nextId('b'), ...block }
     if (cancelAffected) {
       const at = new Date().toISOString()
-      for (const r of db.reservations.filter((x) => x.spaceId === block.spaceId && x.date >= block.from && x.date <= block.to && ACTIVE.includes(x.status))) {
+      for (const r of affectedBy(block)) {
         r.status = 'Cancelada'
         r.history.push({ at, by: 'Personal de Biblioteca', action: 'Cancelada por bloqueo institucional', reason: block.reason })
         syncRequest(r.id, 'Cancelada', `Bloqueo institucional: ${block.reason}`)
+        notify(r.requesterId, 'bloqueo', { servicio: r.spaceName, fecha: when(r), motivo: block.reason }, '/mi-espacio/reservas')
       }
     }
     db.blocks.unshift(created)
     return clone(created)
+  },
+  async suggestAlternatives(spaceId, date, limit = 4) {
+    await delay(200)
+    const space = getSpace(spaceId)
+    const out: SlotSuggestion[] = []
+    for (let i = 0; i < 28 && out.length < limit; i++) {
+      const day = addDaysISO(date < today() ? today() : date, i)
+      for (const [start, end] of SPACE_SLOTS) {
+        if (cellState(space, day, start, end) === 'Disponible') out.push({ date: day, start, end })
+        if (out.length >= limit) break
+      }
+    }
+    return out
   },
   async removeBlock(id) {
     await delay(200)

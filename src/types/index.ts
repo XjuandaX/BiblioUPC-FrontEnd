@@ -192,6 +192,9 @@ export interface SpaceBlock {
   spaceId: string
   from: string
   to: string
+  /** Si se indican, el bloqueo solo cubre esa franja de cada día; si no, es de día completo. */
+  startTime?: string
+  endTime?: string
   kind: 'Evento institucional' | 'Mantenimiento' | 'Cierre administrativo'
   reason: string
 }
@@ -307,4 +310,28 @@ export interface GeneralSettings {
   minHoursToRequest: number
   minHoursToCancel: number
   messages: Record<MessageKey, string>
+}
+
+export type NotificationKind = 'creada' | 'aprobada' | 'rechazada' | 'modificada' | 'cancelada' | 'bloqueo' | 'recordatorio'
+export type NotificationStatus = 'Enviada' | 'Pendiente' | 'Fallida'
+
+/** Notificación a un usuario (se envía por correo y se muestra en la campana). */
+export interface AppNotification {
+  id: string
+  userId: string
+  kind: NotificationKind
+  title: string
+  message: string
+  createdAt: string // ISO
+  read: boolean
+  /** Estado del envío del correo electrónico. */
+  emailStatus: NotificationStatus
+  link?: string
+}
+
+/** Franja libre sugerida como alternativa a un horario no disponible. */
+export interface SlotSuggestion {
+  date: string
+  start: string
+  end: string
 }

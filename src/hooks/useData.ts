@@ -9,6 +9,8 @@ export const qk = {
   contents: ['contents'] as const,
   published: ['published'] as const,
   settings: ['settings'] as const,
+  notifications: (userId?: string) => ['notifications', userId] as const,
+  alternatives: (spaceId: string, date: string) => ['alternatives', spaceId, date] as const,
   users: ['users'] as const,
   requests: (userId?: string) => ['requests', userId] as const,
   trainingLines: (onlyActive?: boolean) => ['trainingLines', !!onlyActive] as const,
@@ -33,7 +35,7 @@ export { useQuery }
  */
 export function useAction<TVars, TResult>(
   fn: (vars: TVars) => Promise<TResult>,
-  opts: { success?: string | ((r: TResult) => string); invalidate?: string[]; onSuccess?: (r: TResult, vars: TVars) => void } = {},
+  opts: { success?: string | ((r: TResult) => string); invalidate?: string[]; onSuccess?: (r: TResult, vars: TVars) => void; onError?: (e: Error) => void } = {},
 ) {
   const qc = useQueryClient()
   const toast = useToast()
@@ -41,9 +43,14 @@ export function useAction<TVars, TResult>(
     mutationFn: fn,
     onSuccess: (result, vars) => {
       opts.invalidate?.forEach((k) => qc.invalidateQueries({ queryKey: [k] as QueryKey }))
+      // Cualquier acción puede generar una notificación para alguien: se refresca la campana.
+      qc.invalidateQueries({ queryKey: ['notifications'] })
       if (opts.success) toast(typeof opts.success === 'function' ? opts.success(result) : opts.success)
       opts.onSuccess?.(result, vars)
     },
-    onError: (e) => toast(e instanceof Error ? e.message : 'Ocurrió un error inesperado.', 'error'),
+    onError: (e) => {
+      toast(e instanceof Error ? e.message : 'Ocurrió un error inesperado.', 'error')
+      opts.onError?.(e as Error)
+    },
   })
 }

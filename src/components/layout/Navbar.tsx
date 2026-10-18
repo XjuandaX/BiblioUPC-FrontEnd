@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { toneStyles } from '@/components/ui/Card'
 import { Logo } from './Logo'
+import { NotificationBell } from '@/components/domain/NotificationBell'
 import { RoleSwitcher } from './RoleSwitcher'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -42,6 +43,7 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
           <RoleSwitcher className="hidden xl:block" />
           {loggedIn ? (
             <>
+              <NotificationBell />
               <div className="hidden items-center gap-2 rounded-full border border-line bg-white py-1 pl-1 pr-3 sm:flex">
                 <Avatar name={user.name} photo={user.photo} className="size-8 text-xs" />
                 <span className="leading-tight">
