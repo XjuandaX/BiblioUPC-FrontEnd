@@ -43,9 +43,11 @@ export default function TabletsPage() {
           <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Texto de ejemplo: las condiciones reales (tiempos, sanciones) deben ser confirmadas por la Biblioteca.</p>
         </Card>
       </div>
-      {canArea('tablets') && (
-        <div className="mt-6"><Button to="/biblioteca/tablets" variant="soft" icon="settings">Gestionar inventario</Button></div>
-      )}
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button to="/mi-espacio/tablet" icon="tablet" variant="orange">Solicitar una tablet</Button>
+        {canArea('tablets') && <Button to="/biblioteca/prestamos" variant="soft" icon="clipboard-list">Gestionar préstamos</Button>}
+        {canArea('tablets') && <Button to="/biblioteca/tablets" variant="ghost" icon="settings">Inventario</Button>}
+      </div>
     </>
   )
 }

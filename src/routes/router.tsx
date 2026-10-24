@@ -32,6 +32,8 @@ import TrainingRequestsAdminPage from '@/pages/library/TrainingRequestsAdminPage
 import ReservationsAdminPage from '@/pages/library/ReservationsAdminPage'
 import BlocksPage from '@/pages/library/BlocksPage'
 import TabletsAdminPage from '@/pages/library/TabletsAdminPage'
+import LoansAdminPage from '@/pages/library/LoansAdminPage'
+import TabletRequestPage from '@/pages/user/TabletRequestPage'
 
 import ContentsAdminPage from '@/pages/admin/ContentsAdminPage'
 import UsersAdminPage from '@/pages/admin/UsersAdminPage'
@@ -79,6 +81,7 @@ export const router = createBrowserRouter([
               },
               { path: 'capacitacion/nueva', element: <TrainingRequestPage /> },
               { path: 'reservar', element: <ReservePage /> },
+              { path: 'tablet', element: <TabletRequestPage /> },
             ],
           },
         ],
@@ -111,7 +114,13 @@ export const router = createBrowserRouter([
               { path: 'biblioteca/bloqueos', element: <BlocksPage /> },
             ],
           },
-          { element: <ProtectedRoute area="tablets" />, children: [{ path: 'biblioteca/tablets', element: <TabletsAdminPage /> }] },
+          {
+            element: <ProtectedRoute area="tablets" />,
+            children: [
+              { path: 'biblioteca/tablets', element: <TabletsAdminPage /> },
+              { path: 'biblioteca/prestamos', element: <LoansAdminPage /> },
+            ],
+          },
           {
             element: <ProtectedRoute roles={adminRoles} />,
             children: [

@@ -8,6 +8,7 @@ import { Select, Input } from '@/components/ui/FormField'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { RescheduleModal } from '@/components/domain/RescheduleModal'
 import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
@@ -27,11 +28,14 @@ export default function MyRequestsPage() {
   const [text, setText] = useState('')
   const [selectedId, setSelectedId] = useState<string>()
   const [toCancel, setToCancel] = useState<ServiceRequest | null>(null)
+  const [rescheduleId, setRescheduleId] = useState<string | null>(null)
 
   const query = useQuery({ queryKey: qk.requests(user?.id), queryFn: () => services.requests.listForUser(user!.id), enabled: !!user })
+  const appointments = useQuery({ queryKey: qk.appointments({ userId: user?.id }), queryFn: () => services.advisory.listAppointments({ userId: user!.id }), enabled: !!user })
+  const appointmentOf = (id: string) => appointments.data?.find((a) => a.id === id && a.status === 'Agendada') ?? null
   const cancel = useAction((id: string) => services.requests.cancel(id), {
     success: 'Solicitud cancelada.',
-    invalidate: ['requests', 'reservations', 'trainingRequests', 'appointments', 'slots', 'week', 'month'],
+    invalidate: ['requests', 'reservations', 'trainingRequests', 'appointments', 'slots', 'week', 'month', 'loans'],
     onSuccess: () => setToCancel(null),
   })
 
@@ -126,6 +130,9 @@ export default function MyRequestsPage() {
                   </div>
                 )}
                 <div className="mt-5 flex flex-wrap gap-2">
+                  {selected.kind === 'asesoria' && appointmentOf(selected.id) && (
+                    <Button variant="soft" icon="calendar-days" onClick={() => setRescheduleId(selected.id)}>Reprogramar</Button>
+                  )}
                   {['Pendiente', 'En revisión', 'Aprobada'].includes(selected.status) && (
                     <Button variant="dangerSoft" icon="x-circle" onClick={() => setToCancel(selected)}>Cancelar solicitud</Button>
                   )}
@@ -137,6 +144,7 @@ export default function MyRequestsPage() {
         )}
       </QueryBoundary>
 
+      <RescheduleModal appointment={rescheduleId ? appointmentOf(rescheduleId) : null} onClose={() => setRescheduleId(null)} />
       <ConfirmDialog
         open={!!toCancel}
         title="¿Cancelar esta solicitud?"

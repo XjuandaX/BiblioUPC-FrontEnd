@@ -23,6 +23,11 @@ function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose
     invalidate: ['appointments', 'requests'],
     onSuccess: () => { setResult(''); setTouched(false); onClose() },
   })
+  const noShow = useAction(() => services.advisory.markNoShow(appt!.id, result), {
+    success: 'Inasistencia registrada.',
+    invalidate: ['appointments', 'requests'],
+    onSuccess: () => { setResult(''); setTouched(false); onClose() },
+  })
   const invalid = result.trim().length < 5
 
   return (
@@ -34,6 +39,7 @@ function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose
       footer={appt?.status === 'Agendada' ? (
         <>
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
+          <Button variant="dangerSoft" icon="x-circle" loading={noShow.isPending} onClick={() => noShow.mutate(undefined)}>No asistió</Button>
           <Button icon="check" loading={save.isPending} onClick={() => (invalid ? setTouched(true) : save.mutate(result.trim()))}>Registrar resultado</Button>
         </>
       ) : <Button variant="ghost" onClick={onClose}>Cerrar</Button>}

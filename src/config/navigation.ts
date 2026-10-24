@@ -45,7 +45,8 @@ export const managementNav: NavGroup[] = [
       { label: 'Actividades', to: '/biblioteca/actividades', icon: 'calendar', area: 'actividades' },
       { label: 'Reservas', to: '/biblioteca/reservas', icon: 'door-open', area: 'espacios' },
       { label: 'Bloqueos', to: '/biblioteca/bloqueos', icon: 'ban', area: 'espacios' },
-      { label: 'Tablets', to: '/biblioteca/tablets', icon: 'tablet', area: 'tablets' },
+      { label: 'Inventario de tablets', to: '/biblioteca/tablets', icon: 'tablet', area: 'tablets' },
+      { label: 'Préstamos de tablets', to: '/biblioteca/prestamos', icon: 'clipboard-list', area: 'tablets' },
     ],
   },
   {

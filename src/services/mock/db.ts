@@ -14,6 +14,7 @@ import { mockContents } from '@/mocks/contents'
 import { mockSettings } from '@/mocks/settings'
 import { mockActivities } from '@/mocks/activities'
 import { mockNotifications } from '@/mocks/notifications'
+import { mockLoans } from '@/mocks/tabletLoans'
 import type { RequestStatus, ServiceRequest } from '@/types'
 
 export const db = {
@@ -31,6 +32,7 @@ export const db = {
   settings: clone(mockSettings),
   activities: clone(mockActivities),
   notifications: clone(mockNotifications),
+  loans: clone(mockLoans),
 }
 
 export function pushRequest(r: ServiceRequest) {

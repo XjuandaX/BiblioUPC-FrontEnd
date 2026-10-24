@@ -18,6 +18,14 @@ import { cn } from '@/utils/misc'
 const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const modalities: Modality[] = ['Presencial', 'Virtual']
 type Draft = Partial<AdvisoryTopic> & { name: string }
+
+/** Franjas semanales ("<día>-<hora>") en las que un tema atiende: todo el horario de oficina menos lo bloqueado. */
+const offeredOf = (blocked: string[]) =>
+  [1, 2, 3, 4, 5, 6].flatMap((d) => advisoryStartTimes(d).map((t) => `${d}-${t}`)).filter((k) => !blocked.includes(k))
+const labelOf = (key: string) => {
+  const [d, t] = key.split('-')
+  return `${dayNames[Number(d)]} ${fmtTime(t)}`
+}
 const blank: Draft = { name: '', description: '', blockedSlots: [], capacity: 1, modalities: ['Virtual'], validFrom: today(), validTo: addDaysISO(today(), 90), exceptions: [], active: true }
 
 /**
@@ -43,11 +51,26 @@ export default function AdvisoryAdminPage() {
 
   const open = (d: Draft) => { setTouched(false); setException(''); setDraft(d) }
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d))
+  // HU-13: un facilitador no puede atender dos temas en la misma franja (traslape) dentro del mismo periodo de vigencia.
+  const overlap = (() => {
+    if (!draft?.facilitatorId || draft.active === false) return undefined
+    const mine = offeredOf(draft.blockedSlots ?? [])
+    for (const t of topics.data ?? []) {
+      if (t.id === draft.id || !t.active || t.facilitatorId !== draft.facilitatorId) continue
+      if (t.validTo < (draft.validFrom ?? '') || t.validFrom > (draft.validTo ?? '')) continue
+      const shared = offeredOf(t.blockedSlots).filter((k) => mine.includes(k))
+      if (shared.length) return `Traslape con «${t.name}»: el mismo facilitador atendería ${shared.length} franja(s) a la vez (por ejemplo ${labelOf(shared[0])}). Bloquea esas franjas en uno de los dos temas.`
+    }
+    return undefined
+  })()
+  const weeklySlots = offeredOf(draft?.blockedSlots ?? []).length
   const errs = draft && {
+    overlap,
     name: !draft.name.trim() ? 'El tema es obligatorio.' : undefined,
     facilitator: !draft.facilitatorId ? 'Selecciona un facilitador.' : undefined,
     modalities: !draft.modalities?.length ? 'Selecciona al menos una modalidad.' : undefined,
     period: (draft.validTo ?? '') < (draft.validFrom ?? '') ? 'El periodo de vigencia no es válido.' : undefined,
+    slots: weeklySlots === 0 && draft.active !== false ? 'El tema no tiene ninguna franja disponible: libera al menos una.' : undefined,
   }
   const hasErrors = !!errs && Object.values(errs).some(Boolean)
   const show = (k: keyof NonNullable<typeof errs>) => (touched ? errs?.[k] : undefined)
@@ -163,6 +186,10 @@ export default function AdvisoryAdminPage() {
               </div>
             </fieldset>
 
+            <div className="sm:col-span-2 space-y-2">
+              <p className="rounded-xl bg-brand-50 p-3 text-sm font-semibold text-brand-800">Franjas que se atienden por semana: {weeklySlots} (cada una de 1 hora, con {draft.capacity ?? 1} cupo(s)).</p>
+              {(show('overlap') || show('slots')) && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">{show('overlap') ?? show('slots')}</p>}
+            </div>
             <fieldset>
               <legend className="mb-1.5 text-sm font-semibold">Modalidad</legend>
               <div className="flex flex-wrap gap-3 pt-1.5">

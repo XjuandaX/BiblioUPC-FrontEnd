@@ -1,0 +1,233 @@
+import { useMemo, useState } from 'react'
+import type { ReturnCondition, TabletLoan } from '@/types'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Card, DashboardCard } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { Icon } from '@/components/ui/Icon'
+import { Segmented } from '@/components/ui/Segmented'
+import { DataTable } from '@/components/ui/DataTable'
+import { StatusBadge } from '@/components/ui/StatusBadge'
+import { EmptyState, QueryBoundary } from '@/components/ui/States'
+import { Modal } from '@/components/ui/Modal'
+import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
+import { useAuth } from '@/context/AuthContext'
+import { qk, useAction, useQuery } from '@/hooks/useData'
+import { services } from '@/services'
+import { fmtDateTime, fmtShort, fmtTime } from '@/utils/dates'
+import { cn } from '@/utils/misc'
+
+type Tab = 'entregar' | 'prestadas' | 'vencidos' | 'historial'
+type Dialog = { type: 'entrega' | 'devolucion'; loan: TabletLoan } | null
+
+const overdueText = (l: TabletLoan) => {
+  const hours = Math.floor((Date.now() - new Date(`${l.date}T${l.end}`).getTime()) / 3600_000)
+  return hours >= 24 ? `Vencido hace ${Math.floor(hours / 24)} día(s)` : `Vencido hace ${Math.max(hours, 0)} h`
+}
+
+/** HU-23 y HU-24: entrega y devolución de tablets, y consulta de préstamos vencidos e incidencias. */
+export default function LoansAdminPage() {
+  const { user } = useAuth()
+  const by = user?.name ?? 'Responsable'
+  const [tab, setTab] = useState<Tab>('entregar')
+  const [text, setText] = useState('')
+  const [dialog, setDialog] = useState<Dialog>(null)
+
+  // Entrega
+  const [tabletId, setTabletId] = useState('')
+  const [accessories, setAccessories] = useState<string[]>([])
+  const [condition, setCondition] = useState('Buen estado')
+  const [notes, setNotes] = useState('')
+  // Devolución
+  const [returnCondition, setReturnCondition] = useState<ReturnCondition>('Buen estado')
+  const [returned, setReturned] = useState<string[]>([])
+
+  const loans = useQuery({ queryKey: qk.loans(), queryFn: () => services.tablets.listLoans(), refetchInterval: 15000 })
+  const tablets = useQuery({ queryKey: qk.tablets, queryFn: () => services.tablets.list() })
+
+  const done = { invalidate: ['loans', 'tablets', 'requests'], onSuccess: () => setDialog(null) }
+  const deliver = useAction((l: TabletLoan) => services.tablets.registerDelivery(l.id, { tabletId, accessories, condition, notes, by }), { ...done, success: 'Entrega registrada.' })
+  const giveBack = useAction((l: TabletLoan) => services.tablets.registerReturn(l.id, { condition: returnCondition, accessories: returned, notes, by }), { ...done, success: 'Devolución registrada.' })
+
+  const freeTablets = tablets.data?.filter((t) => t.status === 'Disponible') ?? []
+  const selectedTablet = tablets.data?.find((t) => t.id === tabletId)
+
+  const openDialog = (type: 'entrega' | 'devolucion', loan: TabletLoan) => {
+    setNotes('')
+    if (type === 'entrega') {
+      const first = freeTablets[0]
+      setTabletId(first?.id ?? '')
+      setAccessories(first?.accessories ?? [])
+      setCondition('Buen estado')
+    } else {
+      setReturnCondition('Buen estado')
+      setReturned(loan.delivery?.accessories ?? [])
+    }
+    setDialog({ type, loan })
+  }
+  const pickTablet = (id: string) => {
+    setTabletId(id)
+    setAccessories(tablets.data?.find((t) => t.id === id)?.accessories ?? [])
+  }
+
+  const all = loans.data ?? []
+  const groups = useMemo(() => {
+    const q = text.trim().toLowerCase()
+    const match = (l: TabletLoan) => !q || `${l.id} ${l.userName} ${l.tabletCode ?? ''}`.toLowerCase().includes(q)
+    const withIssue = (l: TabletLoan) => l.status === 'Devuelta' && l.return?.condition === 'Con novedad'
+    return {
+      entregar: all.filter((l) => l.status === 'Reservada' && match(l)),
+      prestadas: all.filter((l) => l.status === 'Entregada' && match(l)),
+      vencidos: all.filter((l) => (l.status === 'Vencida' || withIssue(l)) && match(l)),
+      historial: all.filter((l) => ['Devuelta', 'Cancelada'].includes(l.status) && match(l)),
+    }
+  }, [all, text])
+  const overdue = all.filter((l) => l.status === 'Vencida').length
+
+  const actions = (l: TabletLoan) => (
+    <div className="flex flex-wrap gap-1.5">
+      {l.status === 'Reservada' && <Button size="sm" icon="check" onClick={() => openDialog('entrega', l)}>Registrar entrega</Button>}
+      {(l.status === 'Entregada' || l.status === 'Vencida') && <Button size="sm" variant={l.status === 'Vencida' ? 'danger' : 'soft'} icon="download" onClick={() => openDialog('devolucion', l)}>Registrar devolución</Button>}
+    </div>
+  )
+
+  return (
+    <>
+      <PageHeader title="Préstamos de tablets" description="Registra la entrega y la devolución de los equipos y consulta los préstamos vencidos y las novedades." />
+
+      {overdue > 0 && (
+        <button type="button" onClick={() => setTab('vencidos')} className="mb-5 flex w-full items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-left text-sm font-semibold text-red-800">
+          <Icon name="alert-triangle" size={20} /> Hay {overdue} préstamo(s) vencido(s). Revísalos en “Vencidos e incidencias”.
+        </button>
+      )}
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <DashboardCard label="Por entregar" value={groups.entregar.length} icon="clock" tone="cyan" />
+        <DashboardCard label="En préstamo" value={groups.prestadas.length} icon="tablet" tone="violet" />
+        <DashboardCard label="Vencidos" value={overdue} icon="alert-triangle" tone="orange" />
+        <DashboardCard label="Disponibles hoy" value={freeTablets.length} icon="check-circle" tone="brand" />
+      </div>
+
+      <Card padded={false} className="p-2 sm:p-4">
+        <div className="mb-4 space-y-3 px-2 pt-2">
+          <Segmented
+            label="Vista"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'entregar', label: 'Por entregar', count: groups.entregar.length },
+              { value: 'prestadas', label: 'En préstamo', count: groups.prestadas.length },
+              { value: 'vencidos', label: 'Vencidos e incidencias', count: groups.vencidos.length },
+              { value: 'historial', label: 'Historial', count: groups.historial.length },
+            ]}
+          />
+          <label className="block"><span className="sr-only">Buscar préstamo</span><Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por radicado, usuario o código de tablet…" /></label>
+        </div>
+
+        <QueryBoundary query={loans}>
+          {() =>
+            groups[tab].length === 0 ? (
+              <EmptyState icon="tablet" title="Sin resultados" description={tab === 'vencidos' ? 'No hay préstamos vencidos ni novedades.' : 'No hay préstamos en esta vista.'} />
+            ) : (
+              <DataTable
+                caption="Préstamos de tablets"
+                rows={groups[tab]}
+                rowKey={(l) => l.id}
+                columns={[
+                  { header: 'Usuario', cell: (l) => <><p className="font-semibold">{l.userName}</p><p className="font-mono text-xs text-ink-soft">#{l.id}</p></> },
+                  { header: 'Franja', cell: (l) => `${fmtShort(l.date)} · ${fmtTime(l.start)} – ${fmtTime(l.end)}` },
+                  { header: 'Equipo', cell: (l) => l.tabletCode ?? <span className="text-ink-soft">Sin asignar</span> },
+                  {
+                    header: tab === 'vencidos' || tab === 'historial' ? 'Detalle' : 'Estado',
+                    cell: (l) =>
+                      tab === 'vencidos' ? (
+                        <div className="space-y-1">
+                          {l.status === 'Vencida' && <p className="text-sm font-bold text-red-700">{overdueText(l)}</p>}
+                          {l.return?.condition === 'Con novedad' && <p className="text-sm"><StatusBadge status="Con novedad" tone="amber" /> {l.return.notes}</p>}
+                        </div>
+                      ) : tab === 'historial' ? (
+                        <div className="space-y-1">
+                          <StatusBadge status={l.status} />
+                          {l.return && <p className="text-xs text-ink-soft">Devuelta {fmtDateTime(l.return.at)} · {l.return.condition}</p>}
+                        </div>
+                      ) : (
+                        <StatusBadge status={l.status} />
+                      ),
+                  },
+                  { header: 'Acciones', hideLabelOnMobile: true, cell: actions },
+                ]}
+              />
+            )
+          }
+        </QueryBoundary>
+      </Card>
+
+      {/* Entrega */}
+      <Modal
+        open={dialog?.type === 'entrega'}
+        title="Registrar entrega"
+        description={dialog ? `${dialog.loan.userName} · #${dialog.loan.id} · devuelve antes de las ${fmtTime(dialog.loan.end)}` : undefined}
+        onClose={() => setDialog(null)}
+        footer={<><Button variant="ghost" onClick={() => setDialog(null)}>Volver</Button><Button icon="check" disabled={!tabletId} loading={deliver.isPending} onClick={() => dialog && deliver.mutate(dialog.loan)}>Confirmar entrega</Button></>}
+      >
+        {freeTablets.length === 0 ? (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">No hay tablets disponibles en el inventario en este momento.</p>
+        ) : (
+          <div className="grid gap-4">
+            <FormField label="Tablet que se entrega" required>
+              {(p) => <Select {...p} value={tabletId} onChange={(e) => pickTablet(e.target.value)}>{freeTablets.map((t) => <option key={t.id} value={t.id}>{t.code} · {t.model}</option>)}</Select>}
+            </FormField>
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-semibold">Accesorios entregados</legend>
+              <div className="flex flex-wrap gap-4">
+                {(selectedTablet?.accessories ?? []).map((a) => (
+                  <label key={a} className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-brand-700" checked={accessories.includes(a)} onChange={(e) => setAccessories(e.target.checked ? [...accessories, a] : accessories.filter((x) => x !== a))} />{a}</label>
+                ))}
+              </div>
+            </fieldset>
+            <FormField label="Estado del equipo al entregar">
+              {(p) => <Select {...p} value={condition} onChange={(e) => setCondition(e.target.value)}><option>Buen estado</option><option>Con detalles menores</option></Select>}
+            </FormField>
+            <FormField label="Observaciones (opcional)">{(p) => <Textarea {...p} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}</FormField>
+          </div>
+        )}
+      </Modal>
+
+      {/* Devolución */}
+      <Modal
+        open={dialog?.type === 'devolucion'}
+        title="Registrar devolución"
+        description={dialog ? `${dialog.loan.userName} · ${dialog.loan.tabletCode} · #${dialog.loan.id}` : undefined}
+        onClose={() => setDialog(null)}
+        footer={<><Button variant="ghost" onClick={() => setDialog(null)}>Volver</Button><Button icon="check" disabled={returnCondition === 'Con novedad' && notes.trim().length < 5} loading={giveBack.isPending} onClick={() => dialog && giveBack.mutate(dialog.loan)}>Confirmar devolución</Button></>}
+      >
+        {dialog && (
+          <div className="grid gap-4">
+            {dialog.loan.status === 'Vencida' && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">{overdueText(dialog.loan)}.</p>}
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-semibold">Estado del equipo</legend>
+              <div className="flex gap-3">
+                {(['Buen estado', 'Con novedad'] as const).map((c) => (
+                  <label key={c} className={cn('flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold', returnCondition === c ? 'border-brand-600 bg-brand-50' : 'border-line')}>
+                    <input type="radio" name="cond" className="accent-brand-700" checked={returnCondition === c} onChange={() => setReturnCondition(c)} />{c}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-semibold">Accesorios devueltos</legend>
+              <div className="flex flex-wrap gap-4">
+                {(dialog.loan.delivery?.accessories ?? []).map((a) => (
+                  <label key={a} className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-brand-700" checked={returned.includes(a)} onChange={(e) => setReturned(e.target.checked ? [...returned, a] : returned.filter((x) => x !== a))} />{a}</label>
+                ))}
+              </div>
+              {(dialog.loan.delivery?.accessories ?? []).some((a) => !returned.includes(a)) && <p className="mt-1.5 text-xs font-semibold text-amber-800">Falta algún accesorio: descríbelo en las observaciones y marca “Con novedad”.</p>}
+            </fieldset>
+            <FormField label={returnCondition === 'Con novedad' ? 'Novedad detectada' : 'Observaciones (opcional)'} required={returnCondition === 'Con novedad'} hint={returnCondition === 'Con novedad' ? 'El equipo pasará a mantenimiento hasta que se revise.' : undefined}>
+              {(p) => <Textarea {...p} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />}
+            </FormField>
+          </div>
+        )}
+      </Modal>
+    </>
+  )
+}
