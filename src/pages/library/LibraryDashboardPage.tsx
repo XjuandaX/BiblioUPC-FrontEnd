@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading, DashboardCard } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
+import { Icon } from '@/components/ui/Icon'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useAuth } from '@/context/AuthContext'
 import { areaLabels } from '@/config/roles'
@@ -17,6 +18,8 @@ export default function LibraryDashboardPage() {
   const reservations = useQuery({ queryKey: qk.reservations(), queryFn: () => services.spaces.listReservations(), enabled: canArea('espacios') })
   const appointments = useQuery({ queryKey: qk.appointments({}), queryFn: () => services.advisory.listAppointments(), enabled: canArea('asesorias') })
   const tablets = useQuery({ queryKey: qk.tablets, queryFn: () => services.tablets.list(), enabled: canArea('tablets') })
+  const loans = useQuery({ queryKey: qk.loans(), queryFn: () => services.tablets.listLoans(), enabled: canArea('tablets'), refetchInterval: 15000 })
+  const overdueLoans = loans.data?.filter((l) => l.status === 'Vencida').length ?? 0
   const activities = useQuery({ queryKey: qk.activities, queryFn: () => services.content.listActivities(), enabled: canArea('actividades') })
 
   const pendingTraining = training.data?.filter((r) => r.status === 'Pendiente') ?? []
@@ -38,6 +41,11 @@ export default function LibraryDashboardPage() {
   return (
     <>
       <PageHeader title="Panel principal" description={`Bienvenido/a, ${user?.name}. Estas son tus áreas de gestión: ${areas.map((a) => areaLabels[a]).join(', ')}. Datos de demostración.`} />
+      {canArea('tablets') && overdueLoans > 0 && (
+        <Link to="/biblioteca/prestamos" className="mb-5 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
+          <Icon name="alert-triangle" size={20} /> {overdueLoans} préstamo(s) de tablet vencido(s). Revisa y gestiona la devolución.
+        </Link>
+      )}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {canArea('capacitaciones') && <DashboardCard label="Capacitaciones por revisar" value={pendingTraining.length} icon="graduation-cap" tone="violet" />}
         {canArea('espacios') && <DashboardCard label="Reservas por aprobar" value={pendingRes.length} icon="door-open" tone="lime" />}
@@ -75,6 +83,7 @@ export default function LibraryDashboardPage() {
             {canArea('actividades') && <Button to="/biblioteca/actividades" variant="soft" icon="calendar" full>Gestionar actividades</Button>}
             {canArea('espacios') && <Button to="/biblioteca/reservas" variant="soft" icon="door-open" full>Gestionar reservas</Button>}
             {canArea('espacios') && <Button to="/biblioteca/bloqueos" variant="soft" icon="ban" full>Bloquear un espacio</Button>}
+            {canArea('tablets') && <Button to="/biblioteca/prestamos" variant="soft" icon="clipboard-list" full>Préstamos de tablets</Button>}
             {canArea('tablets') && <Button to="/biblioteca/tablets" variant="soft" icon="tablet" full>Inventario de tablets</Button>}
           </div>
         </Card>

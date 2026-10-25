@@ -19,6 +19,8 @@ export const qk = {
   slots: (topicId: string, week: string) => ['slots', topicId, week] as const,
   appointments: (filter?: object) => ['appointments', filter] as const,
   spaces: ['spaces'] as const,
+  loans: (filter?: object) => ['loans', filter] as const,
+  tabletAvailability: (date: string, start: string, end: string) => ['loans', 'availability', date, start, end] as const,
   week: (spaceId: string, week: string) => ['week', spaceId, week] as const,
   month: (spaceId: string, month: string) => ['month', spaceId, month] as const,
   reservations: (filter?: object) => ['reservations', filter] as const,

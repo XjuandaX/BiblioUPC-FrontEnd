@@ -18,7 +18,7 @@ npm run build     # compila y verifica tipos
 3. En el admin de Django (http://localhost:8000/admin/) crear las **Líneas de formación** en este orden: *Búsqueda y recuperación de información*, *Normas de citación y referenciación*, *Gestores bibliográficos*, *Publicación científica* (el backend aún no las expone por API, el frontend asume ids 1 a 4).
 4. `npm run dev` e iniciar sesión con ese usuario.
 
-**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, solicitud de capacitación, usuarios y roles y parámetros generales. Con datos de ejemplo: asesorías, espacios y reservas, bloqueos, notificaciones, tablets, estadísticas, actividades y "Mis solicitudes" (el backend aún no tiene esos endpoints; los contratos en `src/services/contracts` ya están listos para conectarlos).
+**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, solicitud de capacitación, usuarios y roles y parámetros generales. Con datos de ejemplo: asesorías, espacios y reservas, bloqueos, notificaciones, préstamos de tablets (solicitud, entrega, devolución y vencidos), asesorías (agendar, cancelar, reprogramar, agenda e inasistencias), estadísticas, actividades y "Mis solicitudes" (el backend aún no tiene esos endpoints; los contratos en `src/services/contracts` ya están listos para conectarlos).
 
 ## Stack
 

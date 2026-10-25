@@ -1,10 +1,11 @@
 import { eachDayOfInterval, endOfMonth, parseISO, startOfMonth } from 'date-fns'
 import type { IAdvisoryService } from '../contracts'
 import type { AdvisorySlot, AdvisoryTopic, CellState } from '@/types'
-import { addDaysISO, toISODate, today } from '@/utils/dates'
+import { addDaysISO, fmt, fmtTime, toISODate, today } from '@/utils/dates'
 import { clone, delay, nextId } from '@/utils/misc'
 import { ALL_ADVISORY_TIMES, WEEK_DAYS, advisoryStartTimes } from '@/config/schedule'
 import { db, pushRequest, syncRequest } from './db'
+import { notify } from './notify'
 
 const taken = (facilitatorId: string, date: string, time: string) =>
   db.appointments.filter((a) => a.facilitatorId === facilitatorId && a.date === date && a.time === time && a.status !== 'Cancelada').length
@@ -33,6 +34,21 @@ const getTopic = (id: string) => {
   if (!t) throw new Error('Tema no encontrado')
   return t
 }
+
+const getAppointment = (id: string) => {
+  const a = db.appointments.find((x) => x.id === id)
+  if (!a) throw new Error('Cita no encontrada')
+  return a
+}
+
+/** Cancelar o reprogramar exige un tiempo mínimo antes de la sesión (Parámetros generales). */
+function assertNotice(a: { date: string; time: string }, verb: 'cancelar' | 'reprogramar') {
+  const hours = (new Date(`${a.date}T${a.time}`).getTime() - Date.now()) / 3600_000
+  const min = db.settings.minHoursToCancel
+  if (hours < min) throw new Error(`Solo puedes ${verb} hasta ${min} hora(s) antes de la sesión.`)
+}
+
+const whenOf = (a: { date: string; time: string }) => `${fmt(a.date, "d 'de' MMMM")}, ${fmtTime(a.time)}`
 
 export const advisoryService: IAdvisoryService = {
   async listTopics(onlyActive) {
@@ -132,6 +148,39 @@ export const advisoryService: IAdvisoryService = {
         .filter((a) => (!filter?.facilitatorId || a.facilitatorId === filter.facilitatorId) && (!filter?.userId || a.requesterId === filter.userId))
         .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)),
     )
+  },
+  async markNoShow(id, note) {
+    await delay()
+    const a = getAppointment(id)
+    a.status = 'Inasistencia'
+    a.result = note?.trim() || 'El solicitante no se presentó a la cita.'
+    syncRequest(id, 'Completada', 'Inasistencia registrada por el facilitador.')
+    return clone(a)
+  },
+  async cancelAppointment(id) {
+    await delay(400)
+    const a = getAppointment(id)
+    if (a.status !== 'Agendada') throw new Error('Esta cita ya no se puede cancelar.')
+    assertNotice(a, 'cancelar')
+    a.status = 'Cancelada'
+    syncRequest(id, 'Cancelada', 'Cancelada por el usuario.')
+    notify(a.requesterId, 'cancelada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: 'Cancelada por el usuario' })
+    return clone(a)
+  },
+  async reschedule(id, target) {
+    await delay(500)
+    const a = getAppointment(id)
+    if (a.status !== 'Agendada') throw new Error('Esta cita ya no se puede reprogramar.')
+    assertNotice(a, 'reprogramar')
+    if (a.date === target.date && a.time === target.time) throw new Error('Elige una franja distinta a la actual.')
+    if (slotState(getTopic(a.topicId), target.date, target.time) !== 'Disponible') throw new Error('Esa franja ya no está disponible. Elige otra.')
+    a.date = target.date
+    a.time = target.time
+    const req = db.requests.find((r) => r.id === id)
+    if (req) req.scheduledFor = target.date
+    syncRequest(id, 'Aprobada')
+    notify(a.requesterId, 'modificada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: 'Reprogramada por el usuario' })
+    return clone(a)
   },
   async recordResult(id, result) {
     await delay()

@@ -122,7 +122,7 @@ export interface Appointment {
   requesterProgram: string
   requesterEmail: string
   need: string
-  status: 'Agendada' | 'Completada' | 'Cancelada'
+  status: 'Agendada' | 'Completada' | 'Inasistencia' | 'Cancelada'
   result?: string
 }
 
@@ -312,7 +312,7 @@ export interface GeneralSettings {
   messages: Record<MessageKey, string>
 }
 
-export type NotificationKind = 'creada' | 'aprobada' | 'rechazada' | 'modificada' | 'cancelada' | 'bloqueo' | 'recordatorio'
+export type NotificationKind = 'creada' | 'aprobada' | 'rechazada' | 'modificada' | 'cancelada' | 'bloqueo' | 'recordatorio' | 'vencido'
 export type NotificationStatus = 'Enviada' | 'Pendiente' | 'Fallida'
 
 /** Notificación a un usuario (se envía por correo y se muestra en la campana). */
@@ -334,4 +334,31 @@ export interface SlotSuggestion {
   date: string
   start: string
   end: string
+}
+
+/** Estado de un préstamo de tablet. "Vencida" = pasó la hora de devolución sin registrarla. */
+export type LoanStatus = 'Reservada' | 'Entregada' | 'Devuelta' | 'Vencida' | 'Cancelada'
+export type ReturnCondition = 'Buen estado' | 'Con novedad'
+
+export interface TabletLoan {
+  id: string // radicado
+  userId: string
+  userName: string
+  date: string // yyyy-MM-dd
+  start: string
+  end: string // hora límite de devolución
+  purpose: string
+  status: LoanStatus
+  createdAt: string
+  tabletId?: string
+  tabletCode?: string
+  delivery?: { at: string; by: string; accessories: string[]; condition: string; notes?: string }
+  return?: { at: string; by: string; condition: ReturnCondition; accessories: string[]; notes?: string }
+  /** Se avisó al usuario y al responsable del vencimiento. */
+  overdueNotified?: boolean
+}
+
+export interface TabletAvailability {
+  total: number
+  available: number
 }

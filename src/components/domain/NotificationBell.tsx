@@ -16,6 +16,7 @@ export const notificationIcon: Record<string, string> = {
   cancelada: 'ban',
   bloqueo: 'alert-triangle',
   recordatorio: 'clock',
+  vencido: 'alert-triangle',
 }
 
 /** Campana de notificaciones: contador de no leídas y últimas notificaciones (HU-27). */

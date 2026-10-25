@@ -32,6 +32,9 @@ import type {
   StatsReport,
   Tablet,
   TabletStatus,
+  TabletAvailability,
+  TabletLoan,
+  ReturnCondition,
   TrainingLine,
   TrainingRequest,
   TrainingRequestPayload,
@@ -104,6 +107,11 @@ export interface IAdvisoryService {
   book(userId: string, payload: AppointmentPayload): Promise<Appointment>
   listAppointments(filter?: { facilitatorId?: string; userId?: string }): Promise<Appointment[]>
   recordResult(id: string, result: string): Promise<Appointment>
+  /** El solicitante no se presentó a la cita. */
+  markNoShow(id: string, note?: string): Promise<Appointment>
+  /** Cancelación por el usuario (respeta el tiempo mínimo configurado en Parámetros generales). */
+  cancelAppointment(id: string): Promise<Appointment>
+  reschedule(id: string, target: { date: string; time: string }): Promise<Appointment>
 }
 
 export type ReservationDecision =
@@ -143,6 +151,14 @@ export interface ITabletsService {
   list(): Promise<Tablet[]>
   save(tablet: Partial<Tablet> & Pick<Tablet, 'code'>): Promise<Tablet>
   setStatus(id: string, status: TabletStatus): Promise<Tablet>
+  /** Equipos libres en una franja (HU-22). */
+  availability(date: string, start: string, end: string): Promise<TabletAvailability>
+  requestLoan(userId: string, payload: { date: string; start: string; end: string; purpose: string }): Promise<TabletLoan>
+  /** Lista los préstamos y, al consultarlos, revisa cuáles están vencidos y avisa (HU-24). */
+  listLoans(filter?: { userId?: string }): Promise<TabletLoan[]>
+  cancelLoan(id: string): Promise<TabletLoan>
+  registerDelivery(id: string, data: { tabletId: string; accessories: string[]; condition: string; notes?: string; by: string }): Promise<TabletLoan>
+  registerReturn(id: string, data: { condition: ReturnCondition; accessories: string[]; notes?: string; by: string }): Promise<TabletLoan>
 }
 
 export interface IStatisticsService {

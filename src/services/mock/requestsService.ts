@@ -1,6 +1,8 @@
 import type { IRequestsService } from '../contracts'
 import { clone, delay } from '@/utils/misc'
 import { db, syncRequest } from './db'
+import { advisoryService } from './advisoryService'
+import { tabletsService } from './tabletsService'
 
 export const requestsService: IRequestsService = {
   async listForUser(userId) {
@@ -11,6 +13,15 @@ export const requestsService: IRequestsService = {
     await delay()
     const r = db.requests.find((x) => x.id === id)
     if (!r) throw new Error('Solicitud no encontrada')
+    // Asesorías y préstamos de tablets tienen sus propias reglas de cancelación.
+    if (db.appointments.some((x) => x.id === id)) {
+      await advisoryService.cancelAppointment(id)
+      return clone(db.requests.find((x) => x.id === id)!)
+    }
+    if (db.loans.some((x) => x.id === id)) {
+      await tabletsService.cancelLoan(id)
+      return clone(db.requests.find((x) => x.id === id)!)
+    }
     if (!['Pendiente', 'En revisión', 'Aprobada'].includes(r.status)) throw new Error('Esta solicitud ya no se puede cancelar.')
     syncRequest(id, 'Cancelada', 'Cancelada por el usuario.')
     // Refleja la cancelación en la entidad de origen.
