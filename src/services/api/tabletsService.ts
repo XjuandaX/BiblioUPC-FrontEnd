@@ -1,0 +1,169 @@
+import type { ITabletsService } from '../contracts'
+import type { LoanStatus, ReturnCondition, Tablet, TabletLoan, TabletStatus } from '@/types'
+import { ApiError, http } from './http'
+import { fromList, hhmm, numId, toList } from './shared'
+
+interface BackendTablet {
+  id: number
+  internal_code: string
+  serial: string
+  model: string
+  accessories: string
+  operational_status: 'OPERATIONAL' | 'MAINTENANCE' | 'DAMAGED' | 'RETIRED'
+}
+
+interface BackendRecord {
+  delivered_at?: string
+  returned_at?: string
+  device_condition: 'GOOD' | 'MINOR_ISSUES' | 'DAMAGED'
+  accessories: string
+  observations: string
+  responsible: string
+}
+
+interface BackendLoan {
+  id: number
+  request_id: number
+  status: string
+  tablet: string | null
+  tablet_model: string | null
+  reserved_date: string
+  start_time: string
+  due_date: string
+  due_time: string
+  conditions_accepted_at: string | null
+  requester?: string
+  requester_email?: string
+  delivery?: BackendRecord | null
+  return_record?: BackendRecord | null
+  incidents?: { incident_type: string }[]
+}
+
+const STATUS_FROM_BACKEND: Record<BackendTablet['operational_status'], TabletStatus> = {
+  OPERATIONAL: 'Disponible',
+  MAINTENANCE: 'En mantenimiento',
+  DAMAGED: 'No disponible',
+  RETIRED: 'No disponible',
+}
+const STATUS_TO_BACKEND: Partial<Record<TabletStatus, BackendTablet['operational_status']>> = {
+  Disponible: 'OPERATIONAL',
+  'En mantenimiento': 'MAINTENANCE',
+  'No disponible': 'DAMAGED',
+}
+
+const LOAN_STATUS: Record<string, LoanStatus> = {
+  PENDING: 'Reservada',
+  APPROVED: 'Reservada',
+  IN_PROGRESS: 'Entregada',
+  COMPLETED: 'Devuelta',
+  OVERDUE: 'Vencida',
+  CANCELLED: 'Cancelada',
+  REJECTED: 'Cancelada',
+}
+
+const CONDITION_LABEL = { GOOD: 'Buen estado', MINOR_ISSUES: 'Con novedades menores', DAMAGED: 'Dañada' }
+const conditionToBackend = (text: string) => (/da[ñn]/i.test(text) ? 'DAMAGED' : /buen/i.test(text) && !/novedad/i.test(text) ? 'GOOD' : 'MINOR_ISSUES')
+
+const toTablet = (t: BackendTablet, lent: Set<string>): Tablet => ({
+  id: String(t.id),
+  code: t.internal_code,
+  serial: t.serial,
+  model: t.model,
+  accessories: toList(t.accessories),
+  status: t.operational_status === 'OPERATIONAL' && lent.has(t.internal_code) ? 'Prestada' : STATUS_FROM_BACKEND[t.operational_status],
+})
+
+const toLoan = (l: BackendLoan): TabletLoan => ({
+  id: `TB-${l.id}`,
+  userId: '',
+  userName: l.requester ?? '',
+  date: l.reserved_date,
+  start: hhmm(l.start_time),
+  end: hhmm(l.due_time),
+  purpose: '',
+  status: LOAN_STATUS[l.status] ?? 'Reservada',
+  createdAt: l.conditions_accepted_at ?? `${l.reserved_date}T${l.start_time}`,
+  tabletCode: l.tablet ?? undefined,
+  tabletId: l.tablet ?? undefined,
+  delivery: l.delivery
+    ? { at: l.delivery.delivered_at ?? '', by: l.delivery.responsible, accessories: toList(l.delivery.accessories), condition: CONDITION_LABEL[l.delivery.device_condition], notes: l.delivery.observations || undefined }
+    : undefined,
+  return: l.return_record
+    ? {
+        at: l.return_record.returned_at ?? '',
+        by: l.return_record.responsible,
+        condition: (l.return_record.device_condition === 'GOOD' ? 'Buen estado' : 'Con novedad') as ReturnCondition,
+        accessories: toList(l.return_record.accessories),
+        notes: l.return_record.observations || undefined,
+      }
+    : undefined,
+  overdueNotified: l.incidents?.some((i) => i.incident_type === 'OVERDUE'),
+})
+
+const loanPk = (id: string) => numId(id)
+
+export const tabletsService: ITabletsService = {
+  async list() {
+    const [tablets, loans] = await Promise.all([http.all<BackendTablet>('/tablets/manage/'), http.all<BackendLoan>('/tablets/manage/loans/')])
+    const lent = new Set(loans.filter((l) => (l.status === 'IN_PROGRESS' || l.status === 'OVERDUE') && l.tablet).map((l) => l.tablet as string))
+    return tablets.map((t) => toTablet(t, lent))
+  },
+
+  async save(tablet) {
+    const body: Record<string, unknown> = { internal_code: tablet.code }
+    if (tablet.serial !== undefined) body.serial = tablet.serial
+    if (tablet.model !== undefined) body.model = tablet.model
+    if (tablet.accessories) body.accessories = fromList(tablet.accessories)
+    if (tablet.status && STATUS_TO_BACKEND[tablet.status]) body.operational_status = STATUS_TO_BACKEND[tablet.status]
+    const saved = tablet.id ? await http.patch<BackendTablet>(`/tablets/manage/${loanPk(tablet.id)}/`, body) : await http.post<BackendTablet>('/tablets/manage/', body)
+    return toTablet(saved, new Set())
+  },
+
+  async setStatus(id, status) {
+    const target = STATUS_TO_BACKEND[status]
+    if (!target) throw new ApiError('Una tablet queda "Prestada" al entregarla en un préstamo; no se cambia a mano.', 400)
+    return toTablet(await http.patch<BackendTablet>(`/tablets/manage/${loanPk(id)}/`, { operational_status: target }), new Set())
+  },
+
+  async availability(date, start) {
+    const res = await http.get<{ slots: { start: string; end: string; available: number }[] }>('/tablets/availability/', { query: { date } })
+    const slot = res.slots.find((s) => hhmm(s.start) === start)
+    const total = Math.max(0, ...res.slots.map((s) => s.available))
+    return { total, available: slot?.available ?? 0 }
+  },
+
+  async requestLoan(_userId, payload) {
+    // El backend asigna la tablet y fija la hora de devolución con la franja; no guarda el motivo.
+    return toLoan(await http.post<BackendLoan>('/tablets/loans/', { date: payload.date, start_time: payload.start, accept_terms: true }))
+  },
+
+  async listLoans(filter) {
+    const mine = !!filter?.userId
+    const list = await http.all<BackendLoan>(mine ? '/tablets/loans/' : '/tablets/manage/loans/')
+    return list.map(toLoan).sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`))
+  },
+
+  async cancelLoan() {
+    throw new ApiError('La cancelación de préstamos todavía no está disponible en el sistema. Comunícate con la Biblioteca.', 501)
+  },
+
+  async registerDelivery(id, data) {
+    const res = await http.post<BackendLoan>(`/tablets/manage/loans/${loanPk(id)}/deliver/`, {
+      device_condition: conditionToBackend(data.condition),
+      accessories: fromList(data.accessories),
+      observations: data.notes ?? '',
+    })
+    return toLoan(res)
+  },
+
+  async registerReturn(id, data) {
+    const damaged = data.condition === 'Con novedad' && /da[ñn]/i.test(data.notes ?? '')
+    const res = await http.post<BackendLoan>(`/tablets/manage/loans/${loanPk(id)}/return/`, {
+      device_condition: damaged ? 'DAMAGED' : conditionToBackend(data.condition),
+      accessories: fromList(data.accessories),
+      observations: data.notes ?? '',
+      ...(damaged ? { damage_description: data.notes } : {}),
+    })
+    return toLoan(res)
+  },
+}

@@ -1,14 +1,18 @@
 import type { Services } from '../contracts'
 import { mockImplementation } from '../mock'
+import { advisoryService } from './advisoryService'
 import { authService } from './authService'
 import { contentService } from './contentService'
+import { requestsService } from './requestsService'
 import { settingsService } from './settingsService'
+import { spacesService } from './spacesService'
+import { tabletsService } from './tabletsService'
 import { trainingService } from './trainingService'
 import { usersService } from './usersService'
 
 /**
  * MODO MIXTO: lo que el backend ya expone se consume de la API real; lo demás
- * (asesorías, espacios, tablets, estadísticas, actividades, "Mis solicitudes") sigue con datos de ejemplo
+ * (estadísticas, actividades, notificaciones, líneas de formación) sigue con datos de ejemplo
  * hasta que el equipo de backend publique esos endpoints. Para pasar un módulo a la API basta con
  * implementar su servicio en esta carpeta y agregarlo aquí.
  */
@@ -19,4 +23,8 @@ export const apiImplementation: Services = {
   content: contentService,
   training: trainingService,
   settings: settingsService,
+  requests: requestsService,
+  advisory: advisoryService,
+  spaces: spacesService,
+  tablets: tabletsService,
 }
