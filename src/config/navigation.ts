@@ -7,6 +7,8 @@ export interface NavItem {
   icon: string
   roles?: Role[] // si se omite, es visible para todos
   area?: Area // visible solo para el administrador y los facilitadores con esa área
+  /** Submenú desplegable (sidebar de gestión). */
+  children?: NavItem[]
 }
 
 export interface NavGroup {
@@ -43,10 +45,26 @@ export const managementNav: NavGroup[] = [
       { label: 'Agenda de asesorías', to: '/facilitador/agenda', icon: 'calendar-days', area: 'asesorias' },
       { label: 'Capacitaciones', to: '/biblioteca/capacitaciones', icon: 'graduation-cap', area: 'capacitaciones' },
       { label: 'Actividades', to: '/biblioteca/actividades', icon: 'calendar', area: 'actividades' },
-      { label: 'Reservas', to: '/biblioteca/reservas', icon: 'door-open', area: 'espacios' },
-      { label: 'Bloqueos', to: '/biblioteca/bloqueos', icon: 'ban', area: 'espacios' },
-      { label: 'Inventario de tablets', to: '/biblioteca/tablets', icon: 'tablet', area: 'tablets' },
-      { label: 'Préstamos de tablets', to: '/biblioteca/prestamos', icon: 'clipboard-list', area: 'tablets' },
+      {
+        label: 'Espacios',
+        to: '/biblioteca/reservas',
+        icon: 'door-open',
+        area: 'espacios',
+        children: [
+          { label: 'Reservas', to: '/biblioteca/reservas', icon: 'clipboard-list', area: 'espacios' },
+          { label: 'Bloqueos', to: '/biblioteca/bloqueos', icon: 'ban', area: 'espacios' },
+        ],
+      },
+      {
+        label: 'Tablets',
+        to: '/biblioteca/tablets',
+        icon: 'tablet',
+        area: 'tablets',
+        children: [
+          { label: 'Inventario', to: '/biblioteca/tablets', icon: 'tablet', area: 'tablets' },
+          { label: 'Préstamo', to: '/biblioteca/prestamos', icon: 'clipboard-list', area: 'tablets' },
+        ],
+      },
     ],
   },
   {
@@ -69,6 +87,7 @@ export const accountNav: NavItem[] = [
   { label: 'Mis solicitudes', to: '/mi-espacio/solicitudes', icon: 'clipboard-list', roles: institutionalRoles },
   { label: 'Mis reservas', to: '/mi-espacio/reservas', icon: 'door-open', roles: institutionalRoles },
   { label: 'Notificaciones', to: '/mi-espacio/notificaciones', icon: 'bell', roles: institutionalRoles },
+  { label: 'Gestión', to: '/biblioteca', icon: 'layout-dashboard', roles: staffRoles },
 ]
 
 export const canSee = (item: { roles?: Role[]; area?: Area }, user: Pick<User, 'role' | 'areas'> | null) => {

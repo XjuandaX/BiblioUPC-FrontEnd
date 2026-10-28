@@ -5,6 +5,7 @@ import { Card, DashboardCard } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Segmented } from '@/components/ui/Segmented'
+import { ListToolbar } from '@/components/ui/ListToolbar'
 import { DataTable } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
@@ -17,7 +18,7 @@ import { fmtDateTime, fmtShort, fmtTime } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
 type Tab = 'entregar' | 'prestadas' | 'vencidos' | 'historial'
-type Dialog = { type: 'entrega' | 'devolucion'; loan: TabletLoan } | null
+type Dialog = { type: 'entrega' | 'devolucion' | 'detalle'; loan: TabletLoan } | null
 
 const overdueText = (l: TabletLoan) => {
   const hours = Math.floor((Date.now() - new Date(`${l.date}T${l.end}`).getTime()) / 3600_000)
@@ -51,7 +52,8 @@ export default function LoansAdminPage() {
   const freeTablets = tablets.data?.filter((t) => t.status === 'Disponible') ?? []
   const selectedTablet = tablets.data?.find((t) => t.id === tabletId)
 
-  const openDialog = (type: 'entrega' | 'devolucion', loan: TabletLoan) => {
+  const openDialog = (type: 'entrega' | 'devolucion' | 'detalle', loan: TabletLoan) => {
+    if (type === 'detalle') return setDialog({ type, loan })
     setNotes('')
     if (type === 'entrega') {
       const first = freeTablets[0]
@@ -85,8 +87,8 @@ export default function LoansAdminPage() {
 
   const actions = (l: TabletLoan) => (
     <div className="flex flex-wrap gap-1.5">
-      {l.status === 'Reservada' && <Button size="sm" icon="check" onClick={() => openDialog('entrega', l)}>Registrar entrega</Button>}
-      {(l.status === 'Entregada' || l.status === 'Vencida') && <Button size="sm" variant={l.status === 'Vencida' ? 'danger' : 'soft'} icon="download" onClick={() => openDialog('devolucion', l)}>Registrar devolución</Button>}
+      {l.status === 'Reservada' && <Button icon="check" onClick={() => openDialog('entrega', l)}>Registrar entrega</Button>}
+      {(l.status === 'Entregada' || l.status === 'Vencida') && <Button variant={l.status === 'Vencida' ? 'danger' : 'primary'} icon="download" onClick={() => openDialog('devolucion', l)}>Registrar devolución</Button>}
     </div>
   )
 
@@ -108,11 +110,12 @@ export default function LoansAdminPage() {
       </div>
 
       <Card padded={false} className="p-2 sm:p-4">
-        <div className="mb-4 space-y-3 px-2 pt-2">
+        <ListToolbar search={text} onSearch={setText} placeholder="Buscar por radicado, usuario o código de tablet…">
           <Segmented
             label="Vista"
             value={tab}
             onChange={setTab}
+            className="justify-center"
             options={[
               { value: 'entregar', label: 'Por entregar', count: groups.entregar.length },
               { value: 'prestadas', label: 'En préstamo', count: groups.prestadas.length },
@@ -120,8 +123,7 @@ export default function LoansAdminPage() {
               { value: 'historial', label: 'Historial', count: groups.historial.length },
             ]}
           />
-          <label className="block"><span className="sr-only">Buscar préstamo</span><Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por radicado, usuario o código de tablet…" /></label>
-        </div>
+        </ListToolbar>
 
         <QueryBoundary query={loans}>
           {() =>
@@ -132,6 +134,7 @@ export default function LoansAdminPage() {
                 caption="Préstamos de tablets"
                 rows={groups[tab]}
                 rowKey={(l) => l.id}
+                onRowClick={(l) => openDialog('detalle', l)}
                 columns={[
                   { header: 'Usuario', cell: (l) => <><p className="font-semibold">{l.userName}</p><p className="font-mono text-xs text-ink-soft">#{l.id}</p></> },
                   { header: 'Franja', cell: (l) => `${fmtShort(l.date)} · ${fmtTime(l.start)} – ${fmtTime(l.end)}` },
@@ -153,13 +156,55 @@ export default function LoansAdminPage() {
                         <StatusBadge status={l.status} />
                       ),
                   },
-                  { header: 'Acciones', hideLabelOnMobile: true, cell: actions },
                 ]}
               />
             )
           }
         </QueryBoundary>
       </Card>
+
+      {/* Detalle del préstamo: desde aquí se gestionan las acciones */}
+      <Modal
+        open={dialog?.type === 'detalle'}
+        size="lg"
+        title={dialog ? `Préstamo #${dialog.loan.id}` : ''}
+        description={dialog ? `${dialog.loan.userName} · ${fmtShort(dialog.loan.date)} · ${fmtTime(dialog.loan.start)} – ${fmtTime(dialog.loan.end)}` : undefined}
+        onClose={() => setDialog(null)}
+        footer={dialog ? <><Button variant="ghost" onClick={() => setDialog(null)}>Cerrar</Button>{actions(dialog.loan)}</> : undefined}
+      >
+        {dialog && (
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={dialog.loan.status} />{dialog.loan.status === 'Vencida' && <span className="font-bold text-red-700">{overdueText(dialog.loan)}</span>}</div>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              {[
+                ['Usuario', dialog.loan.userName],
+                ['Propósito', dialog.loan.purpose],
+                ['Solicitado', fmtDateTime(dialog.loan.createdAt)],
+                ['Equipo', dialog.loan.tabletCode ?? 'Sin asignar'],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>
+              ))}
+            </dl>
+            {dialog.loan.delivery && (
+              <div className="rounded-xl border border-line p-3">
+                <p className="text-[11px] font-bold uppercase text-ink-soft">Entrega</p>
+                <p>{fmtDateTime(dialog.loan.delivery.at)} · {dialog.loan.delivery.by}</p>
+                <p className="text-ink-soft">Accesorios: {dialog.loan.delivery.accessories.join(', ') || 'ninguno'} · Estado: {dialog.loan.delivery.condition}</p>
+                {dialog.loan.delivery.notes && <p className="text-ink-soft">Obs.: {dialog.loan.delivery.notes}</p>}
+              </div>
+            )}
+            {dialog.loan.return && (
+              <div className={cn('rounded-xl border p-3', dialog.loan.return.condition === 'Con novedad' ? 'border-amber-300 bg-amber-50' : 'border-line')}>
+                <p className="text-[11px] font-bold uppercase text-ink-soft">Devolución</p>
+                <p>{fmtDateTime(dialog.loan.return.at)} · {dialog.loan.return.by} · {dialog.loan.return.condition}</p>
+                <p className="text-ink-soft">Accesorios devueltos: {dialog.loan.return.accessories.join(', ') || 'ninguno'}</p>
+                {dialog.loan.return.notes && <p className="font-semibold">Novedad: {dialog.loan.return.notes}</p>}
+              </div>
+            )}
+            {!dialog.loan.delivery && dialog.loan.status === 'Reservada' && <p className="text-ink-soft">Aún no se ha entregado. Usa “Registrar entrega” cuando el usuario retire el equipo.</p>}
+          </div>
+        )}
+      </Modal>
 
       {/* Entrega */}
       <Modal

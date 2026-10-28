@@ -36,7 +36,7 @@ interface Common {
 type Props = Common &
   (
     | ({ to?: undefined; href?: undefined } & ButtonHTMLAttributes<HTMLButtonElement>)
-    | { to: string; href?: undefined; disabled?: boolean }
+    | { to: string; href?: undefined; disabled?: boolean; state?: unknown }
     | { href: string; to?: undefined; disabled?: boolean }
   )
 
@@ -60,7 +60,7 @@ export function Button(props: Props) {
   )
 
   if ('to' in props && props.to) {
-    return <Link to={props.to} className={classes}>{content}</Link>
+    return <Link to={props.to} state={props.state} className={classes}>{content}</Link>
   }
   if ('href' in props && props.href) {
     return (

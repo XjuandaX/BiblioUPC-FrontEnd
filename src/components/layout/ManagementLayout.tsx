@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { NavLink, Outlet, ScrollRestoration, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import { canSee, managementNav } from '@/config/navigation'
+import { canSee, managementNav, type NavItem } from '@/config/navigation'
 import { roleLabels } from '@/config/roles'
 import { cn } from '@/utils/misc'
 import { Avatar } from '@/components/ui/Avatar'
@@ -10,6 +10,38 @@ import { LogoFull } from './Logo'
 import { RoleSwitcher } from './RoleSwitcher'
 import { NotificationBell } from '@/components/domain/NotificationBell'
 
+/** Ítem del sidebar con submenú desplegable. Se abre solo si alguna de sus rutas está activa. */
+function SidebarGroup({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
+  const { pathname } = useLocation()
+  const active = !!item.children?.some((c) => pathname.startsWith(c.to))
+  const [open, setOpen] = useState(active)
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors', active ? 'bg-brand-50 text-brand-800' : 'text-ink-soft hover:bg-tint')}
+      >
+        <Icon name={item.icon} />
+        <span className="flex-1 text-left">{item.label}</span>
+        <Icon name="chevron-down" size={16} className={cn('transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <ul className="ml-5 mt-1 space-y-1 border-l border-line pl-3">
+          {item.children!.map((c) => (
+            <li key={c.to}>
+              <NavLink to={c.to} onClick={onNavigate} className={({ isActive }) => cn('block rounded-lg px-3 py-2 text-sm font-semibold transition-colors', isActive ? 'bg-brand-700 text-white' : 'text-ink-soft hover:bg-tint')}>
+                {c.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
 /** Layout del área de gestión (biblioteca, facilitador, administrador): sidebar + contenido. */
 export function ManagementLayout() {
   const { user, role, signOut } = useAuth()
@@ -17,7 +49,12 @@ export function ManagementLayout() {
   const [open, setOpen] = useState(false)
 
   const groups = managementNav
-    .map((g) => ({ ...g, items: g.items.filter((i) => canSee(i, user)) }))
+    .map((g) => ({
+      ...g,
+      items: g.items
+        .filter((i) => canSee(i, user))
+        .map((i) => (i.children ? { ...i, children: i.children.filter((c) => canSee(c, user)) } : i)),
+    }))
     .filter((g) => g.items.length > 0)
 
   const sidebar = (
@@ -31,19 +68,23 @@ export function ManagementLayout() {
           <div key={g.title}>
             <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-soft">{g.title}</p>
             <ul className="space-y-1">
-              {g.items.map((i) => (
-                <li key={i.to}>
-                  <NavLink
-                    to={i.to}
-                    end={i.to === '/biblioteca' || i.to === '/facilitador'}
-                    onClick={() => setOpen(false)}
-                    className={({ isActive }) => cn('flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors', isActive ? 'bg-brand-700 text-white' : 'text-ink-soft hover:bg-tint')}
-                  >
-                    <Icon name={i.icon} />
-                    {i.label}
-                  </NavLink>
-                </li>
-              ))}
+              {g.items.map((i) =>
+                i.children ? (
+                  <SidebarGroup key={i.label} item={i} onNavigate={() => setOpen(false)} />
+                ) : (
+                  <li key={i.to}>
+                    <NavLink
+                      to={i.to}
+                      end={i.to === '/biblioteca' || i.to === '/facilitador'}
+                      onClick={() => setOpen(false)}
+                      className={({ isActive }) => cn('flex items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors', i.to === '/biblioteca' ? 'py-3' : 'py-2.5', isActive ? 'bg-brand-700 text-white' : 'text-ink-soft hover:bg-tint')}
+                    >
+                      <Icon name={i.icon} />
+                      {i.label}
+                    </NavLink>
+                  </li>
+                ),
+              )}
             </ul>
           </div>
         ))}
@@ -77,18 +118,17 @@ export function ManagementLayout() {
           <button type="button" aria-label="Abrir menú" onClick={() => setOpen(true)} className="grid size-10 place-items-center rounded-xl bg-tint lg:hidden">
             <Icon name="menu" />
           </button>
-          <p className="hidden text-sm text-ink-soft sm:block">Panel de gestión · datos de demostración</p>
           <div className="ml-auto flex items-center gap-3">
             <RoleSwitcher className="hidden sm:block" />
             <NotificationBell />
             {user && (
-              <div className="flex items-center gap-2">
+              <Link to="/mi-espacio" aria-label="Ir a mi cuenta" className="flex items-center gap-2 rounded-xl p-1 hover:bg-tint">
                 <span className="hidden text-right leading-tight sm:block">
                   <span className="block text-sm font-bold">{user.name}</span>
                   <span className="block text-xs text-ink-soft">{roleLabels[role]}</span>
                 </span>
                 <Avatar name={user.name} photo={user.photo} />
-              </div>
+              </Link>
             )}
           </div>
         </header>

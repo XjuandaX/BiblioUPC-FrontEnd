@@ -17,6 +17,12 @@ import { fmtShort } from '@/utils/dates'
 const types: ContentType[] = ['Servicio', 'Aviso', 'Informativo']
 const statuses: ContentStatus[] = ['Publicado', 'Borrador', 'Oculto']
 const locations = ['Sección Servicios', 'Banner informativo', 'Agenda de actividades', 'Recursos y guías', 'Banner de alertas']
+/** Solo ilustran cómo se verá la lista cuando todavía no hay contenidos reales. */
+const exampleContents = [
+  { title: 'Horario especial por semana institucional', type: 'Aviso' as ContentType, status: 'Publicado' as ContentStatus, location: 'Banner informativo' },
+  { title: 'Nueva guía para consultar el catálogo', type: 'Informativo' as ContentType, status: 'Borrador' as ContentStatus, location: 'Recursos y guías' },
+  { title: 'Convocatoria a taller de citación', type: 'Informativo' as ContentType, status: 'Oculto' as ContentStatus, location: 'Agenda de actividades' },
+]
 const typeIcon: Record<ContentType, string> = { Servicio: 'layout-grid', Aviso: 'alert-triangle', Informativo: 'file-text' }
 
 type Draft = { id?: string; title: string; type: ContentType; status: ContentStatus; location: string; body: string }
@@ -66,7 +72,21 @@ export default function ContentsAdminPage() {
       <p className="mb-2 text-xs text-ink-soft">Usa las flechas para organizar el orden de los contenidos (se desactivan al filtrar). Los contenidos <strong>Publicados</strong> de tipo Aviso se muestran en la portada.</p>
       <Card padded={false} className="p-2 sm:p-4">
         <QueryBoundary query={query}>
-          {() => rows.length === 0 ? <EmptyState icon="file-text" title="Sin contenidos" description="Ajusta los filtros o crea un contenido nuevo." /> : (
+          {(all) => rows.length === 0 && all.length === 0 ? (
+            <div className="space-y-4 p-2">
+              <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
+                <strong>Aún no hay contenidos.</strong> Así se verán cuando crees los primeros (ejemplo ilustrativo). Usa “Crear contenido” para empezar.
+              </p>
+              <ul className="divide-y divide-line opacity-70" aria-label="Ejemplo de contenidos">
+                {exampleContents.map((c) => (
+                  <li key={c.title} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint text-brand-700"><Icon name={typeIcon[c.type]} size={16} /></span><div><p className="font-semibold">{c.title} <span className="text-xs font-normal text-ink-soft">(ejemplo)</span></p><p className="text-xs text-ink-soft">Ubicación: {c.location}</p></div></div>
+                    <div className="flex items-center gap-3 text-sm"><span>{c.type}</span><StatusBadge status={c.status} /></div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : rows.length === 0 ? <EmptyState icon="file-text" title="Sin contenidos" description="Ajusta los filtros o crea un contenido nuevo." /> : (
             <DataTable
               caption="Contenidos del portal"
               rows={rows}

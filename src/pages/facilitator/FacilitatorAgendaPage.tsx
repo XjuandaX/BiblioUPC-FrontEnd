@@ -3,17 +3,17 @@ import type { Appointment } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
-import { Segmented } from '@/components/ui/Segmented'
+import { DataTable } from '@/components/ui/DataTable'
+import { ListToolbar, FilterSelect } from '@/components/ui/ListToolbar'
+import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
 import { Modal } from '@/components/ui/Modal'
 import { FormField, Textarea } from '@/components/ui/FormField'
-import { WeekNav } from '@/components/calendar/WeekGrid'
 import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { addDaysISO, fmt, fmtTime, mondayOf, today } from '@/utils/dates'
-import { cn } from '@/utils/misc'
 
 function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose: () => void }) {
   const [result, setResult] = useState('')
@@ -65,67 +65,81 @@ function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose
   )
 }
 
-/** RF15: agenda diaria y semanal del facilitador. */
+type Period = 'todas' | 'hoy' | 'semana' | 'proximas' | 'pasadas'
+
+/** RF15: agenda del facilitador como lista paginada. Clic en una cita para ver el detalle y gestionarla. */
 export default function FacilitatorAgendaPage() {
   const { user, role } = useAuth()
-  const [view, setView] = useState<'dia' | 'semana'>('dia')
-  const [day, setDay] = useState(today())
   const [open, setOpen] = useState<Appointment | null>(null)
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('todos')
+  const [period, setPeriod] = useState<Period>('todas')
+  const [modality, setModality] = useState('todas')
 
   const filter = { facilitatorId: role === 'facilitador' ? user?.id : undefined }
   const query = useQuery({ queryKey: qk.appointments(filter), queryFn: () => services.advisory.listAppointments(filter) })
 
-  const monday = mondayOf(day)
-  const range = useMemo(() => (view === 'dia' ? [day] : Array.from({ length: 6 }, (_, i) => addDaysISO(monday, i))), [view, day, monday])
-  const step = view === 'dia' ? 1 : 7
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const monday = mondayOf(today())
+    const sunday = addDaysISO(monday, 6)
+    const list = (query.data ?? []).filter((a) => {
+      if (status !== 'todos' && a.status !== status) return false
+      if (modality !== 'todas' && a.modality !== modality) return false
+      if (period === 'hoy' && a.date !== today()) return false
+      if (period === 'semana' && (a.date < monday || a.date > sunday)) return false
+      if (period === 'proximas' && a.date < today()) return false
+      if (period === 'pasadas' && a.date >= today()) return false
+      return !q || `${a.id} ${a.requesterName} ${a.topicName} ${a.requesterProgram} ${a.requesterEmail}`.toLowerCase().includes(q)
+    })
+    // Primero las próximas (la más cercana arriba) y luego las pasadas (la más reciente arriba).
+    return list.sort((a, b) => {
+      const ua = a.date >= today()
+      const ub = b.date >= today()
+      if (ua !== ub) return ua ? -1 : 1
+      const ka = `${a.date}${a.time}`
+      const kb = `${b.date}${b.time}`
+      return ua ? ka.localeCompare(kb) : kb.localeCompare(ka)
+    })
+  }, [query.data, search, status, period, modality])
+
+  const pager = usePagination(rows, `${search}|${status}|${period}|${modality}`)
 
   return (
     <>
-      <PageHeader title="Agenda de asesorías" description="Consulta tus citas, la información de cada solicitante y registra el resultado de la atención." />
-      <Card className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Segmented label="Vista" value={view} onChange={setView} options={[{ value: 'dia', label: 'Diaria' }, { value: 'semana', label: 'Semanal' }]} />
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="soft" onClick={() => setDay(today())}>Hoy</Button>
-          <WeekNav
-            label={view === 'dia' ? fmt(day, "EEE d 'de' MMM") : `${fmt(range[0], 'd MMM')} – ${fmt(range[range.length - 1], 'd MMM')}`}
-            onPrev={() => setDay(addDaysISO(day, -step))}
-            onNext={() => setDay(addDaysISO(day, step))}
-          />
-        </div>
-      </Card>
+      <PageHeader title="Agenda de asesorías" description="Consulta tus citas y haz clic en una para ver la información del solicitante y registrar el resultado de la atención." />
+      <Card padded={false} className="p-2 sm:p-4">
+        <ListToolbar search={search} onSearch={setSearch} placeholder="Buscar por solicitante, tema, programa o radicado…">
+          <FilterSelect label="Estado" value={status} onChange={setStatus} options={[{ value: 'todos', label: 'Estado: todos' }, ...['Agendada', 'Completada', 'Inasistencia', 'Cancelada'].map((v) => ({ value: v, label: v }))]} />
+          <FilterSelect label="Periodo" value={period} onChange={(v) => setPeriod(v as Period)} options={[{ value: 'todas', label: 'Periodo: todas' }, { value: 'hoy', label: 'Hoy' }, { value: 'semana', label: 'Esta semana' }, { value: 'proximas', label: 'Próximas' }, { value: 'pasadas', label: 'Pasadas' }]} />
+          <FilterSelect label="Modalidad" value={modality} onChange={setModality} options={[{ value: 'todas', label: 'Modalidad: todas' }, { value: 'Presencial', label: 'Presencial' }, { value: 'Virtual', label: 'Virtual' }]} />
+        </ListToolbar>
 
-      <QueryBoundary query={query}>
-        {(all) => (
-          <div className={cn('grid gap-4', view === 'semana' && 'md:grid-cols-2 xl:grid-cols-3')}>
-            {range.map((d) => {
-              const items = all.filter((a) => a.date === d && a.status !== 'Cancelada')
-              return (
-                <Card key={d}>
-                  <h2 className="mb-3 text-sm font-extrabold first-letter:uppercase">{fmt(d, "EEEE d 'de' MMMM")}{d === today() && <span className="ml-2 rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase">Hoy</span>}</h2>
-                  {items.length === 0 ? (
-                    <EmptyState icon="calendar-days" title="Sin citas" description="No hay citas programadas este día." />
-                  ) : (
-                    <ul className="space-y-2">
-                      {items.map((a) => (
-                        <li key={a.id}>
-                          <button type="button" onClick={() => setOpen(a)} className="flex w-full items-center gap-3 rounded-xl border border-line/70 p-3 text-left hover:bg-tint">
-                            <span className="w-20 shrink-0 whitespace-nowrap text-sm font-extrabold text-brand-700">{fmtTime(a.time)}</span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-bold">{a.requesterName}</span>
-                              <span className="block truncate text-xs text-ink-soft">{a.topicName} · {a.modality}</span>
-                            </span>
-                            <StatusBadge status={a.status} />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Card>
-              )
-            })}
-          </div>
-        )}
-      </QueryBoundary>
+        <QueryBoundary query={query}>
+          {() =>
+            rows.length === 0 ? (
+              <EmptyState icon="calendar-days" title="Sin citas" description="No hay citas con esos filtros o búsqueda." />
+            ) : (
+              <>
+                <DataTable
+                  caption="Citas de asesoría"
+                  rows={pager.slice}
+                  rowKey={(a) => a.id}
+                  onRowClick={setOpen}
+                  columns={[
+                    { header: 'Fecha y hora', cell: (a) => <><p className="font-semibold first-letter:uppercase">{fmt(a.date, 'EEE d MMM')}{a.date === today() && <span className="ml-2 rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase">Hoy</span>}</p><p className="text-xs text-ink-soft">{fmtTime(a.time)}</p></> },
+                    { header: 'Solicitante', cell: (a) => <><p className="font-semibold">{a.requesterName}</p><p className="font-mono text-xs text-ink-soft">#{a.id}</p></> },
+                    { header: 'Tema', cell: (a) => a.topicName },
+                    { header: 'Modalidad', cell: (a) => a.modality },
+                    { header: 'Estado', cell: (a) => <StatusBadge status={a.status} /> },
+                  ]}
+                />
+                <Pagination page={pager.page} pages={pager.pages} total={pager.total} onChange={pager.setPage} />
+              </>
+            )
+          }
+        </QueryBoundary>
+      </Card>
       <AppointmentModal appt={open} onClose={() => setOpen(null)} />
     </>
   )

@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ActivityItem } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import { QueryBoundary } from '@/components/ui/States'
+import { EmptyState, QueryBoundary } from '@/components/ui/States'
+import { ListToolbar, FilterSelect } from '@/components/ui/ListToolbar'
+import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
@@ -38,15 +40,37 @@ export default function ActivitiesAdminPage() {
   const open = (d: Draft) => { setTouched(false); setDraft(d) }
   const isPast = (a: Partial<ActivityItem>) => !!a.date && a.date < today()
 
+  const [search, setSearch] = useState('')
+  const [state, setState] = useState('todas')
+  const [date, setDate] = useState('')
+  const [place, setPlace] = useState('todos')
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return (query.data ?? [])
+      .filter((a) => (state === 'todas' || (state === 'realizada') === isPast(a)) && (!date || a.date === date) && (place === 'todos' || a.place === place) && (!q || `${a.title} ${a.place} ${a.description}`.toLowerCase().includes(q)))
+      .sort((a, b) => b.date.localeCompare(a.date))
+  }, [query.data, search, state, date, place])
+  const pager = usePagination(rows, `${search}|${state}|${date}|${place}`)
+
   return (
     <>
       <PageHeader title="Actividades" description="Programa las actividades de la Biblioteca y registra el resumen de las que ya se realizaron." actions={<Button icon="plus" onClick={() => open(blank)}>Nueva actividad</Button>} />
       <Card padded={false} className="p-2 sm:p-4">
+        <ListToolbar search={search} onSearch={setSearch} placeholder="Buscar por nombre, lugar o descripción…">
+          <FilterSelect label="Estado" value={state} onChange={setState} options={[{ value: 'todas', label: 'Estado: todas' }, { value: 'programada', label: 'Programadas' }, { value: 'realizada', label: 'Realizadas' }]} />
+          <label className="flex items-center gap-2 text-sm font-semibold text-ink-soft">
+            <span className="sr-only">Fecha</span>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Filtrar por fecha" className="h-9 rounded-lg border border-line bg-white px-3 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20" />
+            {date && <button type="button" onClick={() => setDate('')} className="text-xs font-bold text-brand-700 hover:underline">Quitar fecha</button>}
+          </label>
+          <FilterSelect label="Lugar" value={place} onChange={setPlace} options={[{ value: 'todos', label: 'Lugar: todos' }, ...activityPlaces.map((p) => ({ value: p, label: p }))]} />
+        </ListToolbar>
         <QueryBoundary query={query}>
-          {(rows) => (
+          {() => rows.length === 0 ? <EmptyState icon="calendar" title="Sin resultados" description="No hay actividades con esos filtros o búsqueda." /> : (
+            <>
             <DataTable
               caption="Actividades"
-              rows={[...rows].sort((a, b) => b.date.localeCompare(a.date))}
+              rows={pager.slice}
               rowKey={(a) => a.id}
               columns={[
                 { header: 'Actividad', cell: (a) => <><p className="font-semibold">{a.title}</p><p className="text-xs text-ink-soft">{a.place}</p></> },
@@ -64,6 +88,8 @@ export default function ActivitiesAdminPage() {
                 },
               ]}
             />
+            <Pagination page={pager.page} pages={pager.pages} total={pager.total} onChange={pager.setPage} />
+            </>
           )}
         </QueryBoundary>
       </Card>
