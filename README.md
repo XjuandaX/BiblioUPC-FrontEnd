@@ -13,12 +13,13 @@ npm run build     # compila y verifica tipos
 ```
 
 ### Con el backend
-1. Levantar el backend (ver su README): `docker compose up` → http://localhost:8000/api/docs/
-2. Crear un usuario: `docker compose exec web python manage.py createsuperuser`
-3. En el admin de Django (http://localhost:8000/admin/) crear las **Líneas de formación** en este orden: *Búsqueda y recuperación de información*, *Normas de citación y referenciación*, *Gestores bibliográficos*, *Publicación científica* (el backend aún no las expone por API, el frontend asume ids 1 a 4).
-4. `npm run dev` e iniciar sesión con ese usuario.
+1. Copiar el backend fuera de OneDrive (p. ej. `C:\dev\BackEnd-Biblioteca`), crear su `.env` (`copy .env.example .env`) y levantarlo con Docker Desktop abierto: `docker compose up --build` → http://localhost:8000/api/docs/
+2. Crear un superusuario: `docker compose exec web python manage.py createsuperuser`
+3. Cargar datos: `docker compose exec web python manage.py loaddata portal_services` y, para la demo, `loaddata fixtures/advisories_demo.json fixtures/tablets_demo.json` (usuarios demo con contraseña `Demo1234!`, solo uso local).
+4. En el admin de Django (http://localhost:8000/admin/) crear las **Líneas de formación** en este orden: *Búsqueda y recuperación de información*, *Normas de citación y referenciación*, *Gestores bibliográficos*, *Publicación científica* (el backend aún no las expone por API, el frontend asume ids 1 a 4).
+5. `npm run dev` e iniciar sesión.
 
-**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, solicitud de capacitación, usuarios y roles y parámetros generales. Con datos de ejemplo: asesorías, espacios y reservas, bloqueos, notificaciones, préstamos de tablets (solicitud, entrega, devolución y vencidos), asesorías (agendar, cancelar, reprogramar, agenda e inasistencias), estadísticas, actividades y "Mis solicitudes" (el backend aún no tiene esos endpoints; los contratos en `src/services/contracts` ya están listos para conectarlos).
+**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, usuarios y roles, parámetros generales, solicitud de capacitación, **asesorías** (temas, jornadas, agendar, cancelar, reprogramar, agenda), **espacios** (catálogo, disponibilidad, reservas, gestión, bloqueos), **tablets** (inventario, solicitud, entrega, devolución, vencidos) y "Mis solicitudes". Con datos de ejemplo: notificaciones (campana), estadísticas, actividades, líneas de formación y gestión de solicitudes de capacitación (el backend aún no tiene esos endpoints). Ver las tablas de estado más abajo.
 
 ## Stack
 
@@ -93,32 +94,33 @@ Cada fila es una funcionalidad (o "variable") del sistema. **Importancia** (1 a 
 
 ### Sprint 2 — Espacios, reservas y notificaciones (HU-16 a HU-20 y HU-27)
 
-Los modelos existen en el backend (`apps/spaces`, `apps/notifications`) pero sus `urls.py` están vacíos: **ninguna funcionalidad de este sprint está conectada**.
+Backend nuevo (carpeta `BACKEND NUEVO`): espacios y reservas ya tienen endpoints; las notificaciones del backend son **por correo** (no hay bandeja dentro del portal).
 
-| Funcionalidad | Estado | Descripción | Razón | Qué hacer para lograrla | Imp. |
+| Funcionalidad | Estado | Descripción | Razón (si no está completa) | Qué hacer para lograrla | Imp. |
 |---|---|---|---|---|---|
-| Catálogo de espacios + foto (HU-16) | ❌ | Crear/editar espacios, capacidad, horario, estado y fotografía. | No hay endpoints de espacios. | **Back:** CRUD `/spaces/` con subida de imagen (multipart). **Front:** `api/spacesService.list/save` enviando `FormData`. | 4 |
-| Disponibilidad semanal y mensual (HU-17) | ❌ | Calendario público con Disponible / Reservado / Bloqueado, sin datos personales. | No existe el cálculo de disponibilidad. | **Back:** `GET /spaces/<id>/availability/?week=` y `?month=` (considera horario de oficina, reservas y bloqueos). **Front:** `getWeek` / `getMonth`. | 5 |
-| Solicitud de reserva y alternativas (HU-18) | ❌ | Formulario con validación de disponibilidad y sugerencia de franjas alternativas. | No existe el endpoint de reservas. | **Back:** `POST /spaces/reservations/` (traslapes, capacidad, horario) y `GET .../alternatives/`. **Front:** `createReservation` / `suggestAlternatives`. | 5 |
-| Mis reservas | ❌ | Lista y cancelación de las reservas del usuario. | Parte del mismo endpoint. | **Back:** `GET /spaces/reservations/?mine=true` y cancelar. **Front:** `listReservations({userId})`. | 4 |
-| Gestión interna de reservas (HU-19) | ❌ | Bandeja: aprobar, rechazar, modificar, cancelar, crear a nombre de terceros e historial. | No existe. | **Back:** acciones sobre reservas con motivo e historial. **Front:** `decide`. | 5 |
-| Bloqueos institucionales (HU-20) | ❌ | Bloquear por días o por franja horaria; vista previa de reservas afectadas y cancelación notificada. | No existe. | **Back:** `/spaces/blocks/` con vista previa de afectadas. **Front:** `previewBlock` / `createBlock` / `removeBlock`. | 4 |
-| Notificaciones (campana) y estado del correo (HU-27) | ❌ | Lista de notificaciones, no leídas, estado Enviada/Pendiente/Fallida y recordatorios. | El backend tiene el modelo `Notification` pero no endpoints ni disparadores. | **Back:** `GET /notifications/`, `POST /notifications/<id>/read/`, disparadores y envío de correo, recordatorios programados. **Front:** `api/notificationsService`. | 4 |
+| Catálogo de espacios + foto (HU-16) | ✅ | Listar (público y gestión), crear, editar, cambiar estado y subir foto (`/spaces/`, `/spaces/manage/`, multipart). Al crear un espacio se registra su horario de oficina. | El backend no tiene tipo de espacio, piso ni características; el front muestra valores fijos. | **Back:** campos `kind`, `floor`, `features`. **Front:** enviarlos en `spacesService.save`. | 4 |
+| Disponibilidad semanal y mensual (HU-17) | ✅ | Calendario público desde `GET /spaces/<id>/availability/` (semana y mes), traducido a las franjas de 2 h del portal. | — | — | 5 |
+| Solicitud de reserva y alternativas (HU-18) | ✅ | `POST /spaces/reservations/`; las alternativas se calculan con la disponibilidad real. Los errores de capacidad y choque llegan con mensaje claro. | — | — | 5 |
+| Mis reservas | 🟡 | Lista y cancelación de las reservas del usuario. | El backend no tiene "mis reservas": se muestran las creadas desde este navegador (`localStorage`), sin estado actualizado. El usuario tampoco puede cancelar. | **Back:** `GET /spaces/reservations/` (del usuario) y cancelar. **Front:** `spacesService.listReservations({userId})`. | 4 |
+| Gestión interna de reservas (HU-19) | ✅ | Bandeja (`/spaces/manage/reservations/`), aprobar, rechazar, cancelar, modificar y crear a nombre de terceros. | El historial de cada reserva solo trae el evento de creación (el detalle con historial no se consulta aún). | **Front:** pedir `/spaces/manage/reservations/<id>/` al abrir el detalle. | 5 |
+| Bloqueos institucionales (HU-20) | 🟡 | Crear bloqueos por días o por franja (`POST /spaces/blocks/`) con aviso de reservas afectadas (se calcula sin crear nada). | El backend no lista ni elimina bloqueos: la lista sale de los creados en este navegador y "Quitar" no funciona. | **Back:** `GET /spaces/blocks/` y `DELETE /spaces/blocks/<id>/`. **Front:** `spacesService.listBlocks/removeBlock`. | 4 |
+| Notificaciones (campana) y estado del correo (HU-27) | ❌ | Lista de notificaciones, no leídas, estado Enviada/Pendiente/Fallida. | El backend envía los correos (`notify()`, plantillas en `/notifications/templates/`) pero no expone una bandeja dentro del portal. | **Back:** `GET /notifications/` y `POST /notifications/<id>/read/`. **Front:** `api/notificationsService`. | 3 |
 
 ### Sprint 3 — Asesorías y préstamo de tablets (HU-13, 14, 15, 21, 22, 23 y 24)
 
-Los modelos existen en el backend (`apps/advisories`, `apps/tablets`) pero sus `urls.py` están vacíos: **ninguna funcionalidad está conectada**.
+Backend nuevo: asesorías y tablets tienen endpoints completos (salvo cancelar un préstamo de tablet).
 
-| Funcionalidad | Estado | Descripción | Razón | Qué hacer para lograrla | Imp. |
+| Funcionalidad | Estado | Descripción | Razón (si no está completa) | Qué hacer para lograrla | Imp. |
 |---|---|---|---|---|---|
-| Temas y jornadas de asesoría (HU-13) | ❌ | Temas con facilitador, cupos, modalidad, vigencia, excepciones y franjas bloqueadas; validación de traslapes. | No hay endpoints. El front usa un horario de oficina fijo y el administrador *bloquea* franjas por tema; el modelo del backend debe soportarlo. | **Back:** CRUD de temas + `blocked_slots` + validación de traslapes. **Front:** `api/advisoryService.listTopics/saveTopic`. | 5 |
-| Disponibilidad y agendamiento (HU-14) | ❌ | Calendario semanal/mensual, agendar con facultad y programa, concurrencia. | No hay endpoints. | **Back:** franjas, reserva con control de concurrencia y estados. **Front:** `getSlots` / `getMonth` / `book`. | 5 |
-| Cancelar y reprogramar asesoría (HU-14) | ❌ | Cancelar o reprogramar respetando el tiempo mínimo configurado. | No hay endpoints. | **Back:** acciones con regla de tiempo mínimo (`cancel-min-hours`). **Front:** `cancelAppointment` / `reschedule`. | 4 |
-| Agenda del facilitador (HU-15) | ❌ | Lista paginada, detalle del solicitante, resultado e inasistencia. | No hay endpoints. | **Back:** citas del facilitador, resultado e inasistencia. **Front:** `listAppointments` / `recordResult` / `markNoShow`. | 4 |
-| Inventario de tablets (HU-21) | ❌ | Código, serial, modelo, accesorios y estado. | No hay endpoints. | **Back:** CRUD `/tablets/`. **Front:** `api/tabletsService.list/save/setStatus`. | 4 |
-| Disponibilidad y solicitud de tablets (HU-22) | ❌ | Equipos libres por franja y reserva del usuario. | No hay endpoints. | **Back:** disponibilidad y `POST /tablets/loans/`. **Front:** `availability` / `requestLoan`. | 4 |
-| Entrega y devolución (HU-23) | ❌ | Registro de entrega, accesorios, estado y novedades; el equipo con novedad pasa a mantenimiento. | No hay endpoints. | **Back:** estados, accesorios, novedades y cierre del préstamo. **Front:** `registerDelivery` / `registerReturn`. | 4 |
-| Préstamos vencidos y alertas (HU-24) | ❌ | Detección de vencidos, alerta al responsable y recordatorio al usuario; consulta de incidencias. | No hay revisión programada ni endpoints. | **Back:** tarea programada, estado "Vencida" y notificaciones. **Front:** `listLoans`. | 3 |
+| Temas y jornadas de asesoría (HU-13) | ✅ | Temas (`/advisories/manage/topics/`) y jornadas de mañana (8–12) y tarde (14–18) con facilitador, cupos, modalidad, vigencia y excepciones. Las "franjas bloqueadas" del front se guardan como jornadas en los días que se atienden. | Una hora suelta bloqueada dentro de un bloque no se puede representar: si un día tiene al menos una hora libre en la mañana (o la tarde) se atiende todo el bloque. Solo se sincronizan excepciones de día completo. | **Back:** aceptar horas sueltas, o **Front:** configurar por bloques de mañana/tarde. | 5 |
+| Disponibilidad y agendamiento (HU-14) | ✅ | Franjas (`GET /advisories/topics/<id>/slots/`) y agendar (`POST /advisories/appointments/`). | El backend solo devuelve franjas con cupo: una franja llena aparece como "No disponible" y no como "Ocupado". La facultad no se guarda en el backend. | **Back:** devolver también franjas llenas y guardar facultad. | 5 |
+| Cancelar y reprogramar asesoría (HU-14) | ✅ | `POST .../cancel/` y `.../reschedule/` con la regla de tiempo mínimo del backend. | La regla viene de `ADVISORY_CANCEL_HOURS` (por defecto 2 h), no del parámetro del portal. | **Back:** leer el parámetro de `/config/parameters/`. | 4 |
+| Agenda del facilitador (HU-15) | ✅ | Agenda por semanas (`/advisories/agenda/`; se piden la semana anterior y las 8 siguientes) con detalle, resultado e inasistencia. | Se hace una petición por cita para traer el detalle; conviene que el listado incluya la necesidad y la asistencia. | **Back:** incluir `need_description` y `attended` en el listado. | 4 |
+| Inventario de tablets (HU-21) | ✅ | `/tablets/manage/`: crear, editar y cambiar estado. "Prestada" se deduce de los préstamos en curso. | El backend distingue "Dañada" y "Dada de baja"; el front las junta en "No disponible". | — | 4 |
+| Disponibilidad y solicitud de tablets (HU-22) | ✅ | `GET /tablets/availability/` y `POST /tablets/loans/` (el backend asigna la tablet). | El backend no guarda el motivo del préstamo. | **Back:** campo `purpose`. | 4 |
+| Entrega y devolución (HU-23) | ✅ | `.../deliver/` y `.../return/` con estado del equipo, accesorios y observaciones. | La tablet la asigna el backend al solicitar; el front ya no la elige al entregar. | — | 4 |
+| Préstamos vencidos y alertas (HU-24) | 🟡 | Los vencidos llegan con estado `OVERDUE` (los marca el comando `check_overdue_loans` del backend). | Hay que programar el comando cada 15 minutos en el servidor. El portal no muestra la lista de novedades (`/tablets/incidents/`). | **Back/DevOps:** programar el comando. **Front:** pantalla de novedades. | 3 |
+| Cancelar préstamo de tablet | ❌ | El usuario cancela su préstamo. | No existe el endpoint. | **Back:** `POST /tablets/loans/<id>/cancel/`. **Front:** `tabletsService.cancelLoan`. | 3 |
 
 ### Otras funcionalidades (historias de sprints anteriores o transversales)
 
@@ -127,9 +129,9 @@ Los modelos existen en el backend (`apps/advisories`, `apps/tablets`) pero sus `
 | Solicitar capacitación (HU-10) | ✅ | Envía la solicitud (`POST /trainings/requests/`) con las validaciones de fecha hábil y anticipación. | El front asume que las líneas de formación tienen ids 1 a 4 (ver más abajo). | Ver "Líneas de formación". | 5 |
 | Líneas de formación — consulta (HU-09) | ❌ | Lista de líneas activas para el formulario y la página de capacitaciones. | El backend no tiene `GET /trainings/lines/`. | **Back:** crear el endpoint. **Front:** `api/trainingService.listLines` y quitar `backendLineId`. | 5 |
 | Líneas de formación — gestión (HU-09) | ❌ | Crear, editar, activar y desactivar. | Solo se pueden gestionar desde el admin de Django. | **Back:** CRUD protegido. **Front:** `saveLine` / `setLineActive`. | 3 |
-| Mis solicitudes de capacitación | ❌ | El usuario ve sus solicitudes. | El endpoint `GET /trainings/requests/` existe, pero "Mis solicitudes" es una vista unificada que usa datos de ejemplo. | **Front:** usarlo para las capacitaciones. | 4 |
+| Mis solicitudes de capacitación | ✅ | El usuario ve sus solicitudes (`GET /trainings/requests/`) dentro de "Mis solicitudes". | — | — | 4 |
 | Gestión de solicitudes de capacitación (HU-12) | ❌ | Aprobar, rechazar, proponer fecha, asignar responsable y marcar como realizada. | No hay endpoints de gestión. | **Back:** acciones y estados. **Front:** `listRequests` / `decide`. | 4 |
-| Mis solicitudes unificado (HU-08) | ❌ | Estado e historial de todas las solicitudes del usuario, con cancelación. | No existe una vista agregada. | **Back:** `GET /me/requests/` (todos los tipos) y cancelar. **Front:** `api/requestsService`. | 5 |
+| Mis solicitudes unificado (HU-08) | 🟡 | El front junta capacitaciones, asesorías y tablets desde sus endpoints y cancela asesorías. | El backend no tiene una vista agregada; las reservas de espacios salen de las creadas en el navegador y no se pueden cancelar (tampoco capacitaciones ni tablets). | **Back:** `GET /me/requests/` (todos los tipos) y cancelación. **Front:** `requestsService`. | 5 |
 | Estadísticas (HU-26) | ❌ | Indicadores, gráficos, filtros y exportación. | `apps/statistics` no tiene endpoints. | **Back:** `GET /statistics/report/?filtros`. **Front:** `api/statisticsService.getReport`. | 3 |
 
 ---
@@ -150,10 +152,10 @@ Todos los datos de demostración viven **en memoria** (`src/services/mock/db.ts`
 | Actividades | `mocks/activities.ts` | 4 próximas + 4 realizadas + 12 generadas, con lugares y resúmenes ficticios. | Inicio, Actividades, Mi cuenta, gestión de actividades. | Módulo de actividades del backend. |
 | Contenidos | `mocks/contents.ts` y `exampleContents` en `ContentsAdminPage.tsx` | 6 contenidos (modo mock) y 3 filas ilustrativas cuando la lista está vacía. | Gestión de contenidos. | `/portal/manage/contents/` (ya conectado). |
 | Líneas y solicitudes de capacitación | `mocks/training.ts` | 5 líneas (4 activas) y 6 solicitudes. | Capacitaciones, formulario, gestión de solicitudes, **ids de línea del envío real**. | `GET /trainings/lines/` y endpoints de gestión. |
-| Asesorías | `mocks/advisories.ts` | 4 temas (franjas bloqueadas, vigencia, excepciones) y 19 citas (pasadas y futuras, en todos los estados). | Asesorías, agenda del facilitador, configuración. | Módulo de asesorías. |
-| Espacios y reservas | `mocks/spaces.ts` | 2 salas, 7 reservas, 1 bloqueo y la lista de propósitos. | Espacios, reservas, bloqueos, gestión. | Módulo de espacios. |
-| Tablets y préstamos | `mocks/tablets.ts`, `mocks/tabletLoans.ts` | 14 equipos ficticios (códigos `TAB-DEMO-###`) y 5 préstamos (uno vencido, uno por entregar, devueltos con y sin novedad). | Tablets, solicitud, entrega/devolución, vencidos. | Módulo de tablets. |
-| Solicitudes del usuario | `mocks/requests.ts` | 6 solicitudes del estudiante demo. | Mis solicitudes (vista unificada). | `GET /me/requests/`. |
+| Asesorías | `mocks/advisories.ts` | 4 temas (franjas bloqueadas, vigencia, excepciones) y 19 citas (pasadas y futuras, en todos los estados). | Asesorías, agenda del facilitador, configuración. | Módulo de asesorías. (**Ya conectado**: en modo API ya no se usa.) |
+| Espacios y reservas | `mocks/spaces.ts` | 2 salas, 7 reservas, 1 bloqueo y la lista de propósitos. | Espacios, reservas, bloqueos, gestión. | Módulo de espacios. (**Ya conectado**: en modo API ya no se usa.) |
+| Tablets y préstamos | `mocks/tablets.ts`, `mocks/tabletLoans.ts` | 14 equipos ficticios (códigos `TAB-DEMO-###`) y 5 préstamos (uno vencido, uno por entregar, devueltos con y sin novedad). | Tablets, solicitud, entrega/devolución, vencidos. | Módulo de tablets. (**Ya conectado**: en modo API ya no se usa.) |
+| Solicitudes del usuario | `mocks/requests.ts` | 6 solicitudes del estudiante demo. | Mis solicitudes (vista unificada). | `GET /me/requests/`. (**Ya conectado** parcialmente: en modo API se arma desde los endpoints.) |
 | Notificaciones | `mocks/notifications.ts` | 2 notificaciones del estudiante demo (el resto se genera al operar). | Campana y Notificaciones. | Módulo de notificaciones. |
 | Parámetros | `mocks/settings.ts` | Periodos, festivos, horarios y textos de ejemplo; el tiempo mínimo para cancelar y los textos de correo se guardan solo en la sesión. | Parámetros generales (parte local). | `/config/...` y `/notifications/templates/`. |
 | Estadísticas | `mocks/statistics.ts` | Cifras generadas por fórmula según los filtros. | Estadísticas y gráfica del panel principal. | Endpoint de estadísticas. |

@@ -68,6 +68,25 @@ const FIELD_LABELS: Record<string, string> = {
   program: 'Programa',
   role: 'Rol',
   value: 'Valor',
+  slot: 'Franja',
+  need_description: 'Descripción de la necesidad',
+  start_time: 'Hora de inicio',
+  end_time: 'Hora de fin',
+  purpose: 'Propósito',
+  estimated_attendees: 'Asistentes',
+  reason: 'Motivo',
+  capacity: 'Capacidad',
+  accept_terms: 'Condiciones de uso',
+  device_condition: 'Estado del equipo',
+  damage_description: 'Descripción del daño',
+  internal_code: 'Código interno',
+  serial: 'Serial',
+  model: 'Modelo',
+  days: 'Días',
+  facilitator: 'Facilitador',
+  slot_duration: 'Duración de la franja',
+  is_active: 'Activo',
+  description: 'Descripción',
 }
 
 /** Convierte el cuerpo de un error DRF en un texto legible. */
@@ -78,6 +97,7 @@ export function errorMessage(data: unknown, fallback: string): string {
   if (typeof data === 'object') {
     const obj = data as Record<string, unknown>
     if (typeof obj.detail === 'string') return obj.detail
+    if (Array.isArray(obj.detail) && obj.detail.length) return obj.detail.map(String).join(' ')
     const parts = Object.entries(obj).map(([field, v]) => {
       const text = Array.isArray(v) ? v.map(String).join(' ') : typeof v === 'string' ? v : ''
       if (!text) return ''
@@ -123,13 +143,14 @@ interface Options {
 
 async function send(url: string, opts: Options, retry = true): Promise<Response> {
   const headers: Record<string, string> = {}
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData
+  if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   const tokens = tokenStore.get()
   if (opts.auth !== false && tokens?.access) headers.Authorization = `Bearer ${tokens.access}`
 
   let res: Response
   try {
-    res = await fetch(url, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) })
+    res = await fetch(url, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body) })
   } catch {
     throw new ApiError('Hubo un error al conectar con el sistema, por favor intente de nuevo más tarde.', 0)
   }
@@ -165,6 +186,7 @@ export const http = {
   get: <T>(path: string, opts: Omit<Options, 'method' | 'body'> = {}) => http.request<T>(path, { ...opts, method: 'GET' }),
   post: <T>(path: string, body?: unknown, opts: Omit<Options, 'method' | 'body'> = {}) => http.request<T>(path, { ...opts, method: 'POST', body: body ?? {} }),
   patch: <T>(path: string, body: unknown) => http.request<T>(path, { method: 'PATCH', body }),
+  put: <T>(path: string, body: unknown) => http.request<T>(path, { method: 'PUT', body }),
   delete: (path: string) => http.request<void>(path, { method: 'DELETE' }),
 
   /** Recorre todas las páginas de un listado paginado de DRF ({count, next, results}). */
