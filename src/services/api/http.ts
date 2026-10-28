@@ -131,7 +131,7 @@ async function send(url: string, opts: Options, retry = true): Promise<Response>
   try {
     res = await fetch(url, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) })
   } catch {
-    throw new ApiError('No se pudo conectar con el servidor. Verifica que el backend esté encendido.', 0)
+    throw new ApiError('Hubo un error al conectar con el sistema, por favor intente de nuevo más tarde.', 0)
   }
 
   if (res.status === 401 && retry && opts.auth !== false && tokens?.refresh) {

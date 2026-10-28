@@ -1,6 +1,6 @@
 import type { Tablet, TabletStatus } from '@/types'
 
-const statuses: TabletStatus[] = ['Disponible', 'Disponible', 'Prestada', 'Disponible', 'En mantenimiento', 'Disponible', 'Prestada', 'No disponible', 'Disponible', 'Disponible']
+const statuses: TabletStatus[] = ['Disponible', 'Disponible', 'Prestada', 'Disponible', 'En mantenimiento', 'Disponible', 'Prestada', 'No disponible', 'Disponible', 'Disponible', 'Disponible', 'Disponible', 'En mantenimiento', 'Disponible']
 
 /** Inventario ficticio: códigos y seriales generados para la demostración. */
 export const mockTablets: Tablet[] = statuses.map((status, i) => ({

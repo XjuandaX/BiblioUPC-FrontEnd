@@ -30,9 +30,13 @@ const LOOK_BY_CATEGORY: Record<string, { tone: Tone; icon: string }> = {
   capacitaciones: { tone: 'violet', icon: 'graduation-cap' },
 }
 
+// El fixture del backend nombra "Préstamo Virtualteca" al servicio de tablets; en el portal se muestra como "Préstamo de tablets".
+// TODO (backend): renombrar el servicio en la base de datos y retirar este ajuste.
+const displayName = (name: string) => (/virtualteca/i.test(name) ? 'Préstamo de tablets' : name)
+
 const toServiceInfo = (s: BackendService, category: { name: string; slug: string }): ServiceInfo => ({
   id: s.slug,
-  name: s.name,
+  name: displayName(s.name),
   tag: category.name,
   description: s.summary,
   audience: s.target_audience ?? '',

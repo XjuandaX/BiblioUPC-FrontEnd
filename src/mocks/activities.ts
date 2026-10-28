@@ -14,3 +14,18 @@ export const mockActivities: ActivityItem[] = [
   { id: 'h3', title: 'Jornada de bienvenida a nuevos estudiantes', description: 'Recorrido por los servicios y recursos de la Biblioteca.', date: daysFromToday(-40), time: '08:00', place: 'Biblioteca', summary: 'Recorrido por las instalaciones y presentación de los servicios disponibles.' },
   { id: 'h4', title: 'Encuentro de semilleros de investigación', description: 'Encuentro para compartir avances y recursos de investigación.', date: daysFromToday(-60), time: '15:00', place: 'Auditorio Julio Villazón Baquero', summary: 'Los semilleros presentaron sus líneas de trabajo y se orientó sobre la búsqueda de fuentes.' },
 ]
+
+const titles = ['Taller de lectura crítica', 'Charla sobre ciencia abierta', 'Capacitación en gestores de referencias', 'Conversatorio con autores', 'Jornada de acceso a bases de datos', 'Taller de escritura de artículos', 'Muestra de recursos digitales', 'Club de lectura', 'Introducción a la investigación', 'Feria del libro universitario', 'Taller de búsqueda de patentes', 'Charla sobre integridad académica']
+const places = ['Auditorio Julio Villazón Baquero', 'Auditorio IPS', 'Sala Talento Tech', 'Biblioteca']
+const offsets = [25, 28, 32, 35, 40, 45, -70, -80, -90, -100, -110, -125]
+mockActivities.push(
+  ...titles.map((title, i) => ({
+    id: `ax${i + 1}`,
+    title,
+    description: 'Actividad de ejemplo para probar listas, filtros y paginación.',
+    date: daysFromToday(offsets[i]),
+    time: ['08:00', '09:00', '10:00', '14:00', '15:00', '16:00'][i % 6],
+    place: places[i % places.length],
+    ...(offsets[i] < 0 ? { summary: 'Resumen de ejemplo de una actividad ya realizada.' } : {}),
+  })),
+)

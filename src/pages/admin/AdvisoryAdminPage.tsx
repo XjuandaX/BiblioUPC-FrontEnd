@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQueries } from '@tanstack/react-query'
 import type { AdvisoryTopic, Modality } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
@@ -44,7 +45,16 @@ export default function AdvisoryAdminPage() {
   const facilitators = users.data?.filter((u) => u.role === 'facilitador' && u.areas.includes('asesorias')) ?? []
   useEffect(() => { if (!previewId && topics.data?.length) setPreviewId(topics.data[0].id) }, [topics.data, previewId])
 
-  const slots = useQuery({ queryKey: qk.slots(previewId ?? '', week), queryFn: () => services.advisory.getSlots(previewId!, week), enabled: !!previewId })
+  // Calendario combinado: franjas de TODOS los temas activos en la semana mostrada.
+  const activeTopics = topics.data?.filter((t) => t.active) ?? []
+  const slotQueries = useQueries({
+    queries: activeTopics.map((t) => ({ queryKey: qk.slots(t.id, week), queryFn: () => services.advisory.getSlots(t.id, week) })),
+  })
+  const slotsLoading = slotQueries.some((q) => q.isLoading)
+  const selectTopic = (id: string) => {
+    setPreviewId(id)
+    document.getElementById(`topic-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
   const save = useAction((d: Draft) => services.advisory.saveTopic(d), { success: 'Tema de asesoría guardado.', invalidate: ['topics', 'slots', 'month'], onSuccess: () => setDraft(null) })
 
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDaysISO(week, i)), [week])
@@ -94,7 +104,8 @@ export default function AdvisoryAdminPage() {
           <div className="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
             <div className="space-y-3">
               {list.map((t) => (
-                <Card key={t.id} className={cn('!p-4', previewId === t.id && 'ring-2 ring-brand-600')}>
+                <div id={`topic-${t.id}`} key={t.id}>
+                <Card className={cn('!p-4 scroll-mt-24', previewId === t.id && 'ring-2 ring-brand-600')}>
                   <div className="flex items-start justify-between gap-2">
                     <div><h2 className="font-bold">{t.name}</h2><p className="text-xs text-ink-soft">Facilitador: {t.facilitatorName}</p></div>
                     <StatusBadge status={t.active ? 'Activa' : 'Inactiva'} />
@@ -110,6 +121,7 @@ export default function AdvisoryAdminPage() {
                     <Button size="sm" variant="ghost" icon="calendar-days" onClick={() => setPreviewId(t.id)}>Ver calendario</Button>
                   </div>
                 </Card>
+                </div>
               ))}
             </div>
 
@@ -117,18 +129,27 @@ export default function AdvisoryAdminPage() {
               <CardHeading
                 icon="calendar-days"
                 title="Vista previa del calendario"
-                subtitle={list.find((t) => t.id === previewId)?.name}
+                subtitle="Todas las asesorías. Haz clic en un horario para seleccionar su asesoría."
                 action={<WeekNav label={`${fmt(week, 'd MMM')} – ${fmt(addDaysISO(week, WEEK_DAYS - 1), 'd MMM')}`} onPrev={() => setWeek(addDaysISO(week, -7))} onNext={() => setWeek(addDaysISO(week, 7))} prevDisabled={week <= mondayOf(today())} />}
               />
-              <Legend only={['available', 'occupied', 'closed']} />
+              <Legend only={['selected', 'available', 'closed']} labels={{ selected: 'Asesoría seleccionada', available: 'Otra asesoría', closed: 'Sin asesoría' }} />
               <div className="mt-4">
-                {slots.isLoading ? <LoadingState /> : (
+                {slotsLoading ? <LoadingState /> : (
                   <WeekGrid
                     days={days}
                     rows={ALL_ADVISORY_TIMES.map((t) => ({ key: t, label: fmtTime(t) }))}
                     getCell={(d, t) => {
-                      const s = slots.data?.find((x) => x.date === d && x.time === t)
-                      return s?.state === 'Disponible' ? { variant: 'available', label: t } : s?.state === 'Ocupado' ? { variant: 'occupied' } : { variant: 'closed', label: '—' }
+                      // Temas que atienden esa franja (libre u ocupada).
+                      const offering = activeTopics.filter((_, i) => slotQueries[i].data?.some((x) => x.date === d && x.time === t && x.state !== 'No disponible'))
+                      if (offering.length === 0) return { variant: 'closed', label: '—' }
+                      const chosen = offering.find((x) => x.id === previewId)
+                      const shown = chosen ?? offering[0]
+                      const label = shown.name.split(' ')[0] + (offering.length > 1 && !chosen ? ` +${offering.length - 1}` : '')
+                      return { variant: chosen ? 'selected' : 'available', label }
+                    }}
+                    onSelect={(d, t) => {
+                      const offering = activeTopics.filter((_, i) => slotQueries[i].data?.some((x) => x.date === d && x.time === t && x.state !== 'No disponible'))
+                      if (offering.length) selectTopic((offering.find((x) => x.id === previewId) ?? offering[0]).id)
                     }}
                   />
                 )}
