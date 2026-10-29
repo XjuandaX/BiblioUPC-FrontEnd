@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { Area, Role, User } from '@/types'
 import { services } from '@/services'
 import { canSee } from '@/config/navigation'
@@ -36,6 +37,8 @@ const storeRole = (role: Role | null) => {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  const qc = useQueryClient()
+  const lastUserId = useRef<string | null | undefined>(undefined)
 
   const signInAs = useCallback(async (role: Role) => {
     if (role === 'visitante') {
@@ -66,6 +69,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(setUser)
       .finally(() => setLoading(false))
   }, [])
+
+  // Al cerrar sesión o cambiar de cuenta se descarta la caché: nadie ve datos de la cuenta anterior.
+  useEffect(() => {
+    if (loading) return
+    const id = user?.id ?? null
+    if (lastUserId.current !== undefined && lastUserId.current !== id) {
+      void qc.cancelQueries()
+      qc.clear()
+    }
+    lastUserId.current = id
+  }, [user?.id, loading, qc])
 
   // El token venció y no se pudo renovar: se cierra la sesión.
   useEffect(() => {

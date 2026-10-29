@@ -15,7 +15,7 @@ export const mockAdvisoryTopics: AdvisoryTopic[] = [
     description: 'Búsqueda en bases de datos académicas y en el catálogo bibliográfico.',
     icon: 'database',
     facilitatorId: 'u-fac',
-    facilitatorName: 'Facilitador Demo',
+    facilitatorName: 'Andrés Quintero',
     blockedSlots: block([1, 2, 3, 4, 5], ['14:00', '15:00', '16:00', '17:00']),
     capacity: 1,
     modalities: ['Virtual', 'Presencial'],
@@ -30,7 +30,7 @@ export const mockAdvisoryTopics: AdvisoryTopic[] = [
     description: 'Aplicación de normas de citación y estilo editorial.',
     icon: 'quote',
     facilitatorId: 'u-f2',
-    facilitatorName: 'Facilitador Ficticio Dos',
+    facilitatorName: 'Marcela Rojas Villero',
     blockedSlots: [...block([1, 2, 3, 4, 5, 6], ['08:00', '09:00', '10:00', '11:00']), ...block([1, 3, 5], ['14:00', '15:00', '16:00', '17:00'])],
     capacity: 1,
     modalities: ['Virtual'],
@@ -45,7 +45,7 @@ export const mockAdvisoryTopics: AdvisoryTopic[] = [
     description: 'Organización de referencias con gestores bibliográficos.',
     icon: 'bookmark',
     facilitatorId: 'u-fac',
-    facilitatorName: 'Facilitador Demo',
+    facilitatorName: 'Andrés Quintero',
     blockedSlots: [...block([1, 2, 3, 4, 5, 6], ['08:00', '09:00', '10:00', '11:00']), ...block([2, 4], ['14:00', '15:00', '16:00', '17:00'])],
     capacity: 1,
     modalities: ['Virtual', 'Presencial'],
@@ -60,7 +60,7 @@ export const mockAdvisoryTopics: AdvisoryTopic[] = [
     description: 'Selección de revistas indexadas y criterios de publicación.',
     icon: 'file-text',
     facilitatorId: 'u-f2',
-    facilitatorName: 'Facilitador Ficticio Dos',
+    facilitatorName: 'Marcela Rojas Villero',
     blockedSlots: block([1, 2, 4, 5, 6], ['08:00', '09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '17:00']),
     capacity: 1,
     modalities: ['Virtual'],
@@ -73,19 +73,19 @@ export const mockAdvisoryTopics: AdvisoryTopic[] = [
 
 // Citas de ejemplo en horas de mañana (válidas de lunes a sábado dentro del horario de oficina).
 export const mockAppointments: Appointment[] = [
-  { id: 'AS-2026-0412', topicId: 't1', topicName: 'Bases de datos y catálogo', facilitatorId: 'u-fac', date: daysFromToday(0), time: '09:00', modality: 'Virtual', requesterId: 'u-est', requesterName: 'Estudiante Demo', requesterProgram: 'Ingeniería de Sistemas (Facultad de Ingenierías y Tecnológicas)', requesterEmail: 'estudiante.demo@unicesar.edu.co', need: 'Búsqueda de literatura para el proyecto de grado.', status: 'Agendada' },
-  { id: 'AS-2026-0413', topicId: 't1', topicName: 'Bases de datos y catálogo', facilitatorId: 'u-fac', date: daysFromToday(0), time: '10:00', modality: 'Presencial', requesterId: 'u-e2', requesterName: 'Usuario Ficticio Uno', requesterProgram: 'Enfermería (Facultad de Ciencias de la Salud)', requesterEmail: 'usuario.uno@unicesar.edu.co', need: 'Cómo acceder a artículos de texto completo.', status: 'Agendada' },
-  { id: 'AS-2026-0414', topicId: 't3', topicName: 'Gestores bibliográficos', facilitatorId: 'u-fac', date: daysFromToday(1), time: '10:00', modality: 'Virtual', requesterId: 'u-e3', requesterName: 'Usuario Ficticio Dos', requesterProgram: 'Derecho (Facultad de Derecho, Ciencias Políticas y Sociales)', requesterEmail: 'usuario.dos@unicesar.edu.co', need: 'Importar referencias y generar la bibliografía.', status: 'Agendada' },
-  { id: 'AS-2026-0411', topicId: 't1', topicName: 'Bases de datos y catálogo', facilitatorId: 'u-fac', date: daysFromToday(-2), time: '08:00', modality: 'Virtual', requesterId: 'u-e4', requesterName: 'Usuario Ficticio Tres', requesterProgram: 'Economía (Facultad de Ciencias Administrativas, Contables y Económicas)', requesterEmail: 'usuario.tres@unicesar.edu.co', need: 'Actualización en bases de datos suscritas.', status: 'Completada', result: 'Se orientó en ecuaciones de búsqueda. Sin novedades.' },
-  { id: 'AS-2026-0415', topicId: 't2', topicName: 'Normas de citación', facilitatorId: 'u-f2', date: daysFromToday(2), time: '14:00', modality: 'Virtual', requesterId: 'u-est', requesterName: 'Estudiante Demo', requesterProgram: 'Ingeniería de Sistemas (Facultad de Ingenierías y Tecnológicas)', requesterEmail: 'estudiante.demo@unicesar.edu.co', need: 'Revisión de citas en el documento final.', status: 'Agendada' },
+  { id: 'AS-2026-0412', topicId: 't1', topicName: 'Bases de datos y catálogo', facilitatorId: 'u-fac', date: daysFromToday(0), time: '09:00', modality: 'Virtual', requesterId: 'u-est', requesterName: 'Valentina Ríos Mendoza', requesterProgram: 'Ingeniería de Sistemas (Facultad de Ingenierías y Tecnológicas)', requesterEmail: 'estudiante.demo@unicesar.edu.co', need: 'Búsqueda de literatura para el proyecto de grado.', status: 'Agendada' },
+  { id: 'AS-2026-0413', topicId: 't1', topicName: 'Bases de datos y catálogo', facilitatorId: 'u-fac', date: daysFromToday(0), time: '10:00', modality: 'Presencial', requesterId: 'u-e2', requesterName: 'Laura Sofía Peña', requesterProgram: 'Enfermería (Facultad de Ciencias de la Salud)', requesterEmail: 'usuario.uno@unicesar.edu.co', need: 'Cómo acceder a artículos de texto completo.', status: 'Agendada' },
+  { id: 'AS-2026-0414', topicId: 't3', topicName: 'Gestores bibliográficos', facilitatorId: 'u-fac', date: daysFromToday(1), time: '10:00', modality: 'Virtual', requesterId: 'u-e3', requesterName: 'Daniel Felipe Orozco', requesterProgram: 'Derecho (Facultad de Derecho, Ciencias Políticas y Sociales)', requesterEmail: 'usuario.dos@unicesar.edu.co', need: 'Importar referencias y generar la bibliografía.', status: 'Agendada' },
+  { id: 'AS-2026-0411', topicId: 't1', topicName: 'Bases de datos y catálogo', facilitatorId: 'u-fac', date: daysFromToday(-2), time: '08:00', modality: 'Virtual', requesterId: 'u-e4', requesterName: 'María Camila Pacheco', requesterProgram: 'Economía (Facultad de Ciencias Administrativas, Contables y Económicas)', requesterEmail: 'usuario.tres@unicesar.edu.co', need: 'Actualización en bases de datos suscritas.', status: 'Completada', result: 'Se orientó en ecuaciones de búsqueda. Sin novedades.' },
+  { id: 'AS-2026-0415', topicId: 't2', topicName: 'Normas de citación', facilitatorId: 'u-f2', date: daysFromToday(2), time: '14:00', modality: 'Virtual', requesterId: 'u-est', requesterName: 'Valentina Ríos Mendoza', requesterProgram: 'Ingeniería de Sistemas (Facultad de Ingenierías y Tecnológicas)', requesterEmail: 'estudiante.demo@unicesar.edu.co', need: 'Revisión de citas en el documento final.', status: 'Agendada' },
 ]
 
 /** Citas adicionales de ejemplo (pasadas y futuras, en distintos estados) para probar la paginación de la agenda. */
 const people = [
-  ['u-est', 'Estudiante Demo', 'estudiante.demo@unicesar.edu.co', 'Ingeniería de Sistemas (Facultad de Ingenierías y Tecnológicas)'],
-  ['u-e2', 'Usuario Ficticio Uno', 'usuario.uno@unicesar.edu.co', 'Enfermería (Facultad de Ciencias de la Salud)'],
-  ['u-e3', 'Usuario Ficticio Dos', 'usuario.dos@unicesar.edu.co', 'Derecho (Facultad de Derecho, Ciencias Políticas y Sociales)'],
-  ['u-e4', 'Usuario Ficticio Tres', 'usuario.tres@unicesar.edu.co', 'Economía (Facultad de Ciencias Administrativas, Contables y Económicas)'],
+  ['u-est', 'Valentina Ríos Mendoza', 'estudiante.demo@unicesar.edu.co', 'Ingeniería de Sistemas (Facultad de Ingenierías y Tecnológicas)'],
+  ['u-e2', 'Laura Sofía Peña', 'usuario.uno@unicesar.edu.co', 'Enfermería (Facultad de Ciencias de la Salud)'],
+  ['u-e3', 'Daniel Felipe Orozco', 'usuario.dos@unicesar.edu.co', 'Derecho (Facultad de Derecho, Ciencias Políticas y Sociales)'],
+  ['u-e4', 'María Camila Pacheco', 'usuario.tres@unicesar.edu.co', 'Economía (Facultad de Ciencias Administrativas, Contables y Económicas)'],
 ] as const
 const needs = ['Ayuda con la ecuación de búsqueda del proyecto.', 'Cómo citar fuentes en formato APA.', 'Organizar la bibliografía con un gestor.', 'Acceso a bases de datos desde casa.', 'Revisión de referencias del trabajo final.']
 const extras: [number, string, 'Agendada' | 'Completada' | 'Inasistencia' | 'Cancelada'][] = [

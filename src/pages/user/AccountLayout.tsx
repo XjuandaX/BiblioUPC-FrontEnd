@@ -14,7 +14,7 @@ export default function AccountLayout() {
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Mi cuenta' }]}
         title="Mi cuenta institucional"
-        description="Centro integral de gestión de perfil, solicitudes y acceso a los servicios de la Biblioteca UPC."
+        description="Centro integral de gestión de perfil, solicitudes y acceso a los servicios de BiblioUPC."
         actions={
           <span className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700">{user?.name} · {roleLabels[role]}</span>
         }

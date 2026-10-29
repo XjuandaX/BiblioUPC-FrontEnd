@@ -61,7 +61,7 @@ export function ManagementLayout() {
     <div className="flex h-full flex-col bg-white">
       <div className="flex items-center gap-3 px-5 py-5">
         <LogoFull className="h-9" />
-        <p className="border-l border-line pl-3 text-sm font-extrabold leading-tight text-brand-700">Biblioteca<span className="block text-xs font-semibold text-ink-soft">Gestión</span></p>
+        <p className="border-l border-line pl-3 text-sm font-extrabold leading-tight text-brand-700">BiblioUPC<span className="block text-xs font-semibold text-ink-soft">Gestión</span></p>
       </div>
       <nav aria-label="Gestión" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {groups.map((g) => (

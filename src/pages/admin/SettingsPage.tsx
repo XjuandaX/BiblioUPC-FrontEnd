@@ -8,7 +8,6 @@ import { QueryBoundary } from '@/components/ui/States'
 import { FormField, Input, Textarea } from '@/components/ui/FormField'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
-import { apiMode } from '@/config/env'
 import { fmtShort } from '@/utils/dates'
 import { nextId } from '@/utils/misc'
 
@@ -142,12 +141,7 @@ export default function SettingsPage() {
   const query = useQuery({ queryKey: qk.settings, queryFn: () => services.settings.get() })
   return (
     <>
-      <PageHeader title="Parámetros generales" description="Configura periodos académicos, días festivos, horarios de atención, tiempos mínimos y los textos de las comunicaciones automáticas. Los valores mostrados son de ejemplo." />
-      {apiMode && (
-        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Periodos, festivos, horarios y anticipación mínima se guardan en el backend. El tiempo mínimo para cancelar y los textos de correo aún se guardan solo en esta sesión (el backend no los expone todavía).
-        </p>
-      )}
+      <PageHeader title="Parámetros generales" description="Configura periodos académicos, días festivos, horarios de atención, tiempos mínimos y los textos de las comunicaciones automáticas." />
       <QueryBoundary query={query}>{(s) => <Editor initial={s} />}</QueryBoundary>
     </>
   )

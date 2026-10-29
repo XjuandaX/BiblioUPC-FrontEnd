@@ -5,9 +5,9 @@ const statuses: TabletStatus[] = ['Disponible', 'Disponible', 'Prestada', 'Dispo
 /** Inventario ficticio: códigos y seriales generados para la demostración. */
 export const mockTablets: Tablet[] = statuses.map((status, i) => ({
   id: `tb${i + 1}`,
-  code: `TAB-DEMO-${String(i + 1).padStart(3, '0')}`,
-  serial: `SN-DEMO-${String(7000 + i * 13)}`,
-  model: i % 3 === 0 ? 'Modelo Demo X' : 'Modelo Demo Y',
+  code: `TAB-${String(i + 1).padStart(3, '0')}`,
+  serial: `SN-${String(7000 + i * 13)}`,
+  model: i % 3 === 0 ? 'Galaxy Tab A9' : 'Lenovo Tab M10',
   accessories: i % 2 === 0 ? ['Cargador', 'Funda'] : ['Cargador', 'Funda', 'Lápiz'],
   status,
 }))

@@ -109,7 +109,7 @@ export default function LoginPage() {
             )}
           </form>
         </div>
-        <p className="mt-6 text-center text-xs text-ink-soft">© {new Date().getFullYear()} Universidad Popular del Cesar – Biblioteca. Prototipo.</p>
+        <p className="mt-6 text-center text-xs text-ink-soft">© {new Date().getFullYear()} Universidad Popular del Cesar – BiblioUPC. Prototipo.</p>
       </div>
     </div>
   )

@@ -14,9 +14,9 @@ export function LogoFull({ className }: { className?: string }) {
 /** Logo de la Universidad + nombre del servicio como texto aparte. */
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-3" aria-label="Biblioteca, ir al inicio">
+    <Link to="/" className="flex items-center gap-3" aria-label="BiblioUPC, ir al inicio">
       <LogoFull />
-      <span className="border-l border-line pl-3 text-lg font-extrabold text-brand-700">Biblioteca</span>
+      <span className="border-l border-line pl-3 text-lg font-extrabold text-brand-700">BiblioUPC</span>
     </Link>
   )
 }

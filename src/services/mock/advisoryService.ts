@@ -66,7 +66,7 @@ export const advisoryService: IAdvisoryService = {
       description: '',
       icon: 'headset',
       facilitatorId: 'u-fac',
-      facilitatorName: 'Facilitador Demo',
+      facilitatorName: 'Andrés Quintero',
       blockedSlots: [],
       capacity: 1,
       modalities: ['Virtual'],
