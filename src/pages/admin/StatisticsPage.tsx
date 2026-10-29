@@ -46,8 +46,7 @@ export default function StatisticsPage() {
           </>
         }
       />
-      <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Datos de demostración.</strong> Las cifras son ficticias hasta conectar el backend; la estructura (StatsReport) ya está lista para recibir datos reales.</p>
-
+      
       <Card className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <label><span className="mb-1 block text-xs font-bold uppercase text-ink-soft">Periodo</span><Select value={filters.period} onChange={(e) => set('period', e.target.value as StatsFilters['period'])}><option value="30d">Últimos 30 días</option><option value="90d">Últimos 90 días</option><option value="semestre">Semestre actual</option></Select></label>
         <label><span className="mb-1 block text-xs font-bold uppercase text-ink-soft">Servicio</span><Select value={filters.service} onChange={(e) => set('service', e.target.value as StatsFilters['service'])}><option value="todos">Todos</option><option value="capacitacion">Capacitaciones</option><option value="asesoria">Asesorías</option><option value="espacio">Espacios</option><option value="tablet">Tablets</option></Select></label>

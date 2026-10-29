@@ -178,3 +178,10 @@ Todos los datos de demostración viven **en memoria** (`src/services/mock/db.ts`
 | Horario de oficina | `config/schedule.ts` | L–V 8–12 y 14–18, sáb 8–12, fijo en el código (no sale de Parámetros generales). | Parámetros generales del backend. |
 | Áreas de gestión | `config/roles.ts` | Asesorías, capacitaciones, actividades, espacios y tablets, mapeadas a roles del backend en `roleMapping.ts`. | Permisos por módulo del backend. |
 | Usuario demo y selector de rol | `components/layout/RoleSwitcher.tsx`, `pages/public/LoginPage.tsx` | Solo existen en modo mock. | Desaparecen con la autenticación real. |
+
+---
+
+## Caché de datos y datos de muestra (modo API)
+
+- **Caché en memoria** (`src/services/queryClient.ts`): los datos se consideran frescos 5 minutos y se conservan 10 sin uso; sin refetch al volver a la pestaña y un solo reintento (nunca ante errores 4xx). Las acciones (`useAction`) invalidan solo las consultas afectadas. Al cerrar sesión o cambiar de cuenta se cancela y vacía toda la caché (`AuthContext`). Nada se guarda en el navegador.
+- **Datos de muestra en gestión** (`src/services/api/fallback.ts`): mientras el backend no tenga usuarios (facilitadores y estudiantes), temas de asesoría, inventario de tablets o préstamos, esos listados se completan con información de muestra en memoria. No se persiste y las operaciones sobre ella se resuelven localmente. Cuando el backend devuelve datos reales, no interviene. Las líneas de formación siguen siendo locales hasta que exista su endpoint.

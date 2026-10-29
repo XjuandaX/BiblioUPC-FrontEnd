@@ -101,7 +101,7 @@ export default function HomePage() {
       </section>
 
       <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-brand-800 to-brand-600 p-8 text-white sm:p-10">
-        <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">Novedad Biblioteca UPC</span>
+        <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">Novedad BiblioUPC</span>
         <h2 className="mt-4 max-w-2xl text-2xl font-extrabold sm:text-3xl">Porque tú lo pediste, tenemos nuevos recursos en la Biblioteca</h2>
         <p className="mt-2 max-w-2xl text-brand-100">Encuentra contenidos en múltiples temas con acceso libre para estudiantes y docentes.</p>
         <Button to="/recursos" variant="accent" className="mt-6 !bg-lime !text-ink" iconRight="arrow-right">¡Accede aquí!</Button>

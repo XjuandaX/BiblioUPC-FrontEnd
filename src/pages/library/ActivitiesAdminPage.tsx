@@ -81,8 +81,8 @@ export default function ActivitiesAdminPage() {
                   hideLabelOnMobile: true,
                   cell: (a) => (
                     <div className="flex gap-1.5">
-                      <Button size="sm" variant="soft" icon="pencil" onClick={() => open(a)}>Editar</Button>
-                      <Button size="sm" variant="dangerSoft" icon="trash" onClick={() => setToDelete(a)}>Eliminar</Button>
+                      <Button size="sm" variant="soft" icon="pencil" aria-label={`Editar ${a.title}`} title="Editar" onClick={() => open(a)} />
+                      <Button size="sm" variant="dangerSoft" icon="trash" aria-label={`Eliminar ${a.title}`} title="Eliminar" onClick={() => setToDelete(a)} />
                     </div>
                   ),
                 },

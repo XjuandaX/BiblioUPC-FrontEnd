@@ -42,7 +42,7 @@ export default function LoansAdminPage() {
   const [returnCondition, setReturnCondition] = useState<ReturnCondition>('Buen estado')
   const [returned, setReturned] = useState<string[]>([])
 
-  const loans = useQuery({ queryKey: qk.loans(), queryFn: () => services.tablets.listLoans(), refetchInterval: 15000 })
+  const loans = useQuery({ queryKey: qk.loans(), queryFn: () => services.tablets.listLoans(), refetchInterval: 60000 })
   const tablets = useQuery({ queryKey: qk.tablets, queryFn: () => services.tablets.list() })
 
   const done = { invalidate: ['loans', 'tablets', 'requests'], onSuccess: () => setDialog(null) }

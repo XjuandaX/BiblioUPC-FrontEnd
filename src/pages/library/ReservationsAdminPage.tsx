@@ -5,6 +5,8 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Segmented'
+import { ListToolbar } from '@/components/ui/ListToolbar'
+import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { DataTable } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
@@ -48,47 +50,16 @@ export default function ReservationsAdminPage() {
       <PageHeader title="Gestión de reservas" description="Crea reservas en nombre de terceros y revisa, aprueba, rechaza, modifica o cancela solicitudes." actions={<Button icon="plus" onClick={() => setCreating(true)}>Nueva reserva</Button>} />
       <Card padded={false} className="p-2 sm:p-4">
         <QueryBoundary query={query}>
-          {(all) => {
-            const q = text.trim().toLowerCase()
-            const count = (s: RequestStatus) => all.filter((r) => r.status === s).length
-            const rows = all.filter((r) => (filter === 'Todas' || r.status === filter) && (!q || `${r.id} ${r.requesterName} ${r.spaceName} ${r.purpose}`.toLowerCase().includes(q)))
-            const toolbar = (
-              <div className="mb-4 space-y-3 px-2 pt-2">
-                <Segmented label="Filtrar por estado" value={filter} onChange={setFilter} options={[{ value: 'Todas', label: 'Todas', count: all.length }, ...((['Pendiente', 'Aprobada', 'Rechazada', 'Cancelada'] as const).map((s) => ({ value: s, label: s, count: count(s) })))]} />
-                <label className="block"><span className="sr-only">Buscar reserva</span><Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por radicado, solicitante, espacio o propósito…" /></label>
-              </div>
-            )
-            if (!rows.length) return <>{toolbar}<EmptyState icon="door-open" title="Sin reservas" description="No hay reservas con ese estado o búsqueda." /></>
-            return (
-              <>
-              {toolbar}
-              <DataTable
-                caption="Reservas"
-                rows={rows}
-                rowKey={(r) => r.id}
-                columns={[
-                  { header: 'Solicitante', cell: (r) => <><p className="font-semibold">{r.requesterName}</p><p className="font-mono text-xs text-ink-soft">#{r.id}</p></> },
-                  { header: 'Espacio', cell: (r) => <><p>{r.spaceName}</p><p className="text-xs text-ink-soft">{r.purpose} · {r.attendees} pers.</p></> },
-                  { header: 'Fecha y hora', cell: (r) => `${fmtShort(r.date)} · ${fmtTime(r.start)} – ${fmtTime(r.end)}` },
-                  { header: 'Estado', cell: (r) => <StatusBadge status={r.status} /> },
-                  {
-                    header: 'Acciones',
-                    hideLabelOnMobile: true,
-                    cell: (r) => (
-                      <div className="flex flex-wrap gap-1.5">
-                        {r.status === 'Pendiente' && <Button size="sm" icon="check" onClick={() => run(r, { action: 'aprobar' })}>Aprobar</Button>}
-                        {r.status === 'Pendiente' && <Button size="sm" variant="dangerSoft" onClick={() => setDialog({ type: 'rechazar', res: r })}>Rechazar</Button>}
-                        {['Pendiente', 'Aprobada'].includes(r.status) && <Button size="sm" variant="soft" onClick={() => { setEdit({ date: r.date, start: r.start, end: r.end, reason: '' }); setDialog({ type: 'modificar', res: r }) }}>Modificar</Button>}
-                        {['Pendiente', 'Aprobada'].includes(r.status) && <Button size="sm" variant="dangerSoft" onClick={() => setDialog({ type: 'cancelar', res: r })}>Cancelar</Button>}
-                        <Button size="sm" variant="ghost" icon="eye" onClick={() => setDialog({ type: 'detalle', res: r })}>Historial</Button>
-                      </div>
-                    ),
-                  },
-                ]}
-              />
-              </>
-            )
-          }}
+          {(all) => (
+            <ReservationList
+              all={all}
+              filter={filter}
+              setFilter={setFilter}
+              text={text}
+              setText={setText}
+              onOpen={(r) => setDialog({ type: 'detalle', res: r })}
+            />
+          )}
         </QueryBoundary>
       </Card>
 
@@ -104,16 +75,47 @@ export default function ReservationsAdminPage() {
         </div>
       </Modal>
 
-      <Modal open={dialog?.type === 'detalle'} title={`Historial de ${dialog?.res.id ?? ''}`} description={dialog ? `${dialog.res.spaceName} · ${fmt(dialog.res.date, "d 'de' MMMM")}` : undefined} onClose={() => setDialog(null)}>
-        <ol className="space-y-3 border-l-2 border-line pl-4">
-          {dialog?.res.history.map((h, i) => (
-            <li key={i} className="text-sm">
-              <p className="font-bold">{h.action}</p>
-              <p className="text-xs text-ink-soft">{h.by} · {fmtDateTime(h.at)}</p>
-              {h.reason && <p className="mt-1 rounded-lg bg-tint p-2 text-ink-soft">Motivo: {h.reason}</p>}
-            </li>
-          ))}
-        </ol>
+      <Modal
+        open={dialog?.type === 'detalle'}
+        size="lg"
+        title={dialog ? `Reserva #${dialog.res.id}` : ''}
+        description={dialog ? `${dialog.res.spaceName} · ${fmt(dialog.res.date, "d 'de' MMMM")} · ${fmtTime(dialog.res.start)} – ${fmtTime(dialog.res.end)}` : undefined}
+        onClose={() => setDialog(null)}
+        footer={dialog ? <>
+          <Button variant="ghost" onClick={() => setDialog(null)}>Cerrar</Button>
+          {dialog.res.status === 'Pendiente' && <Button icon="check" loading={decide.isPending} onClick={() => run(dialog.res, { action: 'aprobar' })}>Aprobar</Button>}
+          {dialog.res.status === 'Pendiente' && <Button variant="dangerSoft" onClick={() => setDialog({ type: 'rechazar', res: dialog.res })}>Rechazar</Button>}
+          {['Pendiente', 'Aprobada'].includes(dialog.res.status) && <Button variant="soft" onClick={() => { setEdit({ date: dialog.res.date, start: dialog.res.start, end: dialog.res.end, reason: '' }); setDialog({ type: 'modificar', res: dialog.res }) }}>Modificar</Button>}
+          {['Pendiente', 'Aprobada'].includes(dialog.res.status) && <Button variant="dangerSoft" onClick={() => setDialog({ type: 'cancelar', res: dialog.res })}>Cancelar reserva</Button>}
+        </> : undefined}
+      >
+        {dialog && (
+          <div className="space-y-4 text-sm">
+            <StatusBadge status={dialog.res.status} />
+            <dl className="grid gap-3 sm:grid-cols-2">
+              {[
+                ['Solicitante', dialog.res.requesterName],
+                ['Espacio', dialog.res.spaceName],
+                ['Propósito', dialog.res.purpose],
+                ['Asistentes', String(dialog.res.attendees)],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>
+              ))}
+            </dl>
+            <div>
+              <p className="mb-2 text-[11px] font-bold uppercase text-ink-soft">Historial</p>
+              <ol className="space-y-3 border-l-2 border-line pl-4">
+                {dialog.res.history.map((h, i) => (
+                  <li key={i}>
+                    <p className="font-bold">{h.action}</p>
+                    <p className="text-xs text-ink-soft">{h.by} · {fmtDateTime(h.at)}</p>
+                    {h.reason && <p className="mt-1 rounded-lg bg-tint p-2 text-ink-soft">Motivo: {h.reason}</p>}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
       </Modal>
 
       <Modal open={creating} title="Nueva reserva (en nombre de un tercero)" onClose={() => setCreating(false)} size="lg" footer={<><Button variant="ghost" onClick={() => setCreating(false)}>Volver</Button><Button loading={create.isPending} disabled={!form.onBehalfOf || !form.spaceId} onClick={() => create.mutate(undefined)}>Crear reserva</Button></>}>
@@ -131,6 +133,50 @@ export default function ReservationsAdminPage() {
           <FormField label="Propósito" className="sm:col-span-2">{(p) => <Select {...p} value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })}>{spacePurposes.map((x) => <option key={x}>{x}</option>)}</Select>}</FormField>
         </div>
       </Modal>
+    </>
+  )
+}
+
+interface ListProps {
+  all: Reservation[]
+  filter: RequestStatus | 'Todas'
+  setFilter: (f: RequestStatus | 'Todas') => void
+  text: string
+  setText: (t: string) => void
+  onOpen: (r: Reservation) => void
+}
+
+/** Búsqueda arriba, filtros debajo (ambos centrados), tabla sin columna de acciones y paginación de 10. */
+function ReservationList({ all, filter, setFilter, text, setText, onOpen }: ListProps) {
+  const q = text.trim().toLowerCase()
+  const count = (s: RequestStatus) => all.filter((r) => r.status === s).length
+  const rows = all.filter((r) => (filter === 'Todas' || r.status === filter) && (!q || `${r.id} ${r.requesterName} ${r.spaceName} ${r.purpose}`.toLowerCase().includes(q)))
+  const pg = usePagination(rows, `${filter}|${q}`)
+
+  return (
+    <>
+      <ListToolbar search={text} onSearch={setText} placeholder="Buscar por radicado, solicitante, espacio o propósito…">
+        <Segmented label="Filtrar por estado" value={filter} onChange={setFilter} className="justify-center" options={[{ value: 'Todas', label: 'Todas', count: all.length }, ...((['Pendiente', 'Aprobada', 'Rechazada', 'Cancelada'] as const).map((s) => ({ value: s, label: s, count: count(s) })))]} />
+      </ListToolbar>
+      {!rows.length ? (
+        <EmptyState icon="door-open" title="Sin reservas" description="No hay reservas con ese estado o búsqueda." />
+      ) : (
+        <>
+          <DataTable
+            caption="Reservas"
+            rows={pg.slice}
+            rowKey={(r) => r.id}
+            onRowClick={onOpen}
+            columns={[
+              { header: 'Solicitante', cell: (r) => <><p className="font-semibold">{r.requesterName}</p><p className="font-mono text-xs text-ink-soft">#{r.id}</p></> },
+              { header: 'Espacio', cell: (r) => <><p>{r.spaceName}</p><p className="text-xs text-ink-soft">{r.purpose} · {r.attendees} pers.</p></> },
+              { header: 'Fecha y hora', cell: (r) => `${fmtShort(r.date)} · ${fmtTime(r.start)} – ${fmtTime(r.end)}` },
+              { header: 'Estado', cell: (r) => <StatusBadge status={r.status} /> },
+            ]}
+          />
+          <Pagination page={pg.page} pages={pg.pages} total={pg.total} onChange={pg.setPage} />
+        </>
+      )}
     </>
   )
 }

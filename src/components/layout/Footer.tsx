@@ -34,7 +34,7 @@ export function Footer() {
     <footer className="mt-16 bg-brand-950 text-brand-100">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4">
         <div>
-          <div className="flex items-center gap-3 text-xl font-extrabold text-white"><span className="rounded-xl bg-white px-3 py-2"><LogoFull className="h-9" /></span> Biblioteca</div>
+          <div className="flex items-center gap-3 text-xl font-extrabold text-white"><span className="rounded-xl bg-white px-3 py-2"><LogoFull className="h-9" /></span> BiblioUPC</div>
           <p className="mt-4 text-sm text-brand-200">
             Un solo lugar para acceder a los servicios de la Biblioteca de la Universidad Popular del Cesar.
           </p>
@@ -58,7 +58,7 @@ export function Footer() {
         ))}
       </div>
       <div className="border-t border-white/10 px-4 py-5 text-center text-xs text-brand-200/80">
-        © {new Date().getFullYear()} Biblioteca – Universidad Popular del Cesar. Prototipo de interfaz con datos de demostración.
+        © {new Date().getFullYear()} BiblioUPC – Universidad Popular del Cesar. Prototipo de interfaz con datos de demostración.
       </div>
     </footer>
   )
