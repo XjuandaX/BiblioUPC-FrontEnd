@@ -17,7 +17,7 @@ import { fmt, fmtDateTime, fmtShort, fmtTime } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
 const kindLabels: Record<ServiceKind, string> = { capacitacion: 'Capacitación', asesoria: 'Asesoría', espacio: 'Reserva de espacio', tablet: 'Préstamo de tablet', deposito: 'Depósito de trabajo' }
-const kindTone: Record<ServiceKind, string> = { capacitacion: 'border-l-violet', asesoria: 'border-l-cyan', espacio: 'border-l-lime', tablet: 'border-l-orange', deposito: 'border-l-brand-700' }
+const kindTone: Record<ServiceKind, string> = { capacitacion: 'border-l-violet', asesoria: 'border-l-cyan', espacio: 'border-l-lime-ink', tablet: 'border-l-orange', deposito: 'border-l-brand-700' }
 const statuses: RequestStatus[] = ['Pendiente', 'En revisión', 'Aprobada', 'Rechazada', 'Completada', 'Cancelada']
 const statusFilterLabel: Partial<Record<RequestStatus, string>> = { 'En revisión': 'Fecha propuesta', Completada: 'Finalizada' }
 const OPEN: RequestStatus[] = ['Pendiente', 'En revisión', 'Aprobada']

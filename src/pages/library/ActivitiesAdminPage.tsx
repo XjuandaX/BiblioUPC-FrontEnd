@@ -60,7 +60,7 @@ export default function ActivitiesAdminPage() {
           <FilterSelect label="Estado" value={state} onChange={setState} options={[{ value: 'todas', label: 'Estado: todas' }, { value: 'programada', label: 'Programadas' }, { value: 'realizada', label: 'Realizadas' }]} />
           <label className="flex items-center gap-2 text-sm font-semibold text-ink-soft">
             <span className="sr-only">Fecha</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Filtrar por fecha" className="h-9 rounded-lg border border-line bg-white px-3 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20" />
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Filtrar por fecha" className="h-9 rounded-lg border border-line-strong bg-white px-3 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20" />
             {date && <button type="button" onClick={() => setDate('')} className="text-xs font-bold text-brand-700 hover:underline">Quitar fecha</button>}
           </label>
           <FilterSelect label="Lugar" value={place} onChange={setPlace} options={[{ value: 'todos', label: 'Lugar: todos' }, ...activityPlaces.map((p) => ({ value: p, label: p }))]} />

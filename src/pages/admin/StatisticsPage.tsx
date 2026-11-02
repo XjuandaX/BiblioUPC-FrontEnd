@@ -14,7 +14,7 @@ import { services } from '@/services'
 import { fmtShort } from '@/utils/dates'
 import { defaultStatsFilters, monthLabel, periodRange, type StatsPeriod } from '@/utils/stats'
 
-const BRAND = '#0a7440'
+const BRAND = '#107b42'
 const programs = [...new Set(Object.values(faculties).flat())].sort((a, b) => a.localeCompare(b, 'es'))
 const STATUSES: [string, string][] = [
   ['PENDING', 'Pendiente'],
@@ -206,10 +206,10 @@ function SeriesCard({ title, subtitle, data, className }: { title: string; subti
       <div style={{ height }} role="img" aria-label={`Gráfico de barras ${title.toLowerCase()}: ${data.map((d) => `${d.label}: ${d.value}`).join(', ')}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, left: 8, bottom: 0 }} barCategoryGap={8}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e3e7ef" horizontal={false} />
-            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: '#5b6478' }} tickLine={false} axisLine={false} />
-            <YAxis type="category" dataKey="label" width={150} tick={{ fontSize: 12, fill: '#2b3242' }} tickLine={false} axisLine={{ stroke: '#e3e7ef' }} />
-            <Tooltip formatter={(v) => [v, 'Usos']} cursor={{ fill: 'rgba(10,116,64,0.06)' }} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e1e7e1" horizontal={false} />
+            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: '#5b6375' }} tickLine={false} axisLine={false} />
+            <YAxis type="category" dataKey="label" width={150} tick={{ fontSize: 12, fill: '#131b2e' }} tickLine={false} axisLine={{ stroke: '#e1e7e1' }} />
+            <Tooltip formatter={(v) => [v, 'Usos']} cursor={{ fill: 'rgba(16,123,66,0.06)' }} />
             <Bar isAnimationActive={false} dataKey="value" name="Usos" fill={BRAND} radius={[0, 4, 4, 0]} maxBarSize={24} />
           </BarChart>
         </ResponsiveContainer>
