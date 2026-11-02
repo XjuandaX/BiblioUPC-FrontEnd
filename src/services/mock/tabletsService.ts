@@ -112,6 +112,16 @@ export const tabletsService: ITabletsService = {
     return clone(loan)
   },
 
+  async cancelLoanAsStaff(id, reason) {
+    await delay(300)
+    const loan = getLoan(id)
+    if (loan.status !== 'Reservada') throw new Error('Solo se puede cancelar un préstamo que aún no ha sido entregado.')
+    loan.status = 'Cancelada'
+    syncRequest(id, 'Cancelada', reason)
+    notify(loan.userId, 'cancelada', { servicio: 'Préstamo de tablet', fecha: `${loan.date}, ${fmtTime(loan.start)}`, motivo: reason })
+    return clone(loan)
+  },
+
   async registerDelivery(id, data) {
     await delay(500)
     const loan = getLoan(id)

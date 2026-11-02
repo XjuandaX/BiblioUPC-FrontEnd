@@ -5,7 +5,7 @@ import { API_URL } from '@/config/env'
 import { SPACE_SLOTS, officeBlocks, slotKey } from '@/config/schedule'
 import { addDaysISO, toISODate, today } from '@/utils/dates'
 import { ApiError, http, tokenStore } from './http'
-import { absoluteUrl, dowToBackend, hhmm, numId, requestStatus } from './shared'
+import { absoluteUrl, dowToBackend, hhmm, numId, requestStatus, type BackendHistoryEntry } from './shared'
 
 // ---------------------------------------------------------------- espacios (HU-16)
 
@@ -130,26 +130,36 @@ const toReservation = (r: BackendReservation, requesterId = ''): Reservation => 
   }
 }
 
-/**
- * El backend aún no tiene "mis reservas" (solo la bandeja del personal). Las reservas que la persona
- * crea desde este navegador se recuerdan para poder mostrarlas en "Mis reservas".
- * TODO (backend): GET /spaces/reservations/ con las reservas del usuario autenticado.
- */
-const MINE_KEY = 'biblioteca.myReservations'
-const readMine = (): Reservation[] => {
-  try {
-    return JSON.parse(localStorage.getItem(MINE_KEY) ?? '[]') as Reservation[]
-  } catch {
-    return []
-  }
+/** Detalle de una reserva propia en `/me/requests/<id>/` (el radicado del usuario usa el id de la solicitud). */
+interface MyReservationDetail {
+  id: number
+  status: string
+  details: { space?: string; date?: string; start_time?: string; end_time?: string; purpose?: string; estimated_attendees?: number }
+  history: BackendHistoryEntry[]
 }
-const writeMine = (list: Reservation[]) => {
-  try {
-    localStorage.setItem(MINE_KEY, JSON.stringify(list.slice(0, 50)))
-  } catch {
-    /* sin almacenamiento: no se recuerdan */
-  }
+
+/** "Mis reservas": las reservas de espacio del usuario, con su historial. */
+async function myReservations(userId: string): Promise<Reservation[]> {
+  const list = await http.all<{ id: number }>('/me/requests/', { service: 'SPACE_RESERVATION' })
+  const details = await Promise.all(list.map((r) => http.get<MyReservationDetail>(`/me/requests/${r.id}/`)))
+  return details.map((d) => ({
+    id: `ES-${d.id}`,
+    spaceId: '',
+    spaceName: d.details.space ?? '',
+    requesterId: userId,
+    requesterName: '',
+    date: d.details.date ?? '',
+    start: hhmm(d.details.start_time),
+    end: hhmm(d.details.end_time),
+    purpose: d.details.purpose ?? '',
+    attendees: d.details.estimated_attendees ?? 0,
+    status: requestStatus(d.status),
+    history: d.history.map((h) => ({ at: h.created_at, by: h.changed_by ?? '', action: h.new_status_display, reason: h.reason || undefined })),
+  }))
 }
+
+/** Reserva creada o cancelada por su solicitante: se identifica con el id de la solicitud, como en "Mis solicitudes". */
+const ownReservation = (r: BackendReservation, requesterId = '') => ({ ...toReservation(r, requesterId), id: `ES-${r.request_id}` })
 
 /**
  * El backend aún no lista los bloqueos (solo permite crearlos). Los creados desde este navegador se recuerdan.
@@ -234,7 +244,7 @@ export const spacesService: ISpacesService = {
   },
 
   async listReservations(filter) {
-    if (filter?.userId) return readMine()
+    if (filter?.userId) return myReservations(filter.userId)
     const list = await http.all<BackendReservation>('/spaces/manage/reservations/')
     return list.map((r) => toReservation(r)).sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`))
   },
@@ -255,10 +265,11 @@ export const spacesService: ISpacesService = {
       const created = await http.post<BackendReservation>('/spaces/manage/reservations/', { ...common, requester_email: email })
       return toReservation(created, payload.onBehalfOf)
     }
-    const created = await http.post<BackendReservation>('/spaces/reservations/', common)
-    const reservation = toReservation(created, requesterId)
-    writeMine([reservation, ...readMine()])
-    return reservation
+    return ownReservation(await http.post<BackendReservation>('/spaces/reservations/', common), requesterId)
+  },
+
+  async cancelOwn(id, reason) {
+    return ownReservation(await http.post<BackendReservation>(`/spaces/reservations/${numId(id)}/cancel/`, { reason: reason ?? '' }))
   },
 
   async decide(id, decision) {

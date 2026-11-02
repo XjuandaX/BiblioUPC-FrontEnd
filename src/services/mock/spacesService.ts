@@ -158,6 +158,11 @@ export const spacesService: ISpacesService = {
     notify(requester.id, byStaff ? 'aprobada' : 'creada', { servicio: space.name, fecha: when(res) }, '/mi-espacio/reservas')
     return clone(res)
   },
+  async cancelOwn(id, reason) {
+    const r = getReservation(id)
+    if (!['Pendiente', 'Aprobada'].includes(r.status)) throw new Error('Esta reserva ya no se puede cancelar.')
+    return spacesService.decide(id, { action: 'cancelar', reason: reason || 'Cancelada por el usuario.' }, r.requesterName)
+  },
   async decide(id, decision, by) {
     await delay(400)
     const r = getReservation(id)

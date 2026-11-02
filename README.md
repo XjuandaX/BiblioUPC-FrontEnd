@@ -12,14 +12,14 @@ npm run dev:mock  # sin backend: todo con datos de demostración
 npm run build     # compila y verifica tipos
 ```
 
-### Con el backend (Release 1.0)
-1. Copiar el backend fuera de OneDrive (p. ej. `C:\dev\BackEnd-Biblioteca-main`), crear su `.env` (`copy .env.example .env`) y levantarlo con Docker Desktop abierto: `docker compose up --build -d` → http://localhost:8000/api/docs/
+### Con el backend (1.1.0)
+1. Clonar el backend fuera de OneDrive: `git clone https://github.com/LibniT/BackEnd-Biblioteca.git C:\dev\BackEnd-Biblioteca-main` (rama `main`), crear su `.env` (`copy .env.example .env`) y levantarlo con Docker Desktop abierto: `docker compose up --build -d` → http://localhost:8000/api/docs/. Para actualizarlo: `git pull` y otra vez `docker compose up --build -d` (las migraciones se aplican solas; el servicio `jobs` corre las tareas periódicas cada 15 minutos).
 2. Cargar datos: `docker compose exec web python manage.py loaddata portal_services fixtures/advisories_demo.json fixtures/tablets_demo.json` (usuarios demo con contraseña `Demo1234!`, solo uso local: `admin.demo@`, `facilitador.demo@`, `estudiante.demo@` y `prestamos.demo@unicesar.edu.co`).
 3. (Opcional) superusuario para el admin de Django: `docker compose exec web python manage.py createsuperuser`.
 4. `npm run dev` e iniciar sesión. Las **líneas de formación** se crean desde el portal (Administración → Líneas de formación).
 5. Para HU-11: publicar el contenido `autoarchivo` (Administración → Contenidos) y escribir la URL del repositorio en Parámetros generales.
 
-**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, usuarios y roles, parámetros generales, **capacitaciones** (líneas, solicitud, gestión con nueva fecha, responsable y cierre), **autoarchivo** (guía y estado del repositorio), **asesorías**, **espacios**, **tablets**, **"Mis solicitudes"** unificado con detalle e historial, y **estadísticas** con exportación a Excel/CSV. Con datos de ejemplo: solo notificaciones (campana) y actividades (el backend no tiene esos endpoints). Ver las tablas de estado más abajo.
+**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, usuarios y roles, parámetros generales, **capacitaciones** (líneas, solicitud, gestión con nueva fecha, responsable y cierre), **autoarchivo** (guía y estado del repositorio), **asesorías**, **espacios**, **tablets**, **"Mis solicitudes"** unificado con detalle e historial, y **estadísticas** con exportación a Excel/CSV. La campana de notificaciones también es real. Con datos de ejemplo: solo las actividades de la Biblioteca (el backend no tiene ese módulo). Ver las tablas de estado más abajo.
 
 ## Stack
 
@@ -101,10 +101,10 @@ Backend nuevo (carpeta `BACKEND NUEVO`): espacios y reservas ya tienen endpoints
 | Catálogo de espacios + foto (HU-16) | ✅ | Listar (público y gestión), crear, editar, cambiar estado y subir foto (`/spaces/`, `/spaces/manage/`, multipart). Al crear un espacio se registra su horario de oficina. | El backend no tiene tipo de espacio, piso ni características; el front muestra valores fijos. | **Back:** campos `kind`, `floor`, `features`. **Front:** enviarlos en `spacesService.save`. | 4 |
 | Disponibilidad semanal y mensual (HU-17) | ✅ | Calendario público desde `GET /spaces/<id>/availability/` (semana y mes), traducido a las franjas de 2 h del portal. | — | — | 5 |
 | Solicitud de reserva y alternativas (HU-18) | ✅ | `POST /spaces/reservations/`; las alternativas se calculan con la disponibilidad real. Los errores de capacidad y choque llegan con mensaje claro. | — | — | 5 |
-| Mis reservas | 🟡 | Lista y cancelación de las reservas del usuario. | El backend no tiene "mis reservas": se muestran las creadas desde este navegador (`localStorage`), sin estado actualizado. El usuario tampoco puede cancelar. | **Back:** `GET /spaces/reservations/` (del usuario) y cancelar. **Front:** `spacesService.listReservations({userId})`. | 4 |
+| Mis reservas | ✅ | Reservas del usuario desde `/me/requests/?service=SPACE_RESERVATION` (con su detalle e historial) y cancelación propia (`POST /spaces/reservations/<request_id>/cancel/`, hasta la hora de inicio). | — | — | 4 |
 | Gestión interna de reservas (HU-19) | ✅ | Bandeja (`/spaces/manage/reservations/`), aprobar, rechazar, cancelar, modificar y crear a nombre de terceros. | El historial de cada reserva solo trae el evento de creación (el detalle con historial no se consulta aún). | **Front:** pedir `/spaces/manage/reservations/<id>/` al abrir el detalle. | 5 |
 | Bloqueos institucionales (HU-20) | 🟡 | Crear bloqueos por días o por franja (`POST /spaces/blocks/`) con aviso de reservas afectadas (se calcula sin crear nada). | El backend no lista ni elimina bloqueos: la lista sale de los creados en este navegador y "Quitar" no funciona. | **Back:** `GET /spaces/blocks/` y `DELETE /spaces/blocks/<id>/`. **Front:** `spacesService.listBlocks/removeBlock`. | 4 |
-| Notificaciones (campana) y estado del correo (HU-27) | ❌ | Lista de notificaciones, no leídas, estado Enviada/Pendiente/Fallida. | El backend envía los correos (`notify()`, plantillas en `/notifications/templates/`) pero no expone una bandeja dentro del portal. | **Back:** `GET /notifications/` y `POST /notifications/<id>/read/`. **Front:** `api/notificationsService`. | 3 |
+| Notificaciones (campana) (HU-27) | ✅ | Campana y página de notificaciones desde `/notifications/me/`, marcar una o todas como leídas. | La campana no trae el estado del envío del correo (Enviada/Fallida): ese dato ya no se muestra. Solo aparecen eventos con plantilla de correo activa. | **Back:** exponer `status` en `/notifications/me/` si se quiere mostrar. | 3 |
 
 ### Sprint 3 — Asesorías y préstamo de tablets (HU-13, 14, 15, 21, 22, 23 y 24)
 
@@ -120,7 +120,7 @@ Backend nuevo: asesorías y tablets tienen endpoints completos (salvo cancelar u
 | Disponibilidad y solicitud de tablets (HU-22) | ✅ | `GET /tablets/availability/` y `POST /tablets/loans/` (el backend asigna la tablet). | El backend no guarda el motivo del préstamo. | **Back:** campo `purpose`. | 4 |
 | Entrega y devolución (HU-23) | ✅ | `.../deliver/` y `.../return/` con estado del equipo, accesorios y observaciones. | La tablet la asigna el backend al solicitar; el front ya no la elige al entregar. | — | 4 |
 | Préstamos vencidos y alertas (HU-24) | 🟡 | Los vencidos llegan con estado `OVERDUE` (los marca el comando `check_overdue_loans` del backend). | Hay que programar el comando cada 15 minutos en el servidor. El portal no muestra la lista de novedades (`/tablets/incidents/`). | **Back/DevOps:** programar el comando. **Front:** pantalla de novedades. | 3 |
-| Cancelar préstamo de tablet | ❌ | El usuario cancela su préstamo. | No existe el endpoint. | **Back:** `POST /tablets/loans/<id>/cancel/`. **Front:** `tabletsService.cancelLoan`. | 3 |
+| Cancelar préstamo de tablet | ✅ | El usuario cancela su préstamo reservado desde "Mis solicitudes" (`/tablets/loans/<id>/cancel/`); el personal, desde Préstamos con motivo (`/tablets/manage/loans/<id>/cancel/`). | — | — | 3 |
 
 ### Otras funcionalidades (historias de sprints anteriores o transversales)
 
@@ -138,11 +138,12 @@ Backend Release 1.0 (carpeta `BACKEND NUEVO 3`).
 | Líneas de formación — gestión (HU-09) | ✅ | Crear, editar, activar y desactivar (`/trainings/lines/manage/`). Nombre único sin importar mayúsculas (CA2). Si la línea tiene solicitudes activas se pide confirmación (409 → `?confirm=true`, CA3). | El backend no tiene duración ni modalidad por línea: se retiraron del formulario. | — | 4 |
 | Solicitar capacitación (HU-10) | ✅ | `POST /trainings/requests/` con el id real de la línea; los errores de día hábil y anticipación muestran la fecha sugerida. | — | — | 5 |
 | Guía de autoarchivo (HU-11) | ✅ | Página pública `/autoarchivo` (`/portal/self-archive/`) con el estado del repositorio (`/repository-status/`). Enlaces desde Recursos, Capacitaciones y el pie de página. La URL se edita en Parámetros generales (`repository-url`). | El texto de la guía y la URL los define la Biblioteca. | **Biblioteca:** publicar el contenido `autoarchivo` y escribir la URL. | 4 |
-| Gestión de solicitudes de capacitación (HU-12) | ✅ | Bandeja (`/trainings/requests/manage/`), detalle con historial, aprobar, rechazar (motivo), proponer fecha y hora, asignar responsable, registrar resultado y participantes (cierre) y cancelar. | Solo el administrador puede listar usuarios: "Personal autorizado" solo puede asignarse a sí mismo. | **Back:** endpoint de responsables posibles. | 5 |
+| Gestión de solicitudes de capacitación (HU-12) | ✅ | Bandeja (`/trainings/requests/manage/`), detalle con historial, aprobar, rechazar (motivo), proponer fecha y hora, asignar responsable (`/requests/manage/responsibles/`), registrar resultado y participantes (cierre) y cancelar. | — | — | 5 |
 | Respuesta a la nueva fecha (HU-12, CA4) | ✅ | En "Mis solicitudes" el usuario acepta o rechaza la fecha propuesta (`accept-date` / `decline-date`). | — | — | 4 |
-| Mis solicitudes unificado (HU-08) | ✅ | Una sola lista de todos los servicios (`GET /me/requests/`) con el estado real del backend, detalle del servicio e historial (`/me/requests/<id>/`). Cancela capacitaciones (con motivo) y asesorías. | Reservas de espacios y préstamos de tablets no tienen cancelación para el usuario en el backend. | **Back:** cancelación del usuario en espacios y tablets. | 5 |
+| Mis solicitudes unificado (HU-08) | ✅ | Una sola lista de todos los servicios (`GET /me/requests/`) con el estado real del backend, detalle del servicio e historial (`/me/requests/<id>/`). Cancela capacitaciones (con motivo), asesorías, reservas de espacio y préstamos de tablet reservados. | — | — | 5 |
+| Mi actividad | ✅ | Últimos cambios de estado de las solicitudes del usuario en "Mi información" (`/me/activity/`). | — | — | 3 |
 | Registro estadístico (HU-25) | ✅ | Lo hace el backend al crear y al cambiar de estado cada solicitud; el portal lo consulta en Estadísticas. | Solicitudes anteriores al Release: `python manage.py backfill_usage` (una vez). | — | 4 |
-| Estadísticas (HU-26) | ✅ | Indicadores, usos por mes, servicio, estado, tipo de usuario, modalidad y programa; filtros por periodo (o rango), servicio, tipo de usuario, modalidad, estado y programa; tabla de datos y exportación a Excel y CSV del backend (`/statistics/summary/` y `/statistics/export/`). Solo administrador (`statistics.view_reports`). | Las fechas son las del servicio, no las de radicación. | — | 4 |
+| Estadísticas (HU-26) | ✅ | Indicadores, usos por mes, servicio, estado, tipo de usuario, modalidad y programa; filtros por periodo (o rango), servicio, tipo de usuario, modalidad, estado y programa; tabla de datos y exportación a Excel y CSV del backend (`/statistics/summary/` y `/statistics/export/`). Solo administrador (`statistics.view_reports`). | Las fechas son las del servicio: lo que aún no ocurre no cuenta (el backend recorta `to` a hoy y el portal muestra el periodo aplicado). | — | 4 |
 
 ---
 

@@ -12,6 +12,14 @@ export const requestsService: IRequestsService = {
       return { ...r, awaitingAnswer: training?.status === 'En revisión' && !!training.proposedDate }
     })
   },
+  async listActivity() {
+    await delay(150)
+    return db.requests
+      .filter((r) => r.status !== 'Pendiente')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, 10)
+      .map((r) => ({ at: r.updatedAt, status: r.status, reason: r.reason, service: r.title }))
+  },
   async getDetail(request) {
     await delay(150)
     const training = db.trainingRequests.find((x) => x.id === request.id)
