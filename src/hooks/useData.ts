@@ -27,6 +27,10 @@ export const qk = {
   blocks: ['blocks'] as const,
   tablets: ['tablets'] as const,
   stats: (filters: object) => ['stats', filters] as const,
+  requestDetail: (id?: string) => ['requests', 'detail', id] as const,
+  trainingRequest: (id?: string) => ['trainingRequests', 'detail', id] as const,
+  selfArchive: ['selfArchive'] as const,
+  repositoryStatus: ['selfArchive', 'status'] as const,
 }
 
 export { useQuery }
@@ -37,7 +41,13 @@ export { useQuery }
  */
 export function useAction<TVars, TResult>(
   fn: (vars: TVars) => Promise<TResult>,
-  opts: { success?: string | ((r: TResult) => string); invalidate?: string[]; onSuccess?: (r: TResult, vars: TVars) => void; onError?: (e: Error) => void } = {},
+  opts: {
+    success?: string | ((r: TResult) => string)
+    invalidate?: string[]
+    onSuccess?: (r: TResult, vars: TVars) => void
+    /** Si devuelve true, el error se maneja en la página y no se muestra el aviso. */
+    onError?: (e: Error, vars: TVars) => boolean | void
+  } = {},
 ) {
   const qc = useQueryClient()
   const toast = useToast()
@@ -50,9 +60,9 @@ export function useAction<TVars, TResult>(
       if (opts.success) toast(typeof opts.success === 'function' ? opts.success(result) : opts.success)
       opts.onSuccess?.(result, vars)
     },
-    onError: (e) => {
+    onError: (e, vars) => {
+      if (opts.onError?.(e as Error, vars) === true) return
       toast(e instanceof Error ? e.message : 'Ocurrió un error inesperado.', 'error')
-      opts.onError?.(e as Error)
     },
   })
 }

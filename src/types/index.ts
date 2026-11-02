@@ -46,6 +46,29 @@ export interface ServiceRequest {
   scheduledFor?: string // yyyy-MM-dd
   detail?: string
   reason?: string // motivo de rechazo / cancelación
+  /** Estado tal como lo nombra el backend (p. ej. "Nueva fecha propuesta", "En curso", "Vencida"). */
+  statusLabel?: string
+  /** Id de la solicitud en el backend (para consultar su detalle e historial). */
+  requestId?: number
+  /** false si el portal no puede cancelar este tipo de solicitud. */
+  cancellable?: boolean
+  /** La capacitación tiene una nueva fecha propuesta esperando la respuesta del usuario (HU-12, CA4). */
+  awaitingAnswer?: boolean
+}
+
+export interface RequestHistoryEntry {
+  at: string // ISO
+  status: string
+  by?: string
+  reason?: string
+}
+
+/** Detalle de una solicitud en "Mis solicitudes" (HU-08, CA2). */
+export interface ServiceRequestDetail {
+  fields: { label: string; value: string }[]
+  history: RequestHistoryEntry[]
+  proposal?: { date: string; time: string }
+  closedAt?: string
 }
 
 export type Modality = 'Presencial' | 'Virtual'
@@ -55,8 +78,9 @@ export interface TrainingLine {
   name: string
   description: string
   active: boolean
-  durationHours: number
-  modality: Modality
+  /** Solo en datos de demostración: el backend no maneja duración ni modalidad por línea. */
+  durationHours?: number
+  modality?: Modality
 }
 
 export interface TrainingRequest {
@@ -72,10 +96,17 @@ export interface TrainingRequest {
   group: string
   participants: number
   status: RequestStatus
+  statusLabel?: string
+  requesterEmail?: string
   assignee?: string
+  assigneeId?: string
   proposedDate?: string
+  proposedTime?: string
   decisionReason?: string
   result?: string
+  actualParticipants?: number
+  createdAt?: string
+  history?: RequestHistoryEntry[]
 }
 
 /** Objeto JSON que el formulario RF10 enviará a la API. */
@@ -262,21 +293,54 @@ export interface ActivityItem {
   summary?: string
 }
 
+/** Filtros de estadísticas (HU-26). Las fechas son las del servicio, ambas incluidas. */
 export interface StatsFilters {
-  period: '30d' | '90d' | 'semestre'
-  service: 'todos' | ServiceKind
-  userType: 'todos' | 'Pregrado' | 'Posgrado' | 'Docente' | 'Administrativo'
-  modality: 'todas' | Modality
-  status: 'todos' | RequestStatus
+  from: string // yyyy-MM-dd
+  to: string // yyyy-MM-dd
+  service: 'todos' | Exclude<ServiceKind, 'deposito'>
+  userType: 'todos' | 'Estudiante' | 'Docente' | 'Administrativo'
+  modality: 'todas' | Modality | 'Híbrida'
+  /** Estado del backend: PENDING, APPROVED, REJECTED, CANCELLED, RESCHEDULE_PROPOSED, IN_PROGRESS, OVERDUE, COMPLETED. */
+  status: 'todos' | string
+  program: string // '' = todos
+}
+
+/** Una serie lista para graficar. */
+export interface StatsPoint {
+  label: string
+  value: number
 }
 
 export interface StatsReport {
-  indicators: { key: string; label: string; value: number; delta: number }[]
-  monthly: { label: string; solicitudes: number; reservas: number; capacitaciones: number; asesorias: number }[]
-  byService: { name: string; value: number }[]
-  spaceUsage: { name: string; value: number }[]
-  tabletUsage: { label: string; value: number }[]
-  rows: { service: string; total: number; approved: number; rejected: number; pending: number }[]
+  from: string
+  to: string
+  total: number
+  byService: StatsPoint[]
+  byMonth: StatsPoint[] // label = yyyy-MM
+  byUserType: StatsPoint[]
+  byProgram: StatsPoint[]
+  byStatus: StatsPoint[]
+  byModality: StatsPoint[]
+  /** Mensaje del backend cuando no hay datos (CA3). */
+  message?: string
+}
+
+export interface StatsExport {
+  blob: Blob
+  filename: string
+}
+
+/** Guía de autoarchivo y Repositorio Institucional (HU-11). */
+export interface SelfArchiveInfo {
+  guide: { title: string; body: string; updatedAt?: string } | null
+  repositoryUrl: string | null
+  message?: string
+}
+
+export interface RepositoryStatus {
+  available: boolean
+  url: string | null
+  message?: string
 }
 
 export interface AcademicPeriod {
@@ -310,6 +374,8 @@ export interface GeneralSettings {
   minHoursToRequest: number
   minHoursToCancel: number
   messages: Record<MessageKey, string>
+  /** Dirección de depósito del Repositorio Institucional (HU-11). Vacía = no configurada. */
+  repositoryUrl: string
 }
 
 export type NotificationKind = 'creada' | 'aprobada' | 'rechazada' | 'modificada' | 'cancelada' | 'bloqueo' | 'recordatorio' | 'vencido'

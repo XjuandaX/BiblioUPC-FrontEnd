@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import type { StatsFilters } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading, DashboardCard } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -12,18 +11,21 @@ import { areaLabels } from '@/config/roles'
 import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtShort, fmtTime, today } from '@/utils/dates'
+import { defaultStatsFilters } from '@/utils/stats'
 
-const statsFilters: StatsFilters = { period: 'semestre', service: 'todos', userType: 'todos', modality: 'todas', status: 'todos' }
+// Las estadísticas solo las consulta el administrador (permiso statistics.view_reports).
+const statsFilters = defaultStatsFilters('6m')
 
 /** Panel de gestión: muestra únicamente las áreas que el usuario puede administrar. */
 export default function LibraryDashboardPage() {
-  const { user, canArea } = useAuth()
+  const { user, role, canArea } = useAuth()
+  const isAdmin = role === 'administrador'
   const training = useQuery({ queryKey: qk.trainingRequests, queryFn: () => services.training.listRequests(), enabled: canArea('capacitaciones') })
   const reservations = useQuery({ queryKey: qk.reservations(), queryFn: () => services.spaces.listReservations(), enabled: canArea('espacios') })
   const appointments = useQuery({ queryKey: qk.appointments({}), queryFn: () => services.advisory.listAppointments(), enabled: canArea('asesorias') })
   const tablets = useQuery({ queryKey: qk.tablets, queryFn: () => services.tablets.list(), enabled: canArea('tablets') })
   const loans = useQuery({ queryKey: qk.loans(), queryFn: () => services.tablets.listLoans(), enabled: canArea('tablets'), refetchInterval: 15000 })
-  const stats = useQuery({ queryKey: qk.stats(statsFilters), queryFn: () => services.statistics.getReport(statsFilters) })
+  const stats = useQuery({ queryKey: qk.stats(statsFilters), queryFn: () => services.statistics.getReport(statsFilters), enabled: isAdmin })
 
   const overdueLoans = loans.data?.filter((l) => l.status === 'Vencida').length ?? 0
   const pendingTraining = training.data?.filter((r) => r.status === 'Pendiente') ?? []
@@ -50,11 +52,13 @@ export default function LibraryDashboardPage() {
         </Link>
       )}
 
-      <div className="mb-6 grid gap-6 xl:grid-cols-[1.35fr_1fr]">
-        <Card>
-          <CardHeading icon="bar-chart" title="Evolución de solicitudes por servicio" subtitle="Solicitudes por mes" />
-          <QueryBoundary query={stats}>{(r) => <EvolutionChart monthly={r.monthly} height="h-64" />}</QueryBoundary>
-        </Card>
+      <div className={isAdmin ? 'mb-6 grid gap-6 xl:grid-cols-[1.35fr_1fr]' : 'mb-6'}>
+        {isAdmin && (
+          <Card>
+            <CardHeading icon="bar-chart" title="Solicitudes por mes" subtitle="Todos los servicios · últimos 6 meses" action={<Button to="/admin/estadisticas" size="sm" variant="ghost" iconRight="arrow-right">Ver estadísticas</Button>} />
+            <QueryBoundary query={stats}>{(r) => <EvolutionChart byMonth={r.byMonth} height="h-64" />}</QueryBoundary>
+          </Card>
+        )}
         <div className="grid content-start gap-4 sm:grid-cols-2">
           {canArea('capacitaciones') && <DashboardCard label="Capacitaciones por revisar" value={pendingTraining.length} icon="graduation-cap" tone="violet" />}
           {canArea('espacios') && <DashboardCard label="Reservas por aprobar" value={pendingRes.length} icon="door-open" tone="lime" />}

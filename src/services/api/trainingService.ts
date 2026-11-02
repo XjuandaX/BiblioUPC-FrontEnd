@@ -1,66 +1,164 @@
-import type { ITrainingService } from '../contracts'
-import type { Modality, TrainingRequest } from '@/types'
-import { mockImplementation } from '../mock'
-import { db, pushRequest } from '../mock/db'
+import { ConfirmationRequired, type ITrainingService, type TrainingDecision } from '../contracts'
+import type { Modality, TrainingLine, TrainingRequest } from '@/types'
+import { hasArea } from '@/config/roles'
 import { ApiError, http } from './http'
+import { toUser, type BackendUser } from './roleMapping'
+import { hhmm, MODALITY_FROM_BACKEND, numId, requestStatus, toHistory, type BackendHistoryEntry } from './shared'
+
+interface BackendLine {
+  id: number
+  name: string
+  description: string
+  is_active?: boolean
+}
 
 interface BackendTrainingRequest {
   id: number
   status: string
+  status_display: string
+  training_line: { id: number; name: string }
+  modality: string
+  desired_date: string
+  desired_time: string
+  objective?: string
+  group_or_subject?: string
+  estimated_participants: number
+  proposed_date: string | null
+  proposed_time: string | null
   created_at: string
+}
+
+/** Fila de la bandeja del personal y su detalle (HU-12). */
+interface BackendManagedRequest extends BackendTrainingRequest {
+  requester: { id: string; name: string; email: string }
+  responsible: { id: string; name: string } | null
+  proposal_accepted?: boolean | null
+  held_at?: string | null
+  actual_participants?: number | null
+  result?: string
+  history?: BackendHistoryEntry[]
 }
 
 const MODALITY_TO_BACKEND: Record<Modality, string> = { Presencial: 'IN_PERSON', Virtual: 'VIRTUAL' }
 
-/**
- * El backend todavía no tiene un endpoint para listar las líneas de formación, así que la lista
- * sigue siendo de ejemplo (l1, l2…). Mientras tanto se asume que en el admin de Django se crearon
- * las líneas en ese mismo orden, de modo que "l1" = id 1, "l2" = id 2, etc.
- * TODO: pedir al equipo de backend `GET /trainings/lines/` y reemplazar este mapeo.
- */
-const backendLineId = (lineId: string) => {
-  const n = Number(lineId.replace(/\D+/g, ''))
-  if (!n) throw new ApiError('Línea de formación no válida.', 400)
-  return n
+const toLine = (l: BackendLine): TrainingLine => ({ id: String(l.id), name: l.name, description: l.description, active: l.is_active ?? true })
+
+const toRequest = (r: BackendTrainingRequest | BackendManagedRequest): TrainingRequest => {
+  const managed = 'requester' in r ? r : null
+  const history = managed?.history ? toHistory(managed.history) : undefined
+  // El motivo de un rechazo o una cancelación queda en la última entrada del historial.
+  const last = history?.at(-1)
+  return {
+    id: `CP-${r.id}`,
+    requesterId: managed?.requester.id ?? '',
+    requesterName: managed?.requester.name ?? '',
+    requesterEmail: managed?.requester.email,
+    lineId: String(r.training_line.id),
+    lineName: r.training_line.name,
+    modality: MODALITY_FROM_BACKEND[r.modality] ?? 'Presencial',
+    date: r.desired_date,
+    time: hhmm(r.desired_time),
+    objective: r.objective ?? '',
+    group: r.group_or_subject ?? '',
+    participants: r.estimated_participants,
+    status: requestStatus(r.status),
+    statusLabel: r.status_display,
+    assignee: managed?.responsible?.name,
+    assigneeId: managed?.responsible?.id,
+    proposedDate: r.proposed_date ?? undefined,
+    proposedTime: r.proposed_time ? hhmm(r.proposed_time) : undefined,
+    decisionReason: last && ['REJECTED', 'CANCELLED'].includes(r.status) ? last.reason : undefined,
+    result: managed?.result || undefined,
+    actualParticipants: managed?.actual_participants ?? undefined,
+    createdAt: r.created_at,
+    history,
+  }
+}
+
+const manage = (id: string) => `/trainings/requests/manage/${numId(id)}`
+
+/** Acción del personal → ruta y cuerpo que espera el backend. */
+function decisionRequest(d: TrainingDecision): [string, object] {
+  switch (d.action) {
+    case 'aprobar':
+      return ['approve', {}]
+    case 'rechazar':
+      return ['reject', { reason: d.reason }]
+    case 'proponer-fecha':
+      return ['propose-date', { proposed_date: d.date, proposed_time: d.time, reason: d.reason ?? '' }]
+    case 'asignar':
+      return ['assign', { responsible: d.assigneeId }]
+    case 'realizada':
+      return ['close', { result: d.result, actual_participants: d.participants }]
+    case 'cancelar':
+      return ['cancel', { reason: d.reason }]
+  }
 }
 
 export const trainingService: ITrainingService = {
-  ...mockImplementation.training,
+  /** HU-09: las activas son públicas; la lista completa es de administración. */
+  async listLines(onlyActive) {
+    if (onlyActive) return (await http.get<BackendLine[]>('/trainings/lines/', { auth: false })).map(toLine)
+    return (await http.all<BackendLine>('/trainings/lines/manage/')).map(toLine)
+  },
 
-  /** HU-10: la solicitud se guarda en el backend (con sus validaciones de fecha hábil y anticipación). */
-  async submitRequest(userId, payload) {
+  async saveLine(line) {
+    const body = { name: line.name.trim(), description: line.description ?? '' }
+    const saved = line.id ? await http.patch<BackendLine>(`/trainings/lines/manage/${numId(line.id)}/`, body) : await http.post<BackendLine>('/trainings/lines/manage/', body)
+    return toLine(saved)
+  },
+
+  /** HU-09, CA3: si la línea tiene solicitudes activas el backend pide confirmación (409). */
+  async setLineActive(id, active, confirm) {
+    try {
+      const saved = await http.request<BackendLine>(`/trainings/lines/manage/${numId(id)}/`, { method: 'PATCH', body: { is_active: active }, query: confirm ? { confirm: 'true' } : undefined })
+      return toLine(saved)
+    } catch (e) {
+      const count = (e instanceof ApiError && e.status === 409 && (e.data as { active_requests?: number } | undefined)?.active_requests) || 0
+      if (count) throw new ConfirmationRequired(`La línea tiene ${count} solicitud(es) activa(s) (pendientes, con fecha propuesta o aprobadas). Si la desactivas, no se podrán hacer nuevas solicitudes con ella; las existentes se conservan.`, count)
+      throw e
+    }
+  },
+
+  /** HU-10: el backend valida día hábil, anticipación mínima y horario de atención. */
+  async submitRequest(_userId, payload) {
     const created = await http.post<BackendTrainingRequest>('/trainings/requests/', {
       modality: MODALITY_TO_BACKEND[payload.modality],
-      training_line: backendLineId(payload.lineId),
+      training_line: numId(payload.lineId),
       desired_date: payload.date,
       desired_time: payload.time,
       objective: payload.objective,
       group_or_subject: payload.group,
       estimated_participants: payload.participants,
     })
+    return toRequest(created)
+  },
 
-    const user = db.users.find((u) => u.id === userId)
-    const line = db.trainingLines.find((l) => l.id === payload.lineId)
-    const request: TrainingRequest = {
-      id: `CP-${created.id}`,
-      requesterId: userId,
-      requesterName: user?.name ?? '',
-      lineName: line?.name ?? '',
-      status: 'Pendiente',
-      ...payload,
+  /** HU-12: bandeja del personal. */
+  async listRequests() {
+    return (await http.all<BackendManagedRequest>('/trainings/requests/manage/')).map(toRequest)
+  },
+
+  async getRequest(id) {
+    return toRequest(await http.get<BackendManagedRequest>(`${manage(id)}/`))
+  },
+
+  async decide(id, decision) {
+    const [action, body] = decisionRequest(decision)
+    return toRequest(await http.post<BackendManagedRequest>(`${manage(id)}/${action}/`, body))
+  },
+
+  async answerProposal(id, accept) {
+    await http.post(`/trainings/requests/${numId(id)}/${accept ? 'accept-date' : 'decline-date'}/`, {})
+  },
+
+  /** Usuarios reales con el área de capacitaciones. Solo el administrador puede listar usuarios: el resto se asigna a sí mismo. */
+  async listResponsibles() {
+    try {
+      return (await http.all<BackendUser>('/users/')).map((u) => toUser(u)).filter((u) => u.active && hasArea(u, 'capacitaciones'))
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 403)) throw e
+      return [toUser(await http.get<BackendUser>('/me/'), ['Personal autorizado'])]
     }
-    // "Mis solicitudes" sigue usando datos de ejemplo: se agrega aquí para que se vea el trámite recién creado.
-    pushRequest({
-      id: request.id,
-      userId,
-      kind: 'capacitacion',
-      title: `Capacitación: ${request.lineName}`,
-      status: 'Pendiente',
-      createdAt: created.created_at,
-      updatedAt: created.created_at,
-      scheduledFor: payload.date,
-      detail: `${payload.modality} · ${payload.participants} participantes · ${payload.group}`,
-    })
-    return request
   },
 }

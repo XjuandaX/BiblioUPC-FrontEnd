@@ -17,6 +17,7 @@ const columns = [
     links: [
       { label: 'Catálogo en línea (OPAC)', href: externalLinks.koha },
       { label: 'Repositorio institucional', href: externalLinks.repository },
+      { label: 'Guía de autoarchivo', to: '/autoarchivo' },
       { label: 'Búsqueda de recursos', to: '/recursos' },
     ],
   },

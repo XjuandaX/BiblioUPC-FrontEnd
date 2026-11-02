@@ -9,6 +9,7 @@ interface BSchedule { id: number; day_of_week: number; opening_time: string; clo
 interface BParameter { code: string; value: string }
 
 const MIN_NOTICE_CODE = 'training-min-notice-days'
+const REPOSITORY_CODE = 'repository-url'
 const isRemote = (id: string) => /^\d+$/.test(id)
 const hhmm = (t: string) => t.slice(0, 5)
 
@@ -21,6 +22,8 @@ interface Remote {
   holidays: BHoliday[]
   schedules: BSchedule[]
   minNoticeDays: number | null
+  /** null = el parámetro no existe en el backend. */
+  repositoryUrl: string | null
 }
 
 async function fetchRemote(): Promise<Remote> {
@@ -31,7 +34,8 @@ async function fetchRemote(): Promise<Remote> {
     http.all<BParameter>('/config/parameters/'),
   ])
   const param = parameters.find((p) => p.code === MIN_NOTICE_CODE)
-  return { periods, holidays, schedules, minNoticeDays: param ? Number(param.value) : null }
+  const repository = parameters.find((p) => p.code === REPOSITORY_CODE)
+  return { periods, holidays, schedules, minNoticeDays: param ? Number(param.value) : null, repositoryUrl: repository ? repository.value : null }
 }
 
 /** Un horario por día: abre con la primera franja activa y cierra con la última. */
@@ -54,6 +58,7 @@ function toSettings(r: Remote): GeneralSettings {
     holidays: r.holidays.map<Holiday>((h) => ({ id: String(h.id), date: h.date, name: h.name })),
     openingHours: openingHoursOf(r.schedules),
     minHoursToRequest: (r.minNoticeDays ?? 1) * 24,
+    repositoryUrl: r.repositoryUrl ?? '',
     // El backend aún no expone estos dos datos: se conservan solo en esta sesión.
     minHoursToCancel: db.settings.minHoursToCancel,
     messages: db.settings.messages,
@@ -101,6 +106,16 @@ export const settingsService: ISettingsService = {
         await http.post('/config/parameters/', { code: MIN_NOTICE_CODE, value: String(days), data_type: 'INTEGER', description: 'Días mínimos de anticipación para solicitar una capacitación.' })
       } else {
         await http.patch(`/config/parameters/${MIN_NOTICE_CODE}/`, { value: String(days) })
+      }
+    }
+
+    // --- URL del Repositorio Institucional (HU-11)
+    const url = next.repositoryUrl.trim()
+    if (url !== (remote.repositoryUrl ?? '')) {
+      if (remote.repositoryUrl === null) {
+        await http.post('/config/parameters/', { code: REPOSITORY_CODE, value: url, data_type: 'STRING', description: 'URL de depósito del Repositorio Institucional (autoarchivo).' })
+      } else {
+        await http.patch(`/config/parameters/${REPOSITORY_CODE}/`, { value: url })
       }
     }
 

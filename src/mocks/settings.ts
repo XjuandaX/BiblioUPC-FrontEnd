@@ -24,6 +24,7 @@ export const mockSettings: GeneralSettings = {
     { day: 0, closed: true, open: '08:00', close: '12:00' },
   ],
   minHoursToRequest: 24,
+  repositoryUrl: 'http://repositorio.unicesar.edu.co/home',
   minHoursToCancel: 2,
   messages: {
     creada: 'Hola {{nombre}}, recibimos tu solicitud de {{servicio}} para el {{fecha}}. Te avisaremos cuando sea revisada.',

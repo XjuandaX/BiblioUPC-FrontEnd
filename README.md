@@ -12,14 +12,14 @@ npm run dev:mock  # sin backend: todo con datos de demostración
 npm run build     # compila y verifica tipos
 ```
 
-### Con el backend
-1. Copiar el backend fuera de OneDrive (p. ej. `C:\dev\BackEnd-Biblioteca`), crear su `.env` (`copy .env.example .env`) y levantarlo con Docker Desktop abierto: `docker compose up --build` → http://localhost:8000/api/docs/
-2. Crear un superusuario: `docker compose exec web python manage.py createsuperuser`
-3. Cargar datos: `docker compose exec web python manage.py loaddata portal_services` y, para la demo, `loaddata fixtures/advisories_demo.json fixtures/tablets_demo.json` (usuarios demo con contraseña `Demo1234!`, solo uso local).
-4. En el admin de Django (http://localhost:8000/admin/) crear las **Líneas de formación** en este orden: *Búsqueda y recuperación de información*, *Normas de citación y referenciación*, *Gestores bibliográficos*, *Publicación científica* (el backend aún no las expone por API, el frontend asume ids 1 a 4).
-5. `npm run dev` e iniciar sesión.
+### Con el backend (Release 1.0)
+1. Copiar el backend fuera de OneDrive (p. ej. `C:\dev\BackEnd-Biblioteca-main`), crear su `.env` (`copy .env.example .env`) y levantarlo con Docker Desktop abierto: `docker compose up --build -d` → http://localhost:8000/api/docs/
+2. Cargar datos: `docker compose exec web python manage.py loaddata portal_services fixtures/advisories_demo.json fixtures/tablets_demo.json` (usuarios demo con contraseña `Demo1234!`, solo uso local: `admin.demo@`, `facilitador.demo@`, `estudiante.demo@` y `prestamos.demo@unicesar.edu.co`).
+3. (Opcional) superusuario para el admin de Django: `docker compose exec web python manage.py createsuperuser`.
+4. `npm run dev` e iniciar sesión. Las **líneas de formación** se crean desde el portal (Administración → Líneas de formación).
+5. Para HU-11: publicar el contenido `autoarchivo` (Administración → Contenidos) y escribir la URL del repositorio en Parámetros generales.
 
-**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, usuarios y roles, parámetros generales, solicitud de capacitación, **asesorías** (temas, jornadas, agendar, cancelar, reprogramar, agenda), **espacios** (catálogo, disponibilidad, reservas, gestión, bloqueos), **tablets** (inventario, solicitud, entrega, devolución, vencidos) y "Mis solicitudes". Con datos de ejemplo: notificaciones (campana), estadísticas, actividades, líneas de formación y gestión de solicitudes de capacitación (el backend aún no tiene esos endpoints). Ver las tablas de estado más abajo.
+**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, usuarios y roles, parámetros generales, **capacitaciones** (líneas, solicitud, gestión con nueva fecha, responsable y cierre), **autoarchivo** (guía y estado del repositorio), **asesorías**, **espacios**, **tablets**, **"Mis solicitudes"** unificado con detalle e historial, y **estadísticas** con exportación a Excel/CSV. Con datos de ejemplo: solo notificaciones (campana) y actividades (el backend no tiene esos endpoints). Ver las tablas de estado más abajo.
 
 ## Stack
 
@@ -126,13 +126,23 @@ Backend nuevo: asesorías y tablets tienen endpoints completos (salvo cancelar u
 
 | Funcionalidad | Estado | Descripción | Razón | Qué hacer para lograrla | Imp. |
 |---|---|---|---|---|---|
-| Solicitar capacitación (HU-10) | ✅ | Envía la solicitud (`POST /trainings/requests/`) con las validaciones de fecha hábil y anticipación. | El front asume que las líneas de formación tienen ids 1 a 4 (ver más abajo). | Ver "Líneas de formación". | 5 |
-| Líneas de formación — consulta (HU-09) | ❌ | Lista de líneas activas para el formulario y la página de capacitaciones. | El backend no tiene `GET /trainings/lines/`. | **Back:** crear el endpoint. **Front:** `api/trainingService.listLines` y quitar `backendLineId`. | 5 |
-| Líneas de formación — gestión (HU-09) | ❌ | Crear, editar, activar y desactivar. | Solo se pueden gestionar desde el admin de Django. | **Back:** CRUD protegido. **Front:** `saveLine` / `setLineActive`. | 3 |
-| Mis solicitudes de capacitación | ✅ | El usuario ve sus solicitudes (`GET /trainings/requests/`) dentro de "Mis solicitudes". | — | — | 4 |
-| Gestión de solicitudes de capacitación (HU-12) | ❌ | Aprobar, rechazar, proponer fecha, asignar responsable y marcar como realizada. | No hay endpoints de gestión. | **Back:** acciones y estados. **Front:** `listRequests` / `decide`. | 4 |
-| Mis solicitudes unificado (HU-08) | 🟡 | El front junta capacitaciones, asesorías y tablets desde sus endpoints y cancela asesorías. | El backend no tiene una vista agregada; las reservas de espacios salen de las creadas en el navegador y no se pueden cancelar (tampoco capacitaciones ni tablets). | **Back:** `GET /me/requests/` (todos los tipos) y cancelación. **Front:** `requestsService`. | 5 |
-| Estadísticas (HU-26) | ❌ | Indicadores, gráficos, filtros y exportación. | `apps/statistics` no tiene endpoints. | **Back:** `GET /statistics/report/?filtros`. **Front:** `api/statisticsService.getReport`. | 3 |
+| Mis solicitudes de capacitación | ✅ | Incluidas en "Mis solicitudes" unificado (ver Iteración 4). | — | — | 4 |
+
+### Iteración 4 — Capacitaciones, seguimiento, estadísticas y Release 1.0 (HU-08 a HU-12, HU-25, HU-26)
+
+Backend Release 1.0 (carpeta `BACKEND NUEVO 3`).
+
+| Funcionalidad | Estado | Descripción | Razón (si no está completa) | Qué hacer para lograrla | Imp. |
+|---|---|---|---|---|---|
+| Líneas de formación — consulta (HU-09) | ✅ | Líneas activas en el formulario y en Capacitaciones (`GET /trainings/lines/`, pública). | — | — | 5 |
+| Líneas de formación — gestión (HU-09) | ✅ | Crear, editar, activar y desactivar (`/trainings/lines/manage/`). Nombre único sin importar mayúsculas (CA2). Si la línea tiene solicitudes activas se pide confirmación (409 → `?confirm=true`, CA3). | El backend no tiene duración ni modalidad por línea: se retiraron del formulario. | — | 4 |
+| Solicitar capacitación (HU-10) | ✅ | `POST /trainings/requests/` con el id real de la línea; los errores de día hábil y anticipación muestran la fecha sugerida. | — | — | 5 |
+| Guía de autoarchivo (HU-11) | ✅ | Página pública `/autoarchivo` (`/portal/self-archive/`) con el estado del repositorio (`/repository-status/`). Enlaces desde Recursos, Capacitaciones y el pie de página. La URL se edita en Parámetros generales (`repository-url`). | El texto de la guía y la URL los define la Biblioteca. | **Biblioteca:** publicar el contenido `autoarchivo` y escribir la URL. | 4 |
+| Gestión de solicitudes de capacitación (HU-12) | ✅ | Bandeja (`/trainings/requests/manage/`), detalle con historial, aprobar, rechazar (motivo), proponer fecha y hora, asignar responsable, registrar resultado y participantes (cierre) y cancelar. | Solo el administrador puede listar usuarios: "Personal autorizado" solo puede asignarse a sí mismo. | **Back:** endpoint de responsables posibles. | 5 |
+| Respuesta a la nueva fecha (HU-12, CA4) | ✅ | En "Mis solicitudes" el usuario acepta o rechaza la fecha propuesta (`accept-date` / `decline-date`). | — | — | 4 |
+| Mis solicitudes unificado (HU-08) | ✅ | Una sola lista de todos los servicios (`GET /me/requests/`) con el estado real del backend, detalle del servicio e historial (`/me/requests/<id>/`). Cancela capacitaciones (con motivo) y asesorías. | Reservas de espacios y préstamos de tablets no tienen cancelación para el usuario en el backend. | **Back:** cancelación del usuario en espacios y tablets. | 5 |
+| Registro estadístico (HU-25) | ✅ | Lo hace el backend al crear y al cambiar de estado cada solicitud; el portal lo consulta en Estadísticas. | Solicitudes anteriores al Release: `python manage.py backfill_usage` (una vez). | — | 4 |
+| Estadísticas (HU-26) | ✅ | Indicadores, usos por mes, servicio, estado, tipo de usuario, modalidad y programa; filtros por periodo (o rango), servicio, tipo de usuario, modalidad, estado y programa; tabla de datos y exportación a Excel y CSV del backend (`/statistics/summary/` y `/statistics/export/`). Solo administrador (`statistics.view_reports`). | Las fechas son las del servicio, no las de radicación. | — | 4 |
 
 ---
 
@@ -151,20 +161,20 @@ Todos los datos de demostración viven **en memoria** (`src/services/mock/db.ts`
 | Recursos académicos | `mocks/resources.ts` | 6 resultados "(ejemplo)". | Recursos, cuando el backend no tiene recursos. | `GET /portal/resources/` con recursos reales. |
 | Actividades | `mocks/activities.ts` | 4 próximas + 4 realizadas + 12 generadas, con lugares y resúmenes ficticios. | Inicio, Actividades, Mi cuenta, gestión de actividades. | Módulo de actividades del backend. |
 | Contenidos | `mocks/contents.ts` y `exampleContents` en `ContentsAdminPage.tsx` | 6 contenidos (modo mock) y 3 filas ilustrativas cuando la lista está vacía. | Gestión de contenidos. | `/portal/manage/contents/` (ya conectado). |
-| Líneas y solicitudes de capacitación | `mocks/training.ts` | 5 líneas (4 activas) y 6 solicitudes. | Capacitaciones, formulario, gestión de solicitudes, **ids de línea del envío real**. | `GET /trainings/lines/` y endpoints de gestión. |
+| Líneas y solicitudes de capacitación | `mocks/training.ts` | 5 líneas (4 activas) y 6 solicitudes. | Capacitaciones y gestión (solo modo mock). | (**Ya conectado**: en modo API ya no se usa.) |
 | Asesorías | `mocks/advisories.ts` | 4 temas (franjas bloqueadas, vigencia, excepciones) y 19 citas (pasadas y futuras, en todos los estados). | Asesorías, agenda del facilitador, configuración. | Módulo de asesorías. (**Ya conectado**: en modo API ya no se usa.) |
 | Espacios y reservas | `mocks/spaces.ts` | 2 salas, 7 reservas, 1 bloqueo y la lista de propósitos. | Espacios, reservas, bloqueos, gestión. | Módulo de espacios. (**Ya conectado**: en modo API ya no se usa.) |
 | Tablets y préstamos | `mocks/tablets.ts`, `mocks/tabletLoans.ts` | 14 equipos ficticios (códigos `TAB-DEMO-###`) y 5 préstamos (uno vencido, uno por entregar, devueltos con y sin novedad). | Tablets, solicitud, entrega/devolución, vencidos. | Módulo de tablets. (**Ya conectado**: en modo API ya no se usa.) |
-| Solicitudes del usuario | `mocks/requests.ts` | 6 solicitudes del estudiante demo. | Mis solicitudes (vista unificada). | `GET /me/requests/`. (**Ya conectado** parcialmente: en modo API se arma desde los endpoints.) |
+| Solicitudes del usuario | `mocks/requests.ts` | 6 solicitudes del estudiante demo. | Mis solicitudes (solo modo mock). | (**Ya conectado**: `GET /me/requests/`.) |
 | Notificaciones | `mocks/notifications.ts` | 2 notificaciones del estudiante demo (el resto se genera al operar). | Campana y Notificaciones. | Módulo de notificaciones. |
 | Parámetros | `mocks/settings.ts` | Periodos, festivos, horarios y textos de ejemplo; el tiempo mínimo para cancelar y los textos de correo se guardan solo en la sesión. | Parámetros generales (parte local). | `/config/...` y `/notifications/templates/`. |
-| Estadísticas | `mocks/statistics.ts` | Cifras generadas por fórmula según los filtros. | Estadísticas y gráfica del panel principal. | Endpoint de estadísticas. |
+| Estadísticas | `mocks/statistics.ts` | Cifras generadas por fórmula según los filtros. | Estadísticas y gráfica del panel principal (solo modo mock). | (**Ya conectado**.) |
+| Guía de autoarchivo | `mocks/resources.ts` (`mockSelfArchiveGuide`) | Texto de ejemplo de la guía. | `/autoarchivo` (solo modo mock). | (**Ya conectado**: contenido `autoarchivo` del backend.) |
 
 ### Datos y textos de demostración incrustados en el código
 
 | Dato | Dónde | Qué es | Se reemplaza con |
 |---|---|---|---|
-| Líneas de formación con ids 1–4 | `services/api/trainingService.ts` (`backendLineId`) | Se asume el orden en que se crearon en el admin de Django. | Endpoint `GET /trainings/lines/`. |
 | Ajuste de nombre "Virtualteca" | `services/api/contentService.ts` (`displayName`) | Muestra "Préstamo de tablets" en lugar del nombre del fixture. | Renombrar el servicio en la base de datos. |
 | Fotografía de portada | `public/hero.jpg` | Foto del campus (de un medio de prensa; falta confirmar su uso). | Imagen oficial de la Universidad. |
 | Fotografías de espacios | `components/domain/SpaceCard.tsx` | Marcador (degradado + ícono) cuando el espacio no tiene foto. | Fotos subidas por el administrador. |
@@ -184,4 +194,4 @@ Todos los datos de demostración viven **en memoria** (`src/services/mock/db.ts`
 ## Caché de datos y datos de muestra (modo API)
 
 - **Caché en memoria** (`src/services/queryClient.ts`): los datos se consideran frescos 5 minutos y se conservan 10 sin uso; sin refetch al volver a la pestaña y un solo reintento (nunca ante errores 4xx). Las acciones (`useAction`) invalidan solo las consultas afectadas. Al cerrar sesión o cambiar de cuenta se cancela y vacía toda la caché (`AuthContext`). Nada se guarda en el navegador.
-- **Datos de muestra en gestión** (`src/services/api/fallback.ts`): mientras el backend no tenga usuarios (facilitadores y estudiantes), temas de asesoría, inventario de tablets o préstamos, esos listados se completan con información de muestra en memoria. No se persiste y las operaciones sobre ella se resuelven localmente. Cuando el backend devuelve datos reales, no interviene. Las líneas de formación siguen siendo locales hasta que exista su endpoint.
+- **Datos de muestra en gestión** (`src/services/api/fallback.ts`): mientras el backend no tenga usuarios (facilitadores y estudiantes), temas de asesoría, inventario de tablets o préstamos, esos listados se completan con información de muestra en memoria. No se persiste y las operaciones sobre ella se resuelven localmente. Cuando el backend devuelve datos reales, no interviene. 

@@ -41,7 +41,9 @@ export default function TrainingInfoPage() {
         <aside aria-labelledby="lineas">
           <h2 id="lineas" className="mb-3 text-lg font-extrabold">Líneas de formación</h2>
           <QueryBoundary query={lines}>
-            {(list) => (
+            {(list) => list.length === 0 ? (
+              <p className="rounded-2xl bg-tint p-4 text-sm text-ink-soft">La Biblioteca aún no ha publicado líneas de formación.</p>
+            ) : (
               <ul className="space-y-3">
                 {list.map((l) => (
                   <li key={l.id} className="rounded-2xl border border-line/70 border-l-4 border-l-violet bg-white p-4">
@@ -50,7 +52,7 @@ export default function TrainingInfoPage() {
                       <div>
                         <h3 className="font-bold leading-tight">{l.name}</h3>
                         <p className="mt-1 text-sm text-ink-soft">{l.description}</p>
-                        <p className="mt-2 text-xs font-semibold text-ink-soft">{l.durationHours} h · {l.modality}</p>
+                        {(l.durationHours || l.modality) && <p className="mt-2 text-xs font-semibold text-ink-soft">{[l.durationHours && `${l.durationHours} h`, l.modality].filter(Boolean).join(' · ')}</p>}
                       </div>
                     </div>
                   </li>
@@ -58,6 +60,17 @@ export default function TrainingInfoPage() {
               </ul>
             )}
           </QueryBoundary>
+
+          <div className="mt-6 rounded-2xl border border-line/70 bg-white p-4">
+            <div className="flex items-start gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-100 text-brand-700"><Icon name="upload" size={18} /></span>
+              <div>
+                <h3 className="font-bold leading-tight">¿Vas a depositar tu trabajo de grado?</h3>
+                <p className="mt-1 text-sm text-ink-soft">Consulta la guía de autoarchivo: requisitos, formatos y metadatos para publicarlo en el Repositorio Institucional.</p>
+                <Button to="/autoarchivo" size="sm" variant="outline" className="mt-3" iconRight="arrow-right">Ver guía de autoarchivo</Button>
+              </div>
+            </div>
+          </div>
         </aside>
       </div>
     </>

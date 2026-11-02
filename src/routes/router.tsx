@@ -8,6 +8,7 @@ import HomePage from '@/pages/public/HomePage'
 import ServicesPage from '@/pages/public/ServicesPage'
 import ResourcesPage from '@/pages/public/ResourcesPage'
 import TrainingInfoPage from '@/pages/public/TrainingInfoPage'
+import SelfArchivePage from '@/pages/public/SelfArchivePage'
 import AdvisoryPage from '@/pages/public/AdvisoryPage'
 import SpacesPage from '@/pages/public/SpacesPage'
 import TabletsPage from '@/pages/public/TabletsPage'
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
       { path: 'recursos', element: <ResourcesPage /> },
       { path: 'actividades', element: <ActivitiesPage /> },
       { path: 'capacitaciones', element: <TrainingInfoPage /> },
+      { path: 'autoarchivo', element: <SelfArchivePage /> },
       { path: 'asesorias', element: <AdvisoryPage /> },
       { path: 'espacios', element: <SpacesPage /> },
       { path: 'tablets', element: <TabletsPage /> },

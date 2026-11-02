@@ -1,4 +1,4 @@
-import type { Modality, RequestStatus } from '@/types'
+import type { Modality, RequestHistoryEntry, RequestStatus } from '@/types'
 
 /** "08:00:00" → "08:00". */
 export const hhmm = (time: string | null | undefined) => (time ? time.slice(0, 5) : '')
@@ -46,3 +46,15 @@ const splitList = (text: string | null | undefined) =>
     .filter(Boolean)
 export const toList = splitList
 export const fromList = (items: string[]) => items.join(', ')
+
+/** Entrada del historial de estados de una solicitud (ServiceRequestHistory del backend). */
+export interface BackendHistoryEntry {
+  previous_status: string
+  new_status: string
+  new_status_display: string
+  reason: string
+  changed_by: string | null
+  created_at: string
+}
+export const toHistory = (entries: BackendHistoryEntry[] = []): RequestHistoryEntry[] =>
+  entries.map((h) => ({ at: h.created_at, status: h.new_status_display, by: h.changed_by ?? undefined, reason: h.reason || undefined }))
