@@ -1,8 +1,6 @@
 import { ConfirmationRequired, type ITrainingService, type TrainingDecision } from '../contracts'
 import type { Modality, TrainingLine, TrainingRequest } from '@/types'
-import { hasArea } from '@/config/roles'
 import { ApiError, http } from './http'
-import { toUser, type BackendUser } from './roleMapping'
 import { hhmm, MODALITY_FROM_BACKEND, numId, requestStatus, toHistory, type BackendHistoryEntry } from './shared'
 
 interface BackendLine {
@@ -152,13 +150,9 @@ export const trainingService: ITrainingService = {
     await http.post(`/trainings/requests/${numId(id)}/${accept ? 'accept-date' : 'decline-date'}/`, {})
   },
 
-  /** Usuarios reales con el área de capacitaciones. Solo el administrador puede listar usuarios: el resto se asigna a sí mismo. */
+  /** Responsables elegibles (personal con trainings.manage_requests), sin exponer el listado de usuarios. */
   async listResponsibles() {
-    try {
-      return (await http.all<BackendUser>('/users/')).map((u) => toUser(u)).filter((u) => u.active && hasArea(u, 'capacitaciones'))
-    } catch (e) {
-      if (!(e instanceof ApiError && e.status === 403)) throw e
-      return [toUser(await http.get<BackendUser>('/me/'), ['Personal autorizado'])]
-    }
+    const people = await http.get<{ id: string; name: string }[]>('/trainings/requests/manage/responsibles/')
+    return people.map((p) => ({ id: p.id, name: p.name, email: '', role: 'facilitador' as const, areas: ['capacitaciones' as const], program: '', campus: '', active: true, profileComplete: true }))
   },
 }

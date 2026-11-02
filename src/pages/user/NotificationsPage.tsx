@@ -49,7 +49,7 @@ export default function NotificationsPage() {
                         </div>
                         <p className="mt-0.5 text-sm text-ink-soft">{n.message}</p>
                         <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-                          {fmtDateTime(n.createdAt)} · Correo: <StatusBadge status={n.emailStatus} tone={emailTone[n.emailStatus]} />
+                          {fmtDateTime(n.createdAt)}{n.emailStatus && <> · Correo: <StatusBadge status={n.emailStatus} tone={emailTone[n.emailStatus]} /></>}
                           {n.link && <Link to={n.link} onClick={() => markOne.mutate(n.id)} className="font-bold text-brand-700 hover:underline">Ver detalle</Link>}
                         </p>
                       </div>

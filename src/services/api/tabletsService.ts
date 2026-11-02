@@ -143,8 +143,12 @@ export const tabletsService: ITabletsService = {
     return list.map(toLoan).sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`))
   },
 
-  async cancelLoan() {
-    throw new ApiError('La cancelación de préstamos todavía no está disponible en el sistema. Comunícate con la Biblioteca.', 501)
+  async cancelLoan(id, reason) {
+    return toLoan(await http.post<BackendLoan>(`/tablets/loans/${loanPk(id)}/cancel/`, { reason: reason ?? '' }))
+  },
+
+  async cancelLoanAsStaff(id, reason) {
+    return toLoan(await http.post<BackendLoan>(`/tablets/manage/loans/${loanPk(id)}/cancel/`, { reason }))
   },
 
   async registerDelivery(id, data) {

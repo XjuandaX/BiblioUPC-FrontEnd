@@ -10,6 +10,7 @@ import { DataTable } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
 import { Modal } from '@/components/ui/Modal'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
@@ -48,6 +49,12 @@ export default function LoansAdminPage() {
   const done = { invalidate: ['loans', 'tablets', 'requests'], onSuccess: () => setDialog(null) }
   const deliver = useAction((l: TabletLoan) => services.tablets.registerDelivery(l.id, { tabletId, accessories, condition, notes, by }), { ...done, success: 'Entrega registrada.' })
   const giveBack = useAction((l: TabletLoan) => services.tablets.registerReturn(l.id, { condition: returnCondition, accessories: returned, notes, by }), { ...done, success: 'Devolución registrada.' })
+  const [toCancel, setToCancel] = useState<TabletLoan | null>(null)
+  const cancel = useAction((v: { loan: TabletLoan; reason: string }) => services.tablets.cancelLoanAsStaff(v.loan.id, v.reason), {
+    invalidate: done.invalidate,
+    success: 'Préstamo cancelado. Se avisó al usuario.',
+    onSuccess: () => { setToCancel(null); setDialog(null) },
+  })
 
   const freeTablets = tablets.data?.filter((t) => t.status === 'Disponible') ?? []
   const selectedTablet = tablets.data?.find((t) => t.id === tabletId)
@@ -88,12 +95,24 @@ export default function LoansAdminPage() {
   const actions = (l: TabletLoan) => (
     <div className="flex flex-wrap gap-1.5">
       {l.status === 'Reservada' && <Button icon="check" onClick={() => openDialog('entrega', l)}>Registrar entrega</Button>}
+      {l.status === 'Reservada' && <Button variant="ghost" icon="x-circle" onClick={() => setToCancel(l)}>Cancelar</Button>}
       {(l.status === 'Entregada' || l.status === 'Vencida') && <Button variant={l.status === 'Vencida' ? 'danger' : 'primary'} icon="download" onClick={() => openDialog('devolucion', l)}>Registrar devolución</Button>}
     </div>
   )
 
   return (
     <>
+      <ConfirmDialog
+        open={!!toCancel}
+        title="Cancelar préstamo"
+        message={toCancel ? `${toCancel.userName} · ${fmtShort(toCancel.date)}, ${fmtTime(toCancel.start)}–${fmtTime(toCancel.end)}. Se avisará al usuario por correo.` : undefined}
+        reasonLabel="Motivo de la cancelación"
+        confirmLabel="Cancelar préstamo"
+        tone="danger"
+        loading={cancel.isPending}
+        onCancel={() => setToCancel(null)}
+        onConfirm={(reason) => toCancel && cancel.mutate({ loan: toCancel, reason })}
+      />
       <PageHeader title="Préstamos de tablets" description="Registra la entrega y la devolución de los equipos y consulta los préstamos vencidos y las novedades." />
 
       {overdue > 0 && (

@@ -14,7 +14,7 @@ import { services } from '@/services'
 import { AvatarUploader } from '@/components/domain/AvatarUploader'
 import { useToast } from '@/components/ui/Toast'
 import { Link } from 'react-router-dom'
-import { fmt, fmtTime, today } from '@/utils/dates'
+import { fmt, fmtDateTime, fmtTime, today } from '@/utils/dates'
 
 const schema = z.object({
   phone: z.string().regex(/^\+?[\d\s]{7,16}$/, 'Escribe un teléfono válido (solo números y espacios).'),
@@ -29,6 +29,7 @@ export default function AccountPage() {
   const [editing, setEditing] = useState(false)
   const activities = useQuery({ queryKey: qk.activities, queryFn: () => services.content.listActivities() })
   const requests = useQuery({ queryKey: qk.requests(user?.id), queryFn: () => services.requests.listForUser(user!.id), enabled: !!user })
+  const activity = useQuery({ queryKey: [...qk.requests(user?.id), 'activity'], queryFn: () => services.requests.listActivity(), enabled: !!user })
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { phone: user?.phone ?? '', program: user?.program ?? '' } })
   const save = useAction((v: Values) => services.auth.updateProfile(user!.id, v), {
     success: 'Datos actualizados.',
@@ -95,6 +96,26 @@ export default function AccountPage() {
             <Button to="/mi-espacio/solicitudes" iconRight="arrow-right">Ir a Mis solicitudes</Button>
           </div>
         </Card>
+
+        {!!activity.data?.length && (
+          <Card>
+            <CardHeading icon="clock" title="Mi actividad" subtitle="Últimos cambios en tus solicitudes" action={<Link to="/mi-espacio/solicitudes" className="text-sm font-bold text-brand-700 hover:underline">Ver solicitudes ›</Link>} />
+            <ul className="divide-y divide-line">
+              {activity.data.slice(0, 5).map((a, i) => (
+                <li key={`${a.at}-${i}`} className="flex flex-wrap items-start justify-between gap-2 py-3 text-sm">
+                  <div>
+                    <p className="font-bold">{a.service}</p>
+                    <p className="text-ink-soft">{a.reason ?? (a.by ? `Por ${a.by}` : '')}</p>
+                  </div>
+                  <div className="text-right">
+                    <StatusBadge status={a.status} />
+                    <p className="mt-1 text-xs text-ink-soft">{fmtDateTime(a.at)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
         <Card>
           <CardHeading icon="calendar-days" title="Próximas actividades" subtitle="Actividades de la Biblioteca" action={<Link to="/actividades" className="text-sm font-bold text-brand-700 hover:underline">Ver todas ›</Link>} />

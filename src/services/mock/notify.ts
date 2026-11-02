@@ -14,6 +14,8 @@ const TITLES: Record<NotificationKind, string> = {
   rechazada: 'Solicitud rechazada',
   modificada: 'Solicitud modificada',
   cancelada: 'Solicitud cancelada',
+  finalizada: 'Solicitud finalizada',
+  fecha: 'Nueva fecha propuesta',
   bloqueo: 'Reserva cancelada por bloqueo institucional',
   recordatorio: 'Recordatorio de tu reserva',
   vencido: 'Préstamo de tablet vencido',

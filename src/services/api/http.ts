@@ -175,6 +175,7 @@ async function parse<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T
   const text = await res.text()
   const data = text ? (JSON.parse(text) as unknown) : undefined
+  if (res.status === 429) throw new ApiError('Demasiados intentos. Espera un minuto e inténtalo de nuevo.', 429, data)
   if (!res.ok) {
     const fallback =
       res.status === 401 ? 'Tu sesión no es válida. Inicia sesión de nuevo.' : res.status === 403 ? 'No tienes permiso para realizar esta acción.' : res.status === 404 ? 'No se encontró lo solicitado.' : 'Ocurrió un error en el servidor.'

@@ -14,6 +14,8 @@ export const notificationIcon: Record<string, string> = {
   rechazada: 'x-circle',
   modificada: 'pencil',
   cancelada: 'ban',
+  finalizada: 'check',
+  fecha: 'calendar-days',
   bloqueo: 'alert-triangle',
   recordatorio: 'clock',
   vencido: 'alert-triangle',

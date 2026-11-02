@@ -7,6 +7,7 @@
  * Las páginas y componentes no deben cambiar.
  */
 import type {
+  ActivityEntry,
   ActivityItem,
   AppNotification,
   SlotSuggestion,
@@ -89,6 +90,8 @@ export interface IRequestsService {
   getDetail(request: ServiceRequest): Promise<ServiceRequestDetail>
   /** `reason` es obligatorio para cancelar una capacitación. */
   cancel(id: string, reason?: string): Promise<ServiceRequest>
+  /** Últimos cambios de estado de las solicitudes del usuario («Mi actividad»). */
+  listActivity(): Promise<ActivityEntry[]>
 }
 
 /** La operación necesita una confirmación explícita (p. ej. desactivar una línea con solicitudes activas). */
@@ -159,6 +162,8 @@ export interface ISpacesService {
   getWeek(spaceId: string, weekStart: string): Promise<Record<string, Record<string, CellState>>>
   getMonth(spaceId: string, month: string): Promise<Record<string, CellState>>
   listReservations(filter?: { userId?: string }): Promise<Reservation[]>
+  /** El solicitante cancela su propia reserva (pendiente o aprobada, antes de la hora de inicio). */
+  cancelOwn(id: string, reason?: string): Promise<Reservation>
   createReservation(requesterId: string, payload: ReservationPayload): Promise<Reservation>
   decide(id: string, decision: ReservationDecision, by: string): Promise<Reservation>
   listBlocks(): Promise<SpaceBlock[]>
@@ -184,7 +189,10 @@ export interface ITabletsService {
   requestLoan(userId: string, payload: { date: string; start: string; end: string; purpose: string }): Promise<TabletLoan>
   /** Lista los préstamos y, al consultarlos, revisa cuáles están vencidos y avisa (HU-24). */
   listLoans(filter?: { userId?: string }): Promise<TabletLoan[]>
-  cancelLoan(id: string): Promise<TabletLoan>
+  /** El solicitante cancela su préstamo antes de la franja. */
+  cancelLoan(id: string, reason?: string): Promise<TabletLoan>
+  /** El personal cancela un préstamo reservado (motivo obligatorio). */
+  cancelLoanAsStaff(id: string, reason: string): Promise<TabletLoan>
   registerDelivery(id: string, data: { tabletId: string; accessories: string[]; condition: string; notes?: string; by: string }): Promise<TabletLoan>
   registerReturn(id: string, data: { condition: ReturnCondition; accessories: string[]; notes?: string; by: string }): Promise<TabletLoan>
 }

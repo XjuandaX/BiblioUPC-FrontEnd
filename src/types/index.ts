@@ -63,6 +63,12 @@ export interface RequestHistoryEntry {
   reason?: string
 }
 
+/** Un cambio de estado de una solicitud del usuario («Mi actividad»). */
+export interface ActivityEntry extends RequestHistoryEntry {
+  service: string
+  requestId?: number
+}
+
 /** Detalle de una solicitud en "Mis solicitudes" (HU-08, CA2). */
 export interface ServiceRequestDetail {
   fields: { label: string; value: string }[]
@@ -378,7 +384,7 @@ export interface GeneralSettings {
   repositoryUrl: string
 }
 
-export type NotificationKind = 'creada' | 'aprobada' | 'rechazada' | 'modificada' | 'cancelada' | 'bloqueo' | 'recordatorio' | 'vencido'
+export type NotificationKind = 'creada' | 'aprobada' | 'rechazada' | 'modificada' | 'cancelada' | 'finalizada' | 'fecha' | 'bloqueo' | 'recordatorio' | 'vencido'
 export type NotificationStatus = 'Enviada' | 'Pendiente' | 'Fallida'
 
 /** Notificación a un usuario (se envía por correo y se muestra en la campana). */
@@ -390,8 +396,8 @@ export interface AppNotification {
   message: string
   createdAt: string // ISO
   read: boolean
-  /** Estado del envío del correo electrónico. */
-  emailStatus: NotificationStatus
+  /** Estado del envío del correo electrónico (el backend no lo expone en la campana). */
+  emailStatus?: NotificationStatus
   link?: string
 }
 

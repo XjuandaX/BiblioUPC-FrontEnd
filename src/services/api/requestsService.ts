@@ -2,6 +2,8 @@ import type { IRequestsService } from '../contracts'
 import type { ServiceKind, ServiceRequest } from '@/types'
 import { fmtShort } from '@/utils/dates'
 import { advisoryService } from './advisoryService'
+import { spacesService } from './spacesService'
+import { tabletsService } from './tabletsService'
 import { ApiError, http } from './http'
 import { hhmm, numId, requestStatus, toHistory, type BackendHistoryEntry } from './shared'
 
@@ -29,8 +31,8 @@ interface BackendModuleRef {
 const KIND: Record<string, ServiceKind> = { TRAINING: 'capacitacion', ADVISORY: 'asesoria', SPACE_RESERVATION: 'espacio', TABLET_LOAN: 'tablet' }
 const PREFIX: Record<ServiceKind, string> = { capacitacion: 'CP', asesoria: 'AS', espacio: 'ES', tablet: 'TB', deposito: 'DP' }
 const OPEN = ['PENDING', 'RESCHEDULE_PROPOSED', 'APPROVED']
-/** Solo capacitaciones y asesorías se pueden cancelar desde el portal. */
-const CANCELLABLE: ServiceKind[] = ['capacitacion', 'asesoria']
+/** Los préstamos de tablet solo se cancelan mientras están reservados (aún no entregados). */
+const cancellable = (kind: ServiceKind, status: string) => (kind === 'tablet' ? ['PENDING', 'APPROVED'] : OPEN).includes(status)
 
 const FIELD_LABELS: Record<string, string> = {
   training_line: 'Línea de formación',
@@ -91,7 +93,7 @@ export const requestsService: IRequestsService = {
         updatedAt: r.created_at,
         scheduledFor: r.scheduled_for?.slice(0, 10),
         detail: r.scheduled_for ? `${fmtShort(r.scheduled_for.slice(0, 10))} · ${r.scheduled_for.slice(11, 16)}` : undefined,
-        cancellable: CANCELLABLE.includes(kind) && OPEN.includes(r.status),
+        cancellable: cancellable(kind, r.status),
         awaitingAnswer: kind === 'capacitacion' && r.status === 'RESCHEDULE_PROPOSED',
       }
     })
@@ -112,11 +114,20 @@ export const requestsService: IRequestsService = {
     }
   },
 
+  async listActivity() {
+    const page = await http.get<{ results: (BackendHistoryEntry & { request_id: number; service_label: string })[] }>('/me/activity/')
+    return page.results.map((a) => ({ ...toHistory([a])[0], service: a.service_label, requestId: a.request_id }))
+  },
+
   async cancel(id, reason) {
     if (id.startsWith('CP-')) {
       await http.post(`/trainings/requests/${numId(id)}/cancel/`, { reason: reason ?? '' })
     } else if (id.startsWith('AS-')) {
       await advisoryService.cancelAppointment(id)
+    } else if (id.startsWith('ES-')) {
+      await spacesService.cancelOwn(id, reason)
+    } else if (id.startsWith('TB-')) {
+      await tabletsService.cancelLoan(id, reason)
     } else {
       throw new ApiError('Esta solicitud no se puede cancelar desde el portal. Comunícate con la Biblioteca.', 501)
     }

@@ -16,9 +16,9 @@ export default function MyReservationsPage() {
   const [toCancel, setToCancel] = useState<Reservation | null>(null)
   const filter = { userId: user?.id }
   const query = useQuery({ queryKey: qk.reservations(filter), queryFn: () => services.spaces.listReservations(filter), enabled: !!user })
-  const cancel = useAction((r: Reservation) => services.spaces.decide(r.id, { action: 'cancelar', reason: 'Cancelada por el usuario.' }, user!.name), {
+  const cancel = useAction((r: Reservation) => services.spaces.cancelOwn(r.id), {
     success: 'Reserva cancelada.',
-    invalidate: ['reservations', 'requests', 'week', 'month'],
+    invalidate: ['reservations', 'requests', 'week', 'month', 'stats'],
     onSuccess: () => setToCancel(null),
   })
 
@@ -50,7 +50,7 @@ export default function MyReservationsPage() {
           )}
         </QueryBoundary>
       </Card>
-      <ConfirmDialog open={!!toCancel} title="¿Cancelar la reserva?" message={toCancel ? `${toCancel.spaceName} · ${fmtShort(toCancel.date)}` : undefined} confirmLabel="Sí, cancelar" tone="danger" loading={cancel.isPending} onConfirm={() => toCancel && cancel.mutate(toCancel)} onCancel={() => setToCancel(null)} />
+      <ConfirmDialog open={!!toCancel} title="¿Cancelar la reserva?" message={toCancel ? `${toCancel.spaceName} · ${fmtShort(toCancel.date)}, ${fmtTime(toCancel.start)}. Puedes cancelar hasta la hora de inicio.` : undefined} confirmLabel="Sí, cancelar" tone="danger" loading={cancel.isPending} onConfirm={() => toCancel && cancel.mutate(toCancel)} onCancel={() => setToCancel(null)} />
     </>
   )
 }
