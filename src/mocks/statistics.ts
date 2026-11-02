@@ -1,61 +1,38 @@
-import type { StatsFilters, StatsReport } from '@/types'
+import { eachMonthOfInterval, format, parseISO } from 'date-fns'
+import type { StatsFilters, StatsPoint, StatsReport } from '@/types'
 
 /**
- * Datos MOCK. `factor` simula el efecto de los filtros; el backend real deberá
- * devolver un StatsReport con la misma forma.
+ * Datos MOCK con la misma forma que `GET /statistics/summary/`. Las cifras se generan con una fórmula
+ * fija para que los filtros tengan un efecto visible.
  */
 export function buildMockStats(filters: StatsFilters): StatsReport {
-  const periodFactor = { '30d': 0.4, '90d': 0.75, semestre: 1 }[filters.period]
-  const f = (n: number) => Math.round(n * periodFactor)
-
+  const months = eachMonthOfInterval({ start: parseISO(filters.from), end: parseISO(filters.to) })
   const services = [
-    { key: 'capacitacion', name: 'Capacitaciones', base: 64 },
-    { key: 'asesoria', name: 'Asesorías', base: 118 },
-    { key: 'espacio', name: 'Reservas de espacios', base: 342 },
-    { key: 'tablet', name: 'Préstamos de tablets', base: 211 },
-  ]
-  const visible = services.filter((s) => filters.service === 'todos' || filters.service === s.key)
-  const mod = filters.modality === 'todas' ? 1 : 0.6
-  const user = filters.userType === 'todos' ? 1 : 0.5
-  const status = filters.status === 'todos' ? 1 : 0.35
-  const scale = (n: number) => Math.max(0, Math.round(f(n) * mod * user * status))
+    { key: 'capacitacion', label: 'Capacitación', base: 11 },
+    { key: 'asesoria', label: 'Asesoría', base: 20 },
+    { key: 'espacio', label: 'Reserva de espacio', base: 57 },
+    { key: 'tablet', label: 'Préstamo de tablet', base: 35 },
+  ].filter((s) => filters.service === 'todos' || filters.service === s.key)
+  const factor = (filters.userType === 'todos' ? 1 : 0.4) * (filters.modality === 'todas' ? 1 : 0.6) * (filters.status === 'todos' ? 1 : 0.3) * (filters.program ? 0.15 : 1)
+  const scale = (n: number) => Math.round(n * factor)
 
-  const byService = visible.map((s) => ({ name: s.name, value: scale(s.base) }))
-  const total = byService.reduce((a, b) => a + b.value, 0)
-  const get = (name: string) => byService.find((s) => s.name === name)?.value ?? 0
-
-  const months = ['Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago']
-  const weights = [0.12, 0.15, 0.2, 0.17, 0.16, 0.2]
-  const monthly = months.map((label, i) => ({
-    label,
-    solicitudes: Math.round(total * weights[i]),
-    reservas: Math.round(get('Reservas de espacios') * weights[i]),
-    capacitaciones: Math.round(get('Capacitaciones') * weights[i]),
-    asesorias: Math.round(get('Asesorías') * weights[i]),
-  }))
+  const byMonth: StatsPoint[] = months.map((m, i) => ({ label: format(m, 'yyyy-MM'), value: scale(services.reduce((a, s) => a + s.base, 0) * (0.7 + ((i * 37) % 10) / 20)) }))
+  const total = byMonth.reduce((a, p) => a + p.value, 0)
+  const split = (labels: string[], weights: number[]): StatsPoint[] => {
+    const sum = weights.reduce((a, b) => a + b, 0)
+    return labels.map((label, i) => ({ label, value: Math.round((total * weights[i]) / sum) })).filter((p) => p.value > 0)
+  }
 
   return {
-    indicators: [
-      { key: 'solicitudes', label: 'Solicitudes', value: total, delta: 12 },
-      { key: 'reservas', label: 'Reservas de espacios', value: get('Reservas de espacios'), delta: 8 },
-      { key: 'capacitaciones', label: 'Capacitaciones', value: get('Capacitaciones'), delta: 5 },
-      { key: 'asesorias', label: 'Asesorías', value: get('Asesorías'), delta: 15 },
-      { key: 'espacios', label: 'Utilización de espacios (%)', value: Math.min(100, 58 + Math.round(periodFactor * 10)), delta: 4 },
-      { key: 'tablets', label: 'Utilización de tablets (%)', value: Math.min(100, 41 + Math.round(periodFactor * 12)), delta: -2 },
-    ],
-    monthly,
-    byService,
-    spaceUsage: [
-      { name: 'Sala de Reuniones 1', value: 72 },
-      { name: 'Sala de Reuniones 2', value: 64 },
-    ],
-    tabletUsage: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].map((label, i) => ({ label, value: [18, 24, 27, 22, 30, 9][i] })),
-    rows: byService.map((s) => ({
-      service: s.name,
-      total: s.value,
-      approved: Math.round(s.value * 0.72),
-      rejected: Math.round(s.value * 0.09),
-      pending: s.value - Math.round(s.value * 0.72) - Math.round(s.value * 0.09),
-    })),
+    from: filters.from,
+    to: filters.to,
+    total,
+    byMonth: total ? byMonth : [],
+    byService: split(services.map((s) => s.label), services.map((s) => s.base)),
+    byStatus: split(['Finalizada', 'Aprobada', 'Pendiente', 'Cancelada', 'Rechazada'], [52, 18, 12, 10, 8]),
+    byUserType: split(['Estudiante', 'Docente', 'Administrativo', 'No informado'], [70, 18, 7, 5]),
+    byProgram: split(['Ingeniería de Sistemas', 'Derecho', 'Contaduría Pública', 'Enfermería', 'Psicología', 'No informado'], [24, 18, 15, 12, 10, 6]),
+    byModality: split(['Presencial', 'Virtual'], [78, 22]),
+    message: total ? undefined : 'No hay resultados para los filtros seleccionados.',
   }
 }

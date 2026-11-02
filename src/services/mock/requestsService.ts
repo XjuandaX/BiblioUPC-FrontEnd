@@ -7,7 +7,22 @@ import { tabletsService } from './tabletsService'
 export const requestsService: IRequestsService = {
   async listForUser(userId) {
     await delay()
-    return clone(db.requests.filter((r) => r.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+    return clone(db.requests.filter((r) => r.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))).map((r) => {
+      const training = db.trainingRequests.find((x) => x.id === r.id)
+      return { ...r, awaitingAnswer: training?.status === 'En revisión' && !!training.proposedDate }
+    })
+  },
+  async getDetail(request) {
+    await delay(150)
+    const training = db.trainingRequests.find((x) => x.id === request.id)
+    return {
+      fields: request.detail ? [{ label: 'Detalle', value: request.detail }] : [],
+      history: [
+        { at: request.createdAt, status: 'Pendiente', reason: 'Solicitud creada.' },
+        ...(request.status !== 'Pendiente' ? [{ at: request.updatedAt, status: request.status, reason: request.reason }] : []),
+      ],
+      proposal: training?.status === 'En revisión' && training.proposedDate ? { date: training.proposedDate, time: training.proposedTime ?? training.time } : undefined,
+    }
   },
   async cancel(id) {
     await delay()

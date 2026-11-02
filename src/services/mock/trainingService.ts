@@ -1,4 +1,4 @@
-import type { ITrainingService } from '../contracts'
+import { ConfirmationRequired, type ITrainingService } from '../contracts'
 import { clone, delay, nextId } from '@/utils/misc'
 import { db, pushRequest, syncRequest } from './db'
 
@@ -19,10 +19,12 @@ export const trainingService: ITrainingService = {
     db.trainingLines.push(created)
     return clone(created)
   },
-  async setLineActive(id, active) {
+  async setLineActive(id, active, confirm) {
     await delay(200)
     const l = db.trainingLines.find((x) => x.id === id)
     if (!l) throw new Error('Línea no encontrada')
+    const inUse = db.trainingRequests.filter((r) => r.lineId === id && ['Pendiente', 'En revisión', 'Aprobada'].includes(r.status)).length
+    if (!active && inUse && !confirm) throw new ConfirmationRequired(`La línea tiene ${inUse} solicitud(es) activa(s). Si la desactivas, no se podrán hacer nuevas solicitudes con ella; las existentes se conservan.`, inUse)
     l.active = active
     return clone(l)
   },
@@ -51,6 +53,25 @@ export const trainingService: ITrainingService = {
     await delay()
     return clone(db.trainingRequests)
   },
+  async listResponsibles() {
+    await delay(150)
+    return clone(db.users.filter((u) => u.active && (u.role === 'administrador' || (u.role === 'facilitador' && u.areas.includes('capacitaciones')))))
+  },
+  async getRequest(id) {
+    await delay(200)
+    const r = db.trainingRequests.find((x) => x.id === id)
+    if (!r) throw new Error('Solicitud no encontrada')
+    return clone(r)
+  },
+  async answerProposal(id, accept) {
+    await delay(300)
+    const r = db.trainingRequests.find((x) => x.id === id)
+    if (!r) throw new Error('Solicitud no encontrada')
+    if (accept && r.proposedDate) r.date = r.proposedDate
+    r.status = accept ? 'Aprobada' : 'Pendiente'
+    r.proposedDate = undefined
+    syncRequest(id, r.status)
+  },
   async decide(id, decision) {
     await delay(400)
     const r = db.trainingRequests.find((x) => x.id === id)
@@ -68,14 +89,22 @@ export const trainingService: ITrainingService = {
       case 'proponer-fecha':
         r.status = 'En revisión'
         r.proposedDate = decision.date
+        r.proposedTime = decision.time
         syncRequest(id, 'En revisión', `Nueva fecha propuesta: ${decision.date}`)
         break
       case 'asignar':
-        r.assignee = decision.assignee
+        r.assigneeId = decision.assigneeId
+        r.assignee = db.users.find((u) => u.id === decision.assigneeId)?.name ?? decision.assigneeId
+        break
+      case 'cancelar':
+        r.status = 'Cancelada'
+        r.decisionReason = decision.reason
+        syncRequest(id, 'Cancelada', decision.reason)
         break
       case 'realizada':
         r.status = 'Completada'
         r.result = decision.result
+        r.actualParticipants = decision.participants
         syncRequest(id, 'Completada')
         break
     }

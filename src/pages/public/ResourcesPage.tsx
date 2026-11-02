@@ -59,7 +59,10 @@ export default function ResourcesPage() {
           <div className="flex-1">
             <h2 className="font-extrabold">Repositorio institucional</h2>
             <p className="mb-3 text-sm text-ink-soft">Consulta y accede a los trabajos de grado y documentos académicos depositados en el repositorio.</p>
-            <Button href={externalLinks.repository} size="sm" variant="outline" iconRight="external-link">Acceder al repositorio</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button href={externalLinks.repository} size="sm" variant="outline" iconRight="external-link">Acceder al repositorio</Button>
+              <Button to="/autoarchivo" size="sm" variant="soft" icon="upload">Cómo depositar (autoarchivo)</Button>
+            </div>
           </div>
         </Card>
       </div>

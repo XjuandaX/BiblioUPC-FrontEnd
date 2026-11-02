@@ -1,6 +1,7 @@
 import type { IContentService } from '../contracts'
 import { mockServices } from '@/mocks/services'
-import { mockResources } from '@/mocks/resources'
+import { mockResources, mockSelfArchiveGuide } from '@/mocks/resources'
+import { externalLinks } from '@/config/externalLinks'
 import { clone, delay, nextId } from '@/utils/misc'
 import { db } from './db'
 
@@ -88,5 +89,13 @@ export const contentService: IContentService = {
   async removeContent(id) {
     await delay(200)
     db.contents = db.contents.filter((c) => c.id !== id)
+  },
+  async getSelfArchive() {
+    await delay(200)
+    return { guide: clone(mockSelfArchiveGuide), repositoryUrl: externalLinks.repository }
+  },
+  async getRepositoryStatus() {
+    await delay(300)
+    return { available: true, url: externalLinks.repository }
   },
 }

@@ -7,13 +7,14 @@ import { withAdvisoryFallback, withTabletsFallback, withUsersFallback } from './
 import { requestsService } from './requestsService'
 import { settingsService } from './settingsService'
 import { spacesService } from './spacesService'
+import { statisticsService } from './statisticsService'
 import { tabletsService } from './tabletsService'
 import { trainingService } from './trainingService'
 import { usersService } from './usersService'
 
 /**
  * MODO MIXTO: lo que el backend ya expone se consume de la API real; lo demás
- * (estadísticas, actividades, notificaciones, líneas de formación) sigue con datos de ejemplo
+ * (actividades y la campana de notificaciones) sigue con datos de ejemplo
  * hasta que el equipo de backend publique esos endpoints. Para pasar un módulo a la API basta con
  * implementar su servicio en esta carpeta y agregarlo aquí.
  */
@@ -28,4 +29,5 @@ export const apiImplementation: Services = {
   advisory: withAdvisoryFallback(advisoryService),
   spaces: spacesService,
   tablets: withTabletsFallback(tabletsService),
+  statistics: statisticsService,
 }

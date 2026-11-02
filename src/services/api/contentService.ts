@@ -190,4 +190,19 @@ export const contentService: IContentService = {
   async removeContent(id) {
     await http.delete(`/portal/manage/contents/${await slugOf(id)}/`)
   },
+
+  /** HU-11: la guía es el contenido `autoarchivo` (se publica desde Contenidos) y la URL el parámetro `repository-url`. */
+  async getSelfArchive() {
+    const r = await http.get<{ guide: { title: string; body: string; updated_at?: string } | null; repository_url: string | null; message: string | null }>('/portal/self-archive/', { auth: false })
+    return {
+      guide: r.guide ? { title: r.guide.title, body: r.guide.body, updatedAt: r.guide.updated_at } : null,
+      repositoryUrl: r.repository_url,
+      message: r.message ?? undefined,
+    }
+  },
+
+  async getRepositoryStatus() {
+    const r = await http.get<{ available: boolean; url: string | null; message: string | null }>('/portal/self-archive/repository-status/', { auth: false })
+    return { available: r.available, url: r.url, message: r.message ?? undefined }
+  },
 }

@@ -23,11 +23,15 @@ import type {
   ReservationPayload,
   ResourceResult,
   RequestStatus,
+  RepositoryStatus,
   Role,
+  SelfArchiveInfo,
   ServiceInfo,
   ServiceRequest,
+  ServiceRequestDetail,
   Space,
   SpaceBlock,
+  StatsExport,
   StatsFilters,
   StatsReport,
   Tablet,
@@ -74,27 +78,51 @@ export interface IContentService {
   saveContent(item: Partial<ContentItem> & Pick<ContentItem, 'title'>): Promise<ContentItem>
   setContentStatus(id: string, status: ContentStatus): Promise<ContentItem>
   removeContent(id: string): Promise<void>
+  /** Guía de autoarchivo y URL de depósito del Repositorio Institucional (HU-11). */
+  getSelfArchive(): Promise<SelfArchiveInfo>
+  getRepositoryStatus(): Promise<RepositoryStatus>
 }
 
 export interface IRequestsService {
   listForUser(userId: string): Promise<ServiceRequest[]>
-  cancel(id: string): Promise<ServiceRequest>
+  /** Datos propios del servicio e historial de estados (HU-08, CA2). */
+  getDetail(request: ServiceRequest): Promise<ServiceRequestDetail>
+  /** `reason` es obligatorio para cancelar una capacitación. */
+  cancel(id: string, reason?: string): Promise<ServiceRequest>
+}
+
+/** La operación necesita una confirmación explícita (p. ej. desactivar una línea con solicitudes activas). */
+export class ConfirmationRequired extends Error {
+  constructor(
+    message: string,
+    public count: number,
+  ) {
+    super(message)
+  }
 }
 
 export type TrainingDecision =
   | { action: 'aprobar' }
   | { action: 'rechazar'; reason: string }
-  | { action: 'proponer-fecha'; date: string }
-  | { action: 'asignar'; assignee: string }
-  | { action: 'realizada'; result: string }
+  | { action: 'proponer-fecha'; date: string; time: string; reason?: string }
+  | { action: 'asignar'; assigneeId: string }
+  | { action: 'realizada'; result: string; participants: number }
+  | { action: 'cancelar'; reason: string }
 
 export interface ITrainingService {
   listLines(onlyActive?: boolean): Promise<TrainingLine[]>
   saveLine(line: Partial<TrainingLine> & Pick<TrainingLine, 'name'>): Promise<TrainingLine>
-  setLineActive(id: string, active: boolean): Promise<TrainingLine>
+  /** Lanza ConfirmationRequired si la línea tiene solicitudes activas y `confirm` no es true (HU-09, CA3). */
+  setLineActive(id: string, active: boolean, confirm?: boolean): Promise<TrainingLine>
   submitRequest(userId: string, payload: TrainingRequestPayload): Promise<TrainingRequest>
   listRequests(): Promise<TrainingRequest[]>
+  /** Solicitud completa con su historial (bandeja del personal). */
+  getRequest(id: string): Promise<TrainingRequest>
   decide(id: string, decision: TrainingDecision): Promise<TrainingRequest>
+  /** El solicitante acepta o rechaza la nueva fecha propuesta (HU-12, CA4). */
+  answerProposal(id: string, accept: boolean): Promise<void>
+  /** Personal que puede quedar como responsable de una capacitación. */
+  listResponsibles(): Promise<User[]>
 }
 
 export interface IAdvisoryService {
@@ -163,6 +191,7 @@ export interface ITabletsService {
 
 export interface IStatisticsService {
   getReport(filters: StatsFilters): Promise<StatsReport>
+  exportReport(filters: StatsFilters, format: 'xlsx' | 'csv'): Promise<StatsExport>
 }
 
 export interface ISettingsService {

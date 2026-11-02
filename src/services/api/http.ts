@@ -87,6 +87,13 @@ const FIELD_LABELS: Record<string, string> = {
   slot_duration: 'Duración de la franja',
   is_active: 'Activo',
   description: 'Descripción',
+  proposed_date: 'Fecha propuesta',
+  proposed_time: 'Hora propuesta',
+  responsible: 'Responsable',
+  result: 'Resultado',
+  actual_participants: 'Participantes reales',
+  from: 'Desde',
+  to: 'Hasta',
 }
 
 /** Convierte el cuerpo de un error DRF en un texto legible. */
@@ -98,6 +105,7 @@ export function errorMessage(data: unknown, fallback: string): string {
     const obj = data as Record<string, unknown>
     if (typeof obj.detail === 'string') return obj.detail
     if (Array.isArray(obj.detail) && obj.detail.length) return obj.detail.map(String).join(' ')
+    if (typeof obj.message === 'string') return obj.message
     const parts = Object.entries(obj).map(([field, v]) => {
       const text = Array.isArray(v) ? v.map(String).join(' ') : typeof v === 'string' ? v : ''
       if (!text) return ''
@@ -188,6 +196,15 @@ export const http = {
   patch: <T>(path: string, body: unknown) => http.request<T>(path, { method: 'PATCH', body }),
   put: <T>(path: string, body: unknown) => http.request<T>(path, { method: 'PUT', body }),
   delete: (path: string) => http.request<void>(path, { method: 'DELETE' }),
+
+  /** Descarga un archivo (exportaciones). El nombre sale de Content-Disposition o, si no llega, de `fallbackName`. */
+  async download(path: string, query: Options['query'], fallbackName: string): Promise<{ blob: Blob; filename: string }> {
+    const res = await send(buildUrl(path, query), {})
+    if (!res.ok) await parse(res)
+    const disposition = res.headers.get('Content-Disposition') ?? ''
+    const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName
+    return { blob: await res.blob(), filename }
+  },
 
   /** Recorre todas las páginas de un listado paginado de DRF ({count, next, results}). */
   async all<T>(path: string, query?: Options['query'], auth = true): Promise<T[]> {

@@ -20,6 +20,10 @@ const map: Record<string, Tone> = {
   Rechazada: 'red',
   Completada: 'violet',
   Cancelada: 'gray',
+  // Etiquetas reales del backend (HU-08).
+  'Nueva fecha propuesta': 'blue',
+  'En curso': 'violet',
+  Finalizada: 'violet',
   Agendada: 'blue',
   Inasistencia: 'red',
   Reservada: 'blue',

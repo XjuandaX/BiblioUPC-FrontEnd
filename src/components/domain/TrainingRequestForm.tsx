@@ -37,7 +37,7 @@ export function TrainingRequestForm({ showCancel }: { showCancel?: boolean }) {
 
   const submit = useAction((p: TrainingRequestPayload) => services.training.submitRequest(user!.id, p), {
     success: 'Solicitud enviada correctamente.',
-    invalidate: ['requests', 'trainingRequests'],
+    invalidate: ['requests', 'trainingRequests', 'stats'],
     onSuccess: setDone,
   })
 

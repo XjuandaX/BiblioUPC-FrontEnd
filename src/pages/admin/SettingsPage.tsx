@@ -112,6 +112,13 @@ function Editor({ initial }: { initial: GeneralSettings }) {
       </Card>
 
       <Card>
+        <CardHeading icon="library" title="Repositorio Institucional" subtitle="Enlace de depósito que se muestra en la guía de autoarchivo" />
+        <FormField label="URL de depósito" hint="Déjala vacía si aún no está definida: el portal mostrará el repositorio como no disponible.">
+          {(f) => <Input {...f} type="url" placeholder="https://repositorio.unicesar.edu.co/…" value={draft.repositoryUrl} onChange={(e) => set({ repositoryUrl: e.target.value })} />}
+        </FormField>
+      </Card>
+
+      <Card>
         <CardHeading icon="mail" title="Textos de comunicaciones automáticas" subtitle="Correos de notificación y recordatorio. Variables: {{nombre}}, {{servicio}}, {{fecha}}, {{motivo}}" />
         <div className="grid gap-4 lg:grid-cols-2">
           {(Object.keys(messageLabels) as MessageKey[]).map((k) => (

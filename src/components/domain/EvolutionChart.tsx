@@ -1,23 +1,22 @@
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { StatsReport } from '@/types'
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import type { StatsPoint } from '@/types'
+import { monthLabel } from '@/utils/stats'
 
-const COLORS = { brand: '#0a7440', violet: '#4f46e5', cyan: '#0891b2', orange: '#ea580c' }
+const BRAND = '#0a7440'
 
-/** Evolución mensual de solicitudes por servicio (misma gráfica que en Estadísticas). */
-export function EvolutionChart({ monthly, height = 'h-72' }: { monthly: StatsReport['monthly']; height?: string }) {
+/** Solicitudes por mes (una sola serie: el título de la tarjeta la nombra, sin leyenda). */
+export function EvolutionChart({ byMonth, height = 'h-72' }: { byMonth: StatsPoint[]; height?: string }) {
+  const data = byMonth.map((p) => ({ label: monthLabel(p.label), value: p.value }))
+  if (!data.length) return <p className={`${height} grid place-items-center text-sm text-ink-soft`}>Sin solicitudes en el periodo.</p>
   return (
-    <div className={height} role="img" aria-label="Gráfico de líneas: evolución mensual de solicitudes, reservas, capacitaciones y asesorías">
+    <div className={height} role="img" aria-label={`Gráfico de líneas: solicitudes por mes. ${data.map((d) => `${d.label}: ${d.value}`).join(', ')}`}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={monthly}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e3e7ef" />
-          <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-          <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-          <Tooltip />
-          <Legend />
-          <Line isAnimationActive={false} type="monotone" dataKey="solicitudes" stroke={COLORS.brand} strokeWidth={2.5} dot={false} name="Total" />
-          <Line isAnimationActive={false} type="monotone" dataKey="reservas" stroke={COLORS.orange} strokeWidth={2} dot={false} name="Reservas" />
-          <Line isAnimationActive={false} type="monotone" dataKey="capacitaciones" stroke={COLORS.violet} strokeWidth={2} dot={false} name="Capacitaciones" />
-          <Line isAnimationActive={false} type="monotone" dataKey="asesorias" stroke={COLORS.cyan} strokeWidth={2} dot={false} name="Asesorías" />
+        <LineChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e3e7ef" vertical={false} />
+          <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#5b6478' }} tickLine={false} axisLine={{ stroke: '#e3e7ef' }} />
+          <YAxis tick={{ fontSize: 12, fill: '#5b6478' }} allowDecimals={false} tickLine={false} axisLine={false} />
+          <Tooltip formatter={(v) => [v, 'Solicitudes']} cursor={{ stroke: '#94a3b8', strokeDasharray: '3 3' }} />
+          <Line isAnimationActive={false} type="monotone" dataKey="value" name="Solicitudes" stroke={BRAND} strokeWidth={2} dot={{ r: 4, fill: BRAND, stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 6 }} />
         </LineChart>
       </ResponsiveContainer>
     </div>
