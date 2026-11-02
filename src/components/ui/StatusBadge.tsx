@@ -5,7 +5,7 @@ const tones = {
   amber: 'bg-amber-100 text-amber-800',
   red: 'bg-red-100 text-red-700',
   blue: 'bg-sky-100 text-sky-800',
-  violet: 'bg-violet-soft text-violet',
+  violet: 'bg-done-soft text-done',
   gray: 'bg-slate-100 text-slate-600',
   lime: 'bg-lime-soft text-brand-900',
 } as const

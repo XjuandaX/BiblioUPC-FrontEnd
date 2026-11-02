@@ -20,7 +20,7 @@ export function ListToolbar({ search, onSearch, placeholder = 'Buscar…', child
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder={placeholder}
-          className="h-11 w-full rounded-xl border border-line bg-tint/60 pl-10 pr-3 text-sm placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+          className="h-11 w-full rounded-xl border border-line-strong bg-tint/60 pl-10 pr-3 text-sm placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/20"
         />
       </label>
       {children && <div className="flex flex-wrap items-center justify-center gap-2">{children}</div>}
@@ -36,7 +36,7 @@ export function FilterSelect({ label, value, onChange, options }: { label: strin
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink-soft focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+        className="h-9 rounded-lg border border-line-strong bg-white px-3 text-sm font-semibold text-ink-soft focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>

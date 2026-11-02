@@ -6,13 +6,13 @@ import type { Tone } from '@/types'
 export const toneStyles: Record<Tone, { bg: string; text: string; bar: string; border: string }> = {
   violet: { bg: 'bg-violet-soft', text: 'text-violet', bar: 'border-t-violet', border: 'border-violet/40' },
   cyan: { bg: 'bg-cyan-soft', text: 'text-cyan', bar: 'border-t-cyan', border: 'border-cyan/40' },
-  lime: { bg: 'bg-lime-soft', text: 'text-brand-700', bar: 'border-t-lime', border: 'border-lime' },
+  lime: { bg: 'bg-lime-soft', text: 'text-lime-ink', bar: 'border-t-lime-ink', border: 'border-lime-ink/40' },
   orange: { bg: 'bg-orange-soft', text: 'text-orange', bar: 'border-t-orange', border: 'border-orange/40' },
   brand: { bg: 'bg-brand-50', text: 'text-brand-700', bar: 'border-t-brand-700', border: 'border-brand-500/40' },
 }
 
 export function Card({ children, className, padded = true }: { children: ReactNode; className?: string; padded?: boolean }) {
-  return <section className={cn('rounded-2xl border border-line/70 bg-white shadow-[0_1px_2px_rgba(18,24,43,0.04)]', padded && 'p-5 sm:p-6', className)}>{children}</section>
+  return <section className={cn('rounded-2xl border border-line/70 bg-white shadow-[0_1px_2px_rgba(19,27,46,0.04)]', padded && 'p-5 sm:p-6', className)}>{children}</section>
 }
 
 export function CardHeading({ icon, title, subtitle, action }: { icon?: string; title: string; subtitle?: string; action?: ReactNode }) {

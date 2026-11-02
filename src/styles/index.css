@@ -3,31 +3,74 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
-  --color-brand-50: #ecf7f0;
-  --color-brand-100: #d3eddc;
-  --color-brand-200: #a8dbb9;
-  --color-brand-500: #12874d;
-  --color-brand-600: #0a7440;
-  --color-brand-700: #006838;
-  --color-brand-800: #005230;
-  --color-brand-900: #00391f;
-  --color-brand-950: #002414;
+  /* Paleta BiblioUPC (manual UPC 2024 + derivados AA), igual a la app móvil. */
+  --color-brand-50: #e8f4e8;  /* primarioSuave */
+  --color-brand-100: #d4e7dd;
+  --color-brand-200: #a9cfbb;
+  --color-brand-500: #42a542; /* verdeUpc: solo decorativo, no texto */
+  --color-brand-600: #107b42; /* verdeOscuroUpc / primario */
+  --color-brand-700: #107b42;
+  --color-brand-800: #0b5a30; /* primarioOscuro */
+  --color-brand-900: #084424;
+  --color-brand-950: #07381e;
 
-  --color-lime: #c6e600;
-  --color-lime-soft: #f1f8c4;
-  --color-violet: #4f46e5;
-  --color-violet-soft: #eceafd;
-  --color-cyan: #0891b2;
-  --color-cyan-soft: #def4f9;
-  --color-orange: #ea580c;
-  --color-orange-soft: #ffeadb;
+  /* Acentos por servicio: tono / fondo claro (90 % blanco). */
+  --color-lime: #8cce6b;      /* verdeClaroUpc: solo de fondo, con texto ink encima */
+  --color-lime-soft: #ebf2eb; /* Espacios */
+  --color-lime-ink: #337f33;  /* Espacios: acento legible sobre blanco */
+  --color-violet: #a43ac1;    /* Capacitaciones */
+  --color-violet-soft: #f6ebf9;
+  --color-cyan: #2477a4;      /* Asesorías */
+  --color-cyan-soft: #e9f1f6;
+  --color-orange: #d4212c;    /* Tablets (rojo complementario) */
+  --color-orange-soft: #fbe9ea;
 
-  --color-ink: #12182b;
-  --color-ink-soft: #4b5568;
-  --color-line: #e3e7ef;
+  --color-ink: #131b2e;
+  --color-ink-soft: #5b6375;
+  --color-line: #e1e7e1;
+  --color-line-strong: #7a867a; /* borde de campos de texto (3:1) */
   --color-surface: #ffffff;
-  --color-canvas: #f6f8fb;
-  --color-tint: #eff1fb;
+  --color-canvas: #f5f8f5;
+  --color-tint: #eef2ee;
+
+  /* Estados: las escalas de Tailwind que usan los avisos y StatusBadge, llevadas a la paleta. */
+  --color-amber-50: #fff9f1; /* pendiente / avisos */
+  --color-amber-100: #fef3e3;
+  --color-amber-200: #e4dbce;
+  --color-amber-300: #d3c5b0;
+  --color-amber-400: #a18356;
+  --color-amber-700: #825a1e;
+  --color-amber-800: #825a1e;
+  --color-amber-900: #6b4a19;
+
+  --color-emerald-50: #eef3ee; /* aprobada */
+  --color-emerald-100: #e5f2e5;
+  --color-emerald-200: #d5e1d5;
+  --color-emerald-300: #bbd0bb;
+  --color-emerald-800: #2b6b2b;
+
+  --color-red-50: #fbe9ea; /* rechazada / error */
+  --color-red-100: #f9e0e1;
+  --color-red-200: #f4c8ca;
+  --color-red-400: #d4212c;
+  --color-red-600: #d4212c;
+  --color-red-700: #b01b25;
+  --color-red-800: #90161e;
+
+  --color-sky-50: #eff4f7; /* nueva fecha propuesta */
+  --color-sky-100: #e2f1fa;
+  --color-sky-200: #c7d8e2;
+  --color-sky-700: #1e648a;
+  --color-sky-800: #1e648a;
+  --color-sky-900: #18506e;
+
+  --color-slate-100: #ecedf1; /* cancelada / inactivo */
+  --color-slate-300: #bdc1c8;
+  --color-slate-400: #6b7383;
+  --color-slate-600: #5b6375;
+
+  --color-done: #4b3a8c; /* realizada / finalizada */
+  --color-done-soft: #ece9f7;
 }
 
 @layer base {
