@@ -37,8 +37,4 @@ export const usersService: IUsersService = {
     if (!refreshed) throw new ApiError('Usuario no encontrado.', 404)
     return refreshed
   },
-
-  async setActive() {
-    throw new ApiError('El backend aún no permite activar o desactivar usuarios.', 501)
-  },
 }

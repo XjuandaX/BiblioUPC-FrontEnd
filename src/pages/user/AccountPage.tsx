@@ -7,7 +7,7 @@ import { roleLabels } from '@/config/roles'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { FormField, Input } from '@/components/ui/FormField'
+import { FormField, Input, Select } from '@/components/ui/FormField'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useAction, useQuery, qk } from '@/hooks/useData'
 import { services } from '@/services'
@@ -15,14 +15,21 @@ import { AvatarUploader } from '@/components/domain/AvatarUploader'
 import { useToast } from '@/components/ui/Toast'
 import { Link } from 'react-router-dom'
 import { fmt, fmtDateTime, fmtTime, today } from '@/utils/dates'
+import { faculties, facultyNames, semesters } from '@/config/academics'
 
-const schema = z.object({
-  phone: z.string().regex(/^\+?[\d\s]{7,16}$/, 'Escribe un teléfono válido (solo números y espacios).'),
-  program: z.string().min(3, 'Indica tu programa o dependencia.'),
-})
-type Values = z.infer<typeof schema>
+/** Facultad y programa son obligatorios para los estudiantes; el personal puede dejarlos vacíos. */
+const schemaFor = (required: boolean) =>
+  z.object({
+    phone: z.string().regex(/^\+?[\d\s]{7,16}$/, 'Escribe un teléfono válido (solo números y espacios).'),
+    faculty: required ? z.string().min(1, 'Selecciona tu facultad.') : z.string(),
+    program: required ? z.string().min(1, 'Selecciona tu programa académico.') : z.string(),
+    semester: z.string(),
+  })
+type Values = z.infer<ReturnType<typeof schemaFor>>
 
-/** RF06: el perfil muestra los datos institucionales (bloqueados) y permite completar los demás. */
+const semesterLabel = (s?: string) => (!s ? 'No aplica' : /^\d+$/.test(s) ? `${s}.º semestre` : s)
+
+/** RF06: el perfil muestra los datos institucionales (bloqueados) y permite completar los demás (teléfono, facultad, programa y semestre). */
 export default function AccountPage() {
   const { user, setUser, role } = useAuth()
   const toast = useToast()
@@ -30,7 +37,11 @@ export default function AccountPage() {
   const activities = useQuery({ queryKey: qk.activities, queryFn: () => services.content.listActivities() })
   const requests = useQuery({ queryKey: qk.requests(user?.id), queryFn: () => services.requests.listForUser(user!.id), enabled: !!user })
   const activity = useQuery({ queryKey: [...qk.requests(user?.id), 'activity'], queryFn: () => services.requests.listActivity(), enabled: !!user })
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { phone: user?.phone ?? '', program: user?.program ?? '' } })
+  const form = useForm<Values>({
+    resolver: zodResolver(schemaFor(role === 'estudiante')),
+    defaultValues: { phone: user?.phone ?? '', faculty: user?.faculty ?? '', program: user?.faculty ? user.program : '', semester: user?.semester ?? '' },
+  })
+  const faculty = form.watch('faculty')
   const save = useAction((v: Values) => services.auth.updateProfile(user!.id, v), {
     success: 'Datos actualizados.',
     onSuccess: (u) => { setUser(u); setEditing(false) },
@@ -51,24 +62,39 @@ export default function AccountPage() {
           </div>
         </div>
         <dl className="mt-5 space-y-3 text-sm">
-          <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Programa / dependencia</dt><dd className="font-semibold">{user.program}</dd></div>
-          <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Tipo de usuario</dt><dd className="font-semibold">{roleLabels[role]}</dd></div>
           <div className="rounded-xl bg-tint p-3"><dt className="flex justify-between text-[11px] font-bold uppercase text-ink-soft">Correo institucional <Icon name="lock" size={12} /></dt><dd className="break-all font-semibold">{user.email}</dd></div>
-          <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Sede</dt><dd className="font-semibold">{user.campus}</dd></div>
+          <div className="rounded-xl bg-tint p-3"><dt className="flex justify-between text-[11px] font-bold uppercase text-ink-soft">Tipo de usuario <Icon name="lock" size={12} /></dt><dd className="font-semibold">{user.userType || roleLabels[role]}</dd></div>
+          <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Rol en el portal</dt><dd className="font-semibold">{roleLabels[role]}</dd></div>
         </dl>
         <p className="mt-4 flex gap-2 rounded-xl bg-brand-50 p-3 text-xs text-ink-soft"><Icon name="info" size={16} className="shrink-0 text-brand-700" />Los datos institucionales provienen del sistema de la Universidad y no se pueden modificar aquí.</p>
       </Card>
 
       <div className="space-y-6">
         <Card>
-          <CardHeading icon="user" title="Datos de contacto" subtitle="Puedes completar o actualizar los datos que no provee el sistema institucional" />
+          <CardHeading icon="user" title="Datos académicos y de contacto" subtitle="Puedes completar o actualizar los datos que no provee el sistema institucional" />
           {editing ? (
             <form onSubmit={form.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2" noValidate>
               <FormField label="Teléfono celular" required error={form.formState.errors.phone?.message}>
-                {(p) => <Input {...p} {...form.register('phone')} invalid={p['aria-invalid']} placeholder="+57 300 000 0000" />}
+                {(p) => <Input {...p} {...form.register('phone')} invalid={p['aria-invalid']} type="tel" placeholder="+57 300 000 0000" />}
               </FormField>
-              <FormField label="Programa o dependencia" required error={form.formState.errors.program?.message}>
-                {(p) => <Input {...p} {...form.register('program')} invalid={p['aria-invalid']} />}
+              <FormField label="Semestre" hint="Elige “No aplica” si no eres estudiante.">
+                {(p) => <Select {...p} {...form.register('semester')}><option value="">No aplica</option>{semesters.map((s) => <option key={s} value={s}>{semesterLabel(s)}</option>)}</Select>}
+              </FormField>
+              <FormField label="Facultad" required={role === 'estudiante'} error={form.formState.errors.faculty?.message}>
+                {(p) => (
+                  <Select {...p} {...form.register('faculty', { onChange: () => form.setValue('program', '') })} invalid={p['aria-invalid']}>
+                    <option value="">Selecciona tu facultad…</option>
+                    {facultyNames.map((f) => <option key={f}>{f}</option>)}
+                  </Select>
+                )}
+              </FormField>
+              <FormField label="Programa académico" required={role === 'estudiante'} error={form.formState.errors.program?.message}>
+                {(p) => (
+                  <Select {...p} {...form.register('program')} disabled={!faculty} invalid={p['aria-invalid']}>
+                    <option value="">{faculty ? 'Selecciona tu programa…' : 'Primero selecciona una facultad'}</option>
+                    {(faculties[faculty] ?? []).map((x) => <option key={x}>{x}</option>)}
+                  </Select>
+                )}
               </FormField>
               <div className="flex gap-2 sm:col-span-2">
                 <Button type="submit" icon="check" loading={save.isPending}>Guardar cambios</Button>
@@ -79,9 +105,11 @@ export default function AccountPage() {
             <>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Teléfono</dt><dd className="font-semibold">{user.phone || 'Sin registrar'}</dd></div>
-                <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Programa o dependencia</dt><dd className="font-semibold">{user.program}</dd></div>
+                <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Semestre</dt><dd className="font-semibold">{semesterLabel(user.semester)}</dd></div>
+                <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Facultad</dt><dd className="font-semibold">{user.faculty || 'Sin registrar'}</dd></div>
+                <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Programa académico</dt><dd className="font-semibold">{user.program || 'Sin registrar'}</dd></div>
               </dl>
-              <Button className="mt-4" variant="soft" icon="pencil" onClick={() => setEditing(true)}>Actualizar datos de contacto</Button>
+              <Button className="mt-4" variant="soft" icon="pencil" onClick={() => { form.reset({ phone: user.phone ?? '', faculty: user.faculty ?? '', program: user.faculty ? user.program : '', semester: user.semester ?? '' }); setEditing(true) }}>Actualizar datos</Button>
             </>
           )}
         </Card>

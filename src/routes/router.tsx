@@ -37,6 +37,7 @@ import LoansAdminPage from '@/pages/library/LoansAdminPage'
 import TabletRequestPage from '@/pages/user/TabletRequestPage'
 
 import ContentsAdminPage from '@/pages/admin/ContentsAdminPage'
+import ResourcesAdminPage from '@/pages/admin/ResourcesAdminPage'
 import UsersAdminPage from '@/pages/admin/UsersAdminPage'
 import TrainingLinesAdminPage from '@/pages/admin/TrainingLinesAdminPage'
 import AdvisoryAdminPage from '@/pages/admin/AdvisoryAdminPage'
@@ -127,6 +128,7 @@ export const router = createBrowserRouter([
             element: <ProtectedRoute roles={adminRoles} />,
             children: [
               { path: 'admin/contenidos', element: <ContentsAdminPage /> },
+              { path: 'admin/recursos', element: <ResourcesAdminPage /> },
               { path: 'admin/usuarios', element: <UsersAdminPage /> },
               { path: 'admin/lineas-formacion', element: <TrainingLinesAdminPage /> },
               { path: 'admin/asesorias', element: <AdvisoryAdminPage /> },

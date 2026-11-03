@@ -1,59 +1,89 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ResourceResult } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { Segmented } from '@/components/ui/Segmented'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Card } from '@/components/ui/Card'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
 import { ResourceCard } from '@/components/domain/ResourceCard'
 import { apiMode } from '@/config/env'
-import { externalLinks, kohaSearchUrl } from '@/config/externalLinks'
+import { externalLinks } from '@/config/externalLinks'
 import { qk, useQuery } from '@/hooks/useData'
+import { useKoha } from '@/hooks/useKoha'
 import { services } from '@/services'
 
-type Filter = ResourceResult['type'] | 'Todas'
-const filters: Filter[] = ['Todas', 'Libro', 'Artículo', 'Tesis', 'Recurso académico', 'Base de datos']
-const filterLabels: Record<Filter, string> = {
-  Todas: 'Todas', Libro: 'Libros', Artículo: 'Artículos', Tesis: 'Tesis', 'Recurso académico': 'Recursos académicos', 'Base de datos': 'Bases de datos',
+/** HU-02: acceso al OPAC con el estado que informa el backend. */
+function KohaCard({ q }: { q: string }) {
+  const koha = useKoha()
+  return (
+    <Card className="flex items-start gap-4">
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon name="search" /></span>
+      <div className="flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-extrabold">Catálogo bibliográfico (Koha OPAC)</h2>
+          {koha.checking ? (
+            <span className="rounded-full bg-tint px-2 py-0.5 text-[11px] font-bold text-ink-soft">Verificando…</span>
+          ) : koha.available ? (
+            <span className="rounded-full bg-lime-soft px-2 py-0.5 text-[11px] font-bold text-lime-ink">Disponible</span>
+          ) : (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">No disponible</span>
+          )}
+        </div>
+        <p className="mb-3 text-sm text-ink-soft">Consulta disponibilidad y sede de los libros, revistas y material de la Biblioteca. Se abre el catálogo oficial en una pestaña nueva.</p>
+        {!koha.checking && !koha.available && (
+          <p role="status" className="mb-3 flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <Icon name="alert-triangle" size={16} className="mt-0.5 shrink-0" />
+            {koha.message ?? 'El catálogo en línea (OPAC) no está disponible temporalmente. Intenta de nuevo más tarde.'}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button href={q ? koha.searchUrl(q) : koha.url} size="sm" variant={koha.available ? 'primary' : 'outline'} iconRight="external-link">
+            {koha.available ? 'Consultar catálogo' : 'Intentar abrir el catálogo'}
+          </Button>
+          {!koha.checking && !koha.available && <Button size="sm" variant="soft" icon="refresh" onClick={() => koha.recheck()}>Verificar de nuevo</Button>}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+/** Agrupa los recursos por categoría, en el orden en que llegan del backend. */
+function byCategory(list: ResourceResult[]) {
+  const groups = new Map<string, ResourceResult[]>()
+  list.forEach((r) => groups.set(r.category, [...(groups.get(r.category) ?? []), r]))
+  return [...groups]
 }
 
 export default function ResourcesPage() {
   const [params, setParams] = useSearchParams()
   const [draft, setDraft] = useState(params.get('q') ?? '')
   const q = params.get('q') ?? ''
-  const type = (params.get('tipo') as Filter) || 'Todas'
 
-  const update = (next: { q?: string; tipo?: string }) => {
-    const p = new URLSearchParams(params)
-    Object.entries(next).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k)))
-    setParams(p, { replace: true })
-  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    update({ q: draft })
+    const p = new URLSearchParams(params)
+    if (draft.trim()) p.set('q', draft.trim())
+    else p.delete('q')
+    setParams(p, { replace: true })
   }
 
-  const query = useQuery({ queryKey: qk.resources(q, type), queryFn: () => services.content.searchResources(q, type) })
+  const query = useQuery({ queryKey: qk.resources, queryFn: () => services.content.listResources() })
+  const results = useMemo(() => {
+    const text = q.trim().toLowerCase()
+    return (query.data ?? []).filter((r) => !text || `${r.title} ${r.category} ${r.description}`.toLowerCase().includes(text))
+  }, [query.data, q])
 
   return (
     <>
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Recursos' }]}
         title="Recursos académicos"
-        description="Busca en un solo lugar y accede al catálogo, al repositorio y a las bases de datos de la Universidad."
+        description="Accede en un solo lugar al catálogo, al repositorio y a las bases de datos y recursos de la Universidad."
       />
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="flex items-start gap-4">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon name="search" /></span>
-          <div className="flex-1">
-            <h2 className="font-extrabold">Catálogo bibliográfico (Koha OPAC)</h2>
-            <p className="mb-3 text-sm text-ink-soft">Consulta disponibilidad y sede de los libros, revistas y material de la Biblioteca. Se abre el catálogo oficial.</p>
-            <Button href={q ? kohaSearchUrl(q) : externalLinks.koha} size="sm" iconRight="external-link">Consultar catálogo</Button>
-          </div>
-        </Card>
+        <KohaCard q={q} />
         <Card className="flex items-start gap-4">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon name="library" /></span>
           <div className="flex-1">
@@ -68,38 +98,41 @@ export default function ResourcesPage() {
       </div>
 
       <section className="mt-8" aria-labelledby="buscador">
-        <h2 id="buscador" className="mb-3 text-2xl font-extrabold">¿Qué estás buscando?</h2>
+        <h2 id="buscador" className="mb-1 text-2xl font-extrabold">Bases de datos y recursos institucionales</h2>
+        <p className="mb-3 text-sm text-ink-soft">Busca por nombre o descripción entre los recursos que publica la Biblioteca. Para libros y revistas usa el catálogo Koha.</p>
         <form onSubmit={submit} role="search" className="flex gap-2">
           <label className="flex flex-1 items-center gap-2 rounded-xl border border-line bg-white px-3">
             <Icon name="search" className="text-ink-soft" />
             <span className="sr-only">Buscar recursos</span>
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Busca libros, artículos, autores o temas…" className="h-12 w-full bg-transparent text-sm focus:outline-none" />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Busca una base de datos o un recurso…" className="h-12 w-full bg-transparent text-sm focus:outline-none" />
           </label>
           <Button type="submit" size="lg">Buscar</Button>
         </form>
-        <Segmented
-          label="Filtrar por tipo"
-          className="mt-4"
-          value={type}
-          onChange={(v) => update({ tipo: v === 'Todas' ? '' : v })}
-          options={filters.map((f) => ({ value: f, label: filterLabels[f] }))}
-        />
 
-        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {apiMode ? (
-            <><strong>Recursos de la Biblioteca.</strong> Se muestran los recursos configurados en el sistema; si todavía no hay ninguno cargado, verás resultados de ejemplo.</>
-          ) : (
-            <><strong>Resultados de ejemplo.</strong> Aún no existe integración con las bases de datos: estos resultados solo ilustran cómo se verá la búsqueda centralizada.</>
-          )}
-        </p>
+        {!apiMode && (
+          <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <strong>Recursos de ejemplo.</strong> Estás en el modo de demostración: estos recursos solo ilustran cómo se verá la sección.
+          </p>
+        )}
 
-        <div className="mt-5 space-y-3">
+        <div className="mt-5">
           <QueryBoundary
             query={query}
             isEmpty={(d) => d.length === 0}
-            empty={<EmptyState icon="search" title="Sin resultados" description="Prueba con otras palabras clave o cambia el filtro de tipo." />}
+            empty={<EmptyState icon="database" title="No hay recursos académicos disponibles" description="En este momento no hay recursos académicos disponibles. Vuelve a consultar más tarde." />}
           >
-            {(list) => list.map((r) => <ResourceCard key={r.id} resource={r} />)}
+            {() => results.length === 0 ? (
+              <EmptyState icon="search" title="Sin resultados" description={`Ningún recurso coincide con “${q}”. Prueba con otras palabras o consulta el catálogo Koha.`} />
+            ) : (
+              <div className="space-y-6">
+                {byCategory(results).map(([category, list]) => (
+                  <div key={category}>
+                    <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-brand-700">{category}</h3>
+                    <div className="space-y-3">{list.map((r) => <ResourceCard key={r.id} resource={r} />)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </QueryBoundary>
         </div>
       </section>

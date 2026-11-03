@@ -1,5 +1,5 @@
 import type { IContentService } from '../contracts'
-import type { ContentItem, ContentStatus, ContentType, ResourceResult, ServiceInfo, Tone } from '@/types'
+import type { ContentItem, ContentStatus, ContentType, ManagedResource, ResourceCategory, ResourceResult, ServiceInfo, Tone } from '@/types'
 import { mockImplementation } from '../mock'
 import { ApiError, http } from './http'
 
@@ -9,12 +9,16 @@ interface BackendService {
   name: string
   slug: string
   summary: string
-  description?: string
-  target_audience?: string
-  request_method?: string
-  schedule?: string
+  is_available: boolean
+  requires_authentication: boolean
   access_url: string
-  category?: { name: string; slug: string }
+}
+/** `GET /portal/services/<slug>/`: el listado no trae público, forma de solicitud ni horario. */
+interface BackendServiceDetail extends BackendService {
+  description: string
+  target_audience: string
+  request_method: string
+  schedule: string
 }
 interface BackendServiceCategory {
   name: string
@@ -30,19 +34,21 @@ const LOOK_BY_CATEGORY: Record<string, { tone: Tone; icon: string }> = {
   capacitaciones: { tone: 'violet', icon: 'graduation-cap' },
 }
 
-// El fixture del backend nombra "Préstamo Virtualteca" al servicio de tablets; en el portal se muestra como "Préstamo de tablets".
-// TODO (backend): renombrar el servicio en la base de datos y retirar este ajuste.
-const displayName = (name: string) => (/virtualteca/i.test(name) ? 'Préstamo de tablets' : name)
+// El nombre es el del backend (p. ej. "Préstamo Virtualteca"). Como ese nombre no dice que se trata de tablets,
+// el servicio que lleva a /tablets se etiqueta "Préstamo de tablets" en lugar del nombre de la categoría.
+const tagOf = (s: BackendService, category: { name: string }) => (s.access_url === '/tablets' ? 'Préstamo de tablets' : category.name)
 
-const toServiceInfo = (s: BackendService, category: { name: string; slug: string }): ServiceInfo => ({
+const toServiceInfo = (s: BackendService, category: { name: string; slug: string }, detail?: BackendServiceDetail): ServiceInfo => ({
   id: s.slug,
-  name: displayName(s.name),
-  tag: category.name,
+  name: s.name,
+  tag: tagOf(s, category),
   description: s.summary,
-  audience: s.target_audience ?? '',
-  howTo: s.request_method ?? '',
-  schedule: s.schedule ?? '',
-  to: s.access_url || '/servicios',
+  audience: detail?.target_audience ?? '',
+  howTo: detail?.request_method ?? '',
+  schedule: detail?.schedule ?? '',
+  to: s.access_url,
+  available: s.is_available,
+  requiresLogin: s.requires_authentication,
   ...(LOOK_BY_CATEGORY[category.slug] ?? { tone: 'brand' as Tone, icon: 'layout-grid' }),
 })
 
@@ -112,33 +118,98 @@ interface BackendResourceCategory {
   name: string
   resources: BackendResource[]
 }
+interface BackendCategoryWrite {
+  id: number
+  name: string
+  description: string
+  order: number
+}
+interface BackendResourceWrite {
+  id: number
+  category: number
+  category_name: string
+  name: string
+  description: string
+  url: string
+  requires_authentication: boolean
+  is_active: boolean
+  order: number
+}
+
+const toCategory = (c: BackendCategoryWrite): ResourceCategory => ({ id: String(c.id), name: c.name, description: c.description, order: c.order })
+const toManagedResource = (r: BackendResourceWrite): ManagedResource => ({
+  id: String(r.id),
+  categoryId: String(r.category),
+  categoryName: r.category_name,
+  name: r.name,
+  description: r.description,
+  url: r.url,
+  requiresLogin: r.requires_authentication,
+  active: r.is_active,
+  order: r.order,
+})
 
 export const contentService: IContentService = {
   async listServices() {
+    // Sin servicios publicados el backend devuelve `categories` vacío: la página muestra el aviso (no hay ejemplos).
     const res = await http.get<{ categories: BackendServiceCategory[] }>('/portal/services/', { auth: false })
-    const list = res.categories.flatMap((c) => c.services.map((s) => toServiceInfo(s, c)))
-    // Si la Biblioteca aún no ha cargado servicios en el backend, se muestran los de ejemplo.
-    return list.length ? list : mockImplementation.content.listServices()
+    const entries = res.categories.flatMap((c) => c.services.map((s) => ({ s, c })))
+    const details = await Promise.all(
+      entries.map(({ s }) => http.get<BackendServiceDetail>(`/portal/services/${s.slug}/`, { auth: false }).catch(() => undefined)),
+    )
+    return entries.map(({ s, c }, i) => toServiceInfo(s, c, details[i]))
   },
 
-  async searchResources(query, type) {
+  /** Sin recursos activos el backend devuelve `categories` vacío: la página muestra el aviso (no hay ejemplos). */
+  async listResources() {
     const res = await http.get<{ categories: BackendResourceCategory[] }>('/portal/resources/')
-    const all: ResourceResult[] = res.categories.flatMap((c) =>
-      c.resources.map((r) => ({
+    return res.categories.flatMap((c) =>
+      c.resources.map<ResourceResult>((r) => ({
         id: `res-${r.id}`,
         title: r.name,
-        author: c.name,
-        type: 'Base de datos' as const,
-        source: 'Recurso institucional',
+        category: c.name,
         description: r.description,
         url: r.url,
+        // Con `requires_authentication` y sin sesión, el backend no entrega el enlace.
         requiresLogin: r.requires_authentication && !r.url,
       })),
     )
-    // Sin recursos cargados en el backend, se muestran resultados de ejemplo.
-    if (all.length === 0) return mockImplementation.content.searchResources(query, type)
-    const q = query.trim().toLowerCase()
-    return all.filter((r) => (type === 'Todas' || type === 'Base de datos' || type === 'Recurso académico') && (!q || `${r.title} ${r.author} ${r.description}`.toLowerCase().includes(q)))
+  },
+
+  async listResourceCategories() {
+    return (await http.all<BackendCategoryWrite>('/portal/manage/resource-categories/')).map(toCategory)
+  },
+
+  async saveResourceCategory(item) {
+    const body = { name: item.name.trim(), description: item.description ?? '', order: item.order ?? 0 }
+    const saved = item.id
+      ? await http.patch<BackendCategoryWrite>(`/portal/manage/resource-categories/${item.id}/`, body)
+      : await http.post<BackendCategoryWrite>('/portal/manage/resource-categories/', body)
+    return toCategory(saved)
+  },
+
+  async removeResourceCategory(id) {
+    await http.delete(`/portal/manage/resource-categories/${id}/`)
+  },
+
+  async listManagedResources() {
+    return (await http.all<BackendResourceWrite>('/portal/manage/resources/')).map(toManagedResource)
+  },
+
+  async saveResource(item) {
+    const body: Record<string, unknown> = { category: Number(item.categoryId), name: item.name.trim(), url: item.url.trim() }
+    if (item.description !== undefined) body.description = item.description
+    if (item.requiresLogin !== undefined) body.requires_authentication = item.requiresLogin
+    if (item.active !== undefined) body.is_active = item.active
+    if (item.order !== undefined) body.order = item.order
+    const saved = item.id
+      ? await http.patch<BackendResourceWrite>(`/portal/manage/resources/${item.id}/`, body)
+      : await http.post<BackendResourceWrite>('/portal/manage/resources/', body)
+    return toManagedResource(saved)
+  },
+
+  async removeResource(id) {
+    await http.delete(`/portal/manage/resources/${id}/`)
   },
 
   // Las actividades aún no existen en el backend: siguen con datos de ejemplo.
@@ -204,5 +275,15 @@ export const contentService: IContentService = {
   async getRepositoryStatus() {
     const r = await http.get<{ available: boolean; url: string | null; message: string | null }>('/portal/self-archive/repository-status/', { auth: false })
     return { available: r.available, url: r.url, message: r.message ?? undefined }
+  },
+
+  /** HU-02: el backend verifica en el momento si el OPAC responde (`KOHA_OPAC_URL` de su `.env`). */
+  async getKohaStatus() {
+    const r = await http.get<{ available: boolean; url: string | null; message: string | null }>('/portal/koha-opac/', { auth: false })
+    return {
+      available: r.available,
+      url: r.url,
+      message: r.message ?? (r.url ? undefined : 'El catálogo en línea (OPAC) aún no está configurado en el sistema.'),
+    }
   },
 }

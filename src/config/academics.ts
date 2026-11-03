@@ -27,3 +27,9 @@ export const faculties: Record<string, string[]> = {
 }
 
 export const facultyNames = Object.keys(faculties)
+
+/** Facultad a la que pertenece un programa ('' si no está en la lista). */
+export const facultyOf = (program: string) => facultyNames.find((f) => faculties[f].includes(program)) ?? ''
+
+/** Semestres que se pueden elegir en el perfil (el backend acepta 1 a 99 o un periodo "2026-1"). */
+export const semesters = Array.from({ length: 10 }, (_, i) => String(i + 1))

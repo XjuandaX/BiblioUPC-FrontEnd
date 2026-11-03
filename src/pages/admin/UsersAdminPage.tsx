@@ -10,7 +10,7 @@ import { EmptyState, QueryBoundary } from '@/components/ui/States'
 import { Modal } from '@/components/ui/Modal'
 import { Input, Select } from '@/components/ui/FormField'
 import { useAuth } from '@/context/AuthContext'
-import { allAreas, allRoles, areaLabels, roleLabels } from '@/config/roles'
+import { allRoles, areaLabels, assignableAreas, roleLabels } from '@/config/roles'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { cn, initials } from '@/utils/misc'
@@ -18,7 +18,7 @@ import { cn, initials } from '@/utils/misc'
 const assignable = allRoles.filter((r) => r !== 'visitante')
 const roleHelp: Record<string, string> = {
   estudiante: 'Acceso básico: solicitar servicios, reservar espacios y consultar sus solicitudes.',
-  facilitador: 'Gestiona únicamente las áreas que le asignes (asesorías, capacitaciones, actividades, espacios o tablets).',
+  facilitador: 'Gestiona únicamente las áreas que le asignes (asesorías, capacitaciones, espacios o tablets).',
   administrador: 'Acceso total: contenidos, usuarios y permisos, configuración, estadísticas y todas las áreas.',
 }
 
@@ -33,18 +33,17 @@ export default function UsersAdminPage() {
 
   const query = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
   const setRoleMut = useAction((v: { id: string; role: Role; areas?: Area[] }) => services.users.setRole(v.id, v.role, v.areas), { success: 'Rol actualizado.', invalidate: ['users'], onSuccess: () => setSelected(null) })
-  const toggle = useAction((u: User) => services.users.setActive(u.id, !u.active), { success: 'Estado actualizado.', invalidate: ['users'] })
 
   const rows = useMemo(
     () => (query.data ?? []).filter((u) => (roleFilter === 'todos' || u.role === roleFilter) && (!text || `${u.name} ${u.email}`.toLowerCase().includes(text.toLowerCase()))),
     [query.data, text, roleFilter],
   )
   const all = query.data ?? []
-  const open = (u: User) => { setSelected(u); setRole(u.role); setAreas(u.areas) }
+  const open = (u: User) => { setSelected(u); setRole(u.role); setAreas(u.areas.filter((a) => assignableAreas.includes(a))) }
 
   return (
     <>
-      <PageHeader title="Usuarios y permisos" description="Administra los roles de los usuarios y asigna a cada facilitador las áreas que puede gestionar (asesorías, capacitaciones, actividades, espacios y tablets)." />
+      <PageHeader title="Usuarios y permisos" description="Administra los roles de los usuarios y asigna a cada facilitador las áreas que puede gestionar (asesorías, capacitaciones, espacios y tablets)." />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <DashboardCard label="Usuarios registrados" value={all.length} icon="users" tone="brand" />
         <DashboardCard label="Personal de gestión" value={all.filter((u) => ['facilitador', 'administrador'].includes(u.role)).length} icon="shield-check" tone="violet" hint="Facilitadores y administradores" />
@@ -72,10 +71,7 @@ export default function UsersAdminPage() {
                   header: 'Acciones',
                   hideLabelOnMobile: true,
                   cell: (u) => (
-                    <div className="flex flex-wrap gap-1.5">
-                      <Button size="sm" variant="soft" icon="user-cog" onClick={() => open(u)}>Gestionar rol</Button>
-                      <Button size="sm" variant="ghost" disabled={u.id === me?.id} onClick={() => toggle.mutate(u)}>{u.active ? 'Desactivar' : 'Activar'}</Button>
-                    </div>
+                    <Button size="sm" variant="soft" icon="user-cog" onClick={() => open(u)}>Gestionar rol</Button>
                   ),
                 },
               ]}
@@ -101,7 +97,7 @@ export default function UsersAdminPage() {
           <fieldset className="mt-4 rounded-xl border border-line p-3">
             <legend className="px-1 text-sm font-bold">Áreas que puede gestionar</legend>
             <div className="grid gap-2 sm:grid-cols-2">
-              {allAreas.map((x) => (
+              {assignableAreas.map((x) => (
                 <label key={x} className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-brand-700" checked={areas.includes(x)} onChange={(e) => setAreas(e.target.checked ? [...areas, x] : areas.filter((y) => y !== x))} />{areaLabels[x]}</label>
               ))}
             </div>

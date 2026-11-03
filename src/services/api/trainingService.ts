@@ -153,6 +153,6 @@ export const trainingService: ITrainingService = {
   /** Responsables elegibles (personal con trainings.manage_requests), sin exponer el listado de usuarios. */
   async listResponsibles() {
     const people = await http.get<{ id: string; name: string }[]>('/trainings/requests/manage/responsibles/')
-    return people.map((p) => ({ id: p.id, name: p.name, email: '', role: 'facilitador' as const, areas: ['capacitaciones' as const], program: '', campus: '', active: true, profileComplete: true }))
+    return people.map((p) => ({ id: p.id, name: p.name, email: '', role: 'facilitador' as const, areas: ['capacitaciones' as const], program: '', active: true, profileComplete: true }))
   },
 }

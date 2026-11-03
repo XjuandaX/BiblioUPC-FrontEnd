@@ -1,13 +1,16 @@
-import type { ResourceResult } from '@/types'
+import type { ManagedResource, ResourceCategory } from '@/types'
 
-/** Resultados de ejemplo: solo ilustran la interfaz; no existe integración real. */
-export const mockResources: ResourceResult[] = [
-  { id: 'r1', title: 'Introducción a la metodología de la investigación (ejemplo)', author: 'Autor Ficticio A.', type: 'Libro', source: 'Fuente de ejemplo', description: 'Resultado ilustrativo sobre fundamentos de investigación científica y diseño de proyectos.' },
-  { id: 'r2', title: 'Aprendizaje colaborativo en educación superior (ejemplo)', author: 'Autora Ficticia B.', type: 'Artículo', source: 'Base de datos de ejemplo', description: 'Resultado ilustrativo de un artículo de revista indexada sobre estrategias de aprendizaje.' },
-  { id: 'r3', title: 'Análisis de datos con herramientas abiertas (ejemplo)', author: 'Autor Ficticio C.', type: 'Tesis', source: 'Repositorio de ejemplo', description: 'Resultado ilustrativo de un trabajo de grado con metodología cuantitativa.' },
-  { id: 'r4', title: 'Guía de citación y estilo editorial (ejemplo)', author: 'Equipo de la Biblioteca (demo)', type: 'Recurso académico', source: 'Guías de ejemplo', description: 'Resultado ilustrativo de una guía para citar y referenciar fuentes.' },
-  { id: 'r5', title: 'Colección multidisciplinar de revistas (ejemplo)', author: 'Proveedor ficticio', type: 'Base de datos', source: 'Suscripción de ejemplo', description: 'Resultado ilustrativo de una base de datos académica suscrita.' },
-  { id: 'r6', title: 'Fundamentos de ingeniería de software (ejemplo)', author: 'Autor Ficticio D.', type: 'Libro', source: 'Fuente de ejemplo', description: 'Resultado ilustrativo de un texto guía para cursos de programación.' },
+/** Categorías y recursos de EJEMPLO (solo modo mock): ilustran la interfaz, no son las suscripciones reales. */
+export const mockResourceCategories: ResourceCategory[] = [
+  { id: 'rc1', name: 'Bases de datos suscritas (ejemplo)', description: 'Colecciones académicas a las que la Universidad está suscrita.', order: 0 },
+  { id: 'rc2', name: 'Recursos institucionales (ejemplo)', description: 'Plataformas propias de la Universidad.', order: 1 },
+]
+
+export const mockManagedResources: ManagedResource[] = [
+  { id: 'r1', categoryId: 'rc1', categoryName: 'Bases de datos suscritas (ejemplo)', name: 'Colección multidisciplinar de revistas (ejemplo)', description: 'Resultado ilustrativo de una base de datos académica suscrita.', url: 'https://www.unicesar.edu.co', requiresLogin: false, active: true, order: 0 },
+  { id: 'r2', categoryId: 'rc1', categoryName: 'Bases de datos suscritas (ejemplo)', name: 'Libros electrónicos de ingeniería (ejemplo)', description: 'Resultado ilustrativo de una plataforma de libros electrónicos.', url: 'https://www.unicesar.edu.co', requiresLogin: false, active: true, order: 1 },
+  { id: 'r3', categoryId: 'rc2', categoryName: 'Recursos institucionales (ejemplo)', name: 'Guía de citación y estilo editorial (ejemplo)', description: 'Resultado ilustrativo de una guía para citar y referenciar fuentes.', url: 'https://www.unicesar.edu.co', requiresLogin: false, active: true, order: 0 },
+  { id: 'r4', categoryId: 'rc2', categoryName: 'Recursos institucionales (ejemplo)', name: 'Plataforma retirada (ejemplo)', description: 'Recurso inactivo: no se muestra en el portal.', url: 'https://www.unicesar.edu.co', requiresLogin: false, active: false, order: 1 },
 ]
 
 /** Guía de autoarchivo de ejemplo (HU-11). En modo API sale del contenido `autoarchivo` del backend. */

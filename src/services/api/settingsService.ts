@@ -1,5 +1,5 @@
 import type { ISettingsService } from '../contracts'
-import type { AcademicPeriod, GeneralSettings, Holiday, OpeningHour } from '@/types'
+import type { AcademicPeriod, EmailEvent, EmailService, EmailTemplate, GeneralSettings, Holiday, OpeningHour } from '@/types'
 import { db } from '../mock/db'
 import { http } from './http'
 
@@ -7,6 +7,9 @@ interface BPeriod { id: number; name: string; start_date: string; end_date: stri
 interface BHoliday { id: number; date: string; name: string }
 interface BSchedule { id: number; day_of_week: number; opening_time: string; closing_time: string; is_active: boolean }
 interface BParameter { code: string; value: string }
+interface BTemplate { id: number; name: string; event_type: EmailEvent; request_type: EmailService; subject: string; body: string; is_active: boolean }
+
+const toTemplate = (t: BTemplate): EmailTemplate => ({ id: String(t.id), name: t.name, event: t.event_type, service: t.request_type ?? '', subject: t.subject, body: t.body, active: t.is_active })
 
 const MIN_NOTICE_CODE = 'training-min-notice-days'
 const REPOSITORY_CODE = 'repository-url'
@@ -59,9 +62,8 @@ function toSettings(r: Remote): GeneralSettings {
     openingHours: openingHoursOf(r.schedules),
     minHoursToRequest: (r.minNoticeDays ?? 1) * 24,
     repositoryUrl: r.repositoryUrl ?? '',
-    // El backend aún no expone estos dos datos: se conservan solo en esta sesión.
+    // El backend aún no tiene este parámetro: se conserva solo en esta sesión.
     minHoursToCancel: db.settings.minHoursToCancel,
-    messages: db.settings.messages,
   }
 }
 
@@ -120,7 +122,22 @@ export const settingsService: ISettingsService = {
     }
 
     db.settings.minHoursToCancel = next.minHoursToCancel
-    db.settings.messages = next.messages
     return toSettings(await fetchRemote())
+  },
+
+  // --- Plantillas de correo (HU-28): `/notifications/templates/`, permiso `system_config.manage_parameters`.
+  async listTemplates() {
+    return (await http.all<BTemplate>('/notifications/templates/')).map(toTemplate)
+  },
+
+  async saveTemplate(item) {
+    const body: Record<string, unknown> = { name: item.name.trim(), event_type: item.event, request_type: item.service, subject: item.subject, body: item.body }
+    if (item.active !== undefined) body.is_active = item.active
+    const saved = item.id ? await http.patch<BTemplate>(`/notifications/templates/${item.id}/`, body) : await http.post<BTemplate>('/notifications/templates/', body)
+    return toTemplate(saved)
+  },
+
+  async removeTemplate(id) {
+    await http.delete(`/notifications/templates/${id}/`)
   },
 }
