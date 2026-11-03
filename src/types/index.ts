@@ -12,10 +12,12 @@ export interface User {
   email: string
   role: Role
   program: string
-  campus: string
+  /** Facultad del programa (en el backend se guarda en `department`). */
+  faculty?: string
+  /** Número de semestre (p. ej. "5") o periodo académico (p. ej. "2026-1"). */
+  semester?: string
   active: boolean
   phone?: string
-  backupEmail?: string
   /** Foto de perfil (data URL). */
   photo?: string
   /** Áreas de gestión asignadas (solo facilitadores). */
@@ -271,21 +273,47 @@ export interface ServiceInfo {
   audience: string
   howTo: string
   schedule: string
+  /** Ruta interna o URL externa; vacía = servicio presencial sin enlace. */
   to: string
   tone: Tone
   icon: string
+  /** false = temporalmente inactivo: se muestra deshabilitado (HU-01). */
+  available?: boolean
+  /** Pide iniciar sesión antes de abrir `to`. */
+  requiresLogin?: boolean
 }
 
+/** Recurso académico publicado (base de datos suscrita o recurso institucional) (HU-03). */
 export interface ResourceResult {
   id: string
   title: string
-  author: string
-  type: 'Libro' | 'Artículo' | 'Tesis' | 'Recurso académico' | 'Base de datos'
-  source: string
+  /** Categoría a la que pertenece (p. ej. "Bases de datos suscritas"). */
+  category: string
   description: string
-  /** Enlace al recurso (null si requiere iniciar sesión). */
+  /** Enlace al recurso (null si requiere iniciar sesión y no hay sesión). */
   url?: string | null
   requiresLogin?: boolean
+}
+
+/** Categoría de recursos académicos (gestión). */
+export interface ResourceCategory {
+  id: string
+  name: string
+  description: string
+  order: number
+}
+
+/** Recurso académico tal como lo administra la Biblioteca (activos e inactivos). */
+export interface ManagedResource {
+  id: string
+  categoryId: string
+  categoryName: string
+  name: string
+  description: string
+  url: string
+  requiresLogin: boolean
+  active: boolean
+  order: number
 }
 
 export interface ActivityItem {
@@ -370,7 +398,31 @@ export interface OpeningHour {
   close: string
 }
 
-export type MessageKey = "creada" | "aprobada" | "rechazada" | "cancelada" | "recordatorio"
+export type EmailEvent =
+  | 'REQUEST_CREATED'
+  | 'REQUEST_APPROVED'
+  | 'REQUEST_REJECTED'
+  | 'REQUEST_MODIFIED'
+  | 'REQUEST_CANCELLED'
+  | 'REQUEST_COMPLETED'
+  | 'RESCHEDULE_PROPOSED'
+  | 'REMINDER'
+  | 'LOAN_OVERDUE_USER'
+  | 'LOAN_OVERDUE_STAFF'
+export type EmailService = '' | 'TRAINING' | 'ADVISORY' | 'SPACE_RESERVATION' | 'TABLET_LOAN'
+
+/** Texto de un correo automático (HU-28). Sin plantilla activa para un evento, el backend no envía ese correo. */
+export interface EmailTemplate {
+  id: string
+  name: string
+  event: EmailEvent
+  /** '' = todos los servicios. */
+  service: EmailService
+  subject: string
+  /** Variables entre llaves sencillas, p. ej. {first_name}. */
+  body: string
+  active: boolean
+}
 
 /** Parámetros generales administrables (HU-28 / RF28). */
 export interface GeneralSettings {
@@ -379,7 +431,6 @@ export interface GeneralSettings {
   openingHours: OpeningHour[]
   minHoursToRequest: number
   minHoursToCancel: number
-  messages: Record<MessageKey, string>
   /** Dirección de depósito del Repositorio Institucional (HU-11). Vacía = no configurada. */
   repositoryUrl: string
 }

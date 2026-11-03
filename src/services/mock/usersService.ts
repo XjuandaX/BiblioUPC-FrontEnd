@@ -20,10 +20,4 @@ export const usersService: IUsersService = {
     u.areas = role === 'facilitador' ? areas : []
     return clone(u)
   },
-  async setActive(userId, active) {
-    await delay()
-    const u = find(userId)
-    u.active = active
-    return clone(u)
-  },
 }

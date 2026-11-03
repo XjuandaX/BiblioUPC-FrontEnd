@@ -1,6 +1,6 @@
 import type { IContentService } from '../contracts'
 import { mockServices } from '@/mocks/services'
-import { mockResources, mockSelfArchiveGuide } from '@/mocks/resources'
+import { mockSelfArchiveGuide } from '@/mocks/resources'
 import { externalLinks } from '@/config/externalLinks'
 import { clone, delay, nextId } from '@/utils/misc'
 import { db } from './db'
@@ -10,16 +10,56 @@ export const contentService: IContentService = {
     await delay(150)
     return clone(mockServices)
   },
-  async searchResources(query, type) {
-    await delay(400)
-    const q = query.trim().toLowerCase()
-    return clone(
-      mockResources.filter(
-        (r) =>
-          (type === 'Todas' || r.type === type) &&
-          (!q || `${r.title} ${r.author} ${r.description}`.toLowerCase().includes(q)),
-      ),
-    )
+  async listResources() {
+    await delay(300)
+    const order = (id: string) => db.resourceCategories.find((c) => c.id === id)?.order ?? 0
+    return db.resources
+      .filter((r) => r.active)
+      .sort((a, b) => order(a.categoryId) - order(b.categoryId) || a.order - b.order)
+      .map((r) => ({ id: r.id, title: r.name, category: r.categoryName, description: r.description, url: r.url, requiresLogin: false }))
+  },
+  async listResourceCategories() {
+    await delay()
+    return clone([...db.resourceCategories].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)))
+  },
+  async saveResourceCategory(item) {
+    await delay()
+    const name = item.name.trim()
+    if (db.resourceCategories.some((c) => c.id !== item.id && c.name.toLowerCase() === name.toLowerCase())) throw new Error('Ya existe una categoría con este nombre.')
+    const found = item.id ? db.resourceCategories.find((c) => c.id === item.id) : undefined
+    if (found) {
+      Object.assign(found, { ...item, name })
+      db.resources.filter((r) => r.categoryId === found.id).forEach((r) => (r.categoryName = name))
+      return clone(found)
+    }
+    const created = { id: nextId('rc'), description: '', order: db.resourceCategories.length, ...item, name }
+    db.resourceCategories.push(created)
+    return clone(created)
+  },
+  async removeResourceCategory(id) {
+    await delay()
+    if (db.resources.some((r) => r.categoryId === id)) throw new Error('No se puede eliminar la categoría porque tiene recursos. Muévelos o elimínalos primero.')
+    db.resourceCategories = db.resourceCategories.filter((c) => c.id !== id)
+  },
+  async listManagedResources() {
+    await delay()
+    return clone(db.resources)
+  },
+  async saveResource(item) {
+    await delay()
+    const categoryName = db.resourceCategories.find((c) => c.id === item.categoryId)?.name ?? ''
+    const found = item.id ? db.resources.find((r) => r.id === item.id) : undefined
+    if (found) {
+      Object.assign(found, { ...item, categoryName })
+      return clone(found)
+    }
+    const created = { id: nextId('r'), description: '', requiresLogin: false, active: true, order: db.resources.filter((r) => r.categoryId === item.categoryId).length, ...item, categoryName }
+    db.resources.push(created)
+    return clone(created)
+  },
+  async removeResource(id) {
+    await delay()
+    db.resources = db.resources.filter((r) => r.id !== id)
   },
   async listActivities() {
     await delay(150)
@@ -97,5 +137,9 @@ export const contentService: IContentService = {
   async getRepositoryStatus() {
     await delay(300)
     return { available: true, url: externalLinks.repository }
+  },
+  async getKohaStatus() {
+    await delay(300)
+    return { available: true, url: externalLinks.koha }
   },
 }

@@ -64,10 +64,13 @@ export const authService: IAuthService = {
   },
 
   async updateProfile(userId, patch) {
-    // El backend solo permite editar teléfono y programa; nombre, correo y tipo son institucionales.
+    // El backend solo permite editar teléfono, programa, dependencia (aquí, la facultad) y semestre;
+    // nombre, correo y tipo de usuario son institucionales.
     const body: Record<string, string> = {}
     if (patch.phone !== undefined) body.phone = patch.phone
     if (patch.program !== undefined) body.program = patch.program
+    if (patch.faculty !== undefined) body.department = patch.faculty
+    if (patch.semester !== undefined) body.semester = patch.semester
     if (Object.keys(body).length) await http.patch('/me/', body)
     if ('photo' in patch) {
       try {

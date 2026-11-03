@@ -1,24 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { GeneralSettings, MessageKey } from '@/types'
+import type { EmailTemplate, GeneralSettings } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { QueryBoundary } from '@/components/ui/States'
-import { FormField, Input, Textarea } from '@/components/ui/FormField'
+import { EmptyState, QueryBoundary } from '@/components/ui/States'
+import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
+import { Modal } from '@/components/ui/Modal'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { StatusBadge } from '@/components/ui/StatusBadge'
+import { emailEventLabels, emailEvents, emailServiceLabels, emailServices, emailVariables } from '@/config/emailTemplates'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtShort } from '@/utils/dates'
 import { nextId } from '@/utils/misc'
 
 const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
-const messageLabels: Record<MessageKey, string> = {
-  creada: 'Solicitud creada',
-  aprobada: 'Solicitud aprobada',
-  rechazada: 'Solicitud rechazada',
-  cancelada: 'Solicitud cancelada',
-  recordatorio: 'Recordatorio previo',
-}
 
 function validate(s: GeneralSettings) {
   const errors: string[] = []
@@ -31,9 +28,6 @@ function validate(s: GeneralSettings) {
     if (!h.closed && h.close <= h.open) errors.push(`${dayNames[h.day]}: la hora de cierre debe ser posterior a la de apertura.`)
   })
   if (s.minHoursToRequest < 0 || s.minHoursToCancel < 0) errors.push('Los tiempos mínimos no pueden ser negativos.')
-  ;(Object.keys(s.messages) as MessageKey[]).forEach((k) => {
-    if (!s.messages[k].trim()) errors.push(`El texto “${messageLabels[k]}” no puede estar vacío.`)
-  })
   return [...new Set(errors)]
 }
 
@@ -105,7 +99,7 @@ function Editor({ initial }: { initial: GeneralSettings }) {
           <FormField label="Anticipación mínima para solicitar (horas)" hint="Ej.: 24 = no se puede solicitar con menos de un día de antelación.">
             {(f) => <Input {...f} type="number" min={0} value={draft.minHoursToRequest} onChange={(e) => set({ minHoursToRequest: Number(e.target.value) })} />}
           </FormField>
-          <FormField label="Anticipación mínima para cancelar (horas)">
+          <FormField label="Anticipación mínima para cancelar (horas)" hint="Aún no se guarda en el servidor: el valor se pierde al recargar. Cada servicio aplica hoy su propia regla.">
             {(f) => <Input {...f} type="number" min={0} value={draft.minHoursToCancel} onChange={(e) => set({ minHoursToCancel: Number(e.target.value) })} />}
           </FormField>
         </div>
@@ -118,16 +112,7 @@ function Editor({ initial }: { initial: GeneralSettings }) {
         </FormField>
       </Card>
 
-      <Card>
-        <CardHeading icon="mail" title="Textos de comunicaciones automáticas" subtitle="Correos de notificación y recordatorio. Variables: {{nombre}}, {{servicio}}, {{fecha}}, {{motivo}}" />
-        <div className="grid gap-4 lg:grid-cols-2">
-          {(Object.keys(messageLabels) as MessageKey[]).map((k) => (
-            <FormField key={k} label={messageLabels[k]}>
-              {(f) => <Textarea {...f} rows={3} value={draft.messages[k]} onChange={(e) => set({ messages: { ...draft.messages, [k]: e.target.value } })} />}
-            </FormField>
-          ))}
-        </div>
-      </Card>
+      <EmailTemplates />
 
       {errors.length > 0 && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
@@ -140,6 +125,100 @@ function Editor({ initial }: { initial: GeneralSettings }) {
         <Button icon="check" disabled={!dirty || errors.length > 0} loading={save.isPending} onClick={() => save.mutate(draft)}>Guardar parámetros</Button>
       </div>
     </div>
+  )
+}
+
+type TemplateDraft = Omit<EmailTemplate, 'id'> & { id?: string }
+const blankTemplate: TemplateDraft = { name: '', event: 'REQUEST_CREATED', service: '', subject: '', body: '', active: true }
+
+/** Llaves sin cerrar o variables vacías: el backend las rechaza ({first_name} es válido; {{ y }} escriben una llave). */
+const brokenBraces = (text: string) => !/^(?:[^{}]|\{(?!\d+\})[^{}\s][^{}]*\})*$/.test(text.replace(/\{\{|\}\}/g, ''))
+
+/** HU-28: textos de los correos automáticos guardados en el backend (`/notifications/templates/`). */
+function EmailTemplates() {
+  const query = useQuery({ queryKey: qk.templates, queryFn: () => services.settings.listTemplates() })
+  const [draft, setDraft] = useState<TemplateDraft | null>(null)
+  const [touched, setTouched] = useState(false)
+  const [toDelete, setToDelete] = useState<EmailTemplate | null>(null)
+  const close = () => { setDraft(null); setTouched(false) }
+  const save = useAction((d: TemplateDraft) => services.settings.saveTemplate(d), { success: 'Plantilla guardada.', invalidate: ['templates'], onSuccess: close })
+  const toggle = useAction((t: EmailTemplate) => services.settings.saveTemplate({ ...t, active: !t.active }), {
+    success: (t) => (t.active ? 'Plantilla activada.' : 'Plantilla desactivada: ese evento deja de enviar correo.'),
+    invalidate: ['templates'],
+  })
+  const remove = useAction((id: string) => services.settings.removeTemplate(id), { success: 'Plantilla eliminada.', invalidate: ['templates'], onSuccess: () => setToDelete(null) })
+
+  const errors = draft && touched ? {
+    name: !draft.name.trim() ? 'El nombre es obligatorio.' : undefined,
+    subject: !draft.subject.trim() ? 'El asunto es obligatorio.' : brokenBraces(draft.subject) ? 'Revisa las llaves: las variables se escriben así: {first_name}.' : undefined,
+    body: !draft.body.trim() ? 'El cuerpo del mensaje es obligatorio.' : brokenBraces(draft.body) ? 'Revisa las llaves: las variables se escriben así: {first_name}.' : undefined,
+  } : {}
+  const submit = () => {
+    if (!draft) return
+    if (!draft.name.trim() || !draft.subject.trim() || !draft.body.trim() || brokenBraces(draft.subject) || brokenBraces(draft.body)) return setTouched(true)
+    save.mutate(draft)
+  }
+  const missing = emailEvents.filter((e) => !(query.data ?? []).some((t) => t.active && t.event === e))
+
+  return (
+    <Card>
+      <CardHeading icon="mail" title="Plantillas de correo automático" subtitle="Asunto y texto de cada correo, por evento y servicio" action={<Button size="sm" variant="soft" icon="plus" onClick={() => { setTouched(false); setDraft(blankTemplate) }}>Nueva plantilla</Button>} />
+      <p className="mb-3 flex gap-2 rounded-xl bg-brand-50 p-3 text-xs text-brand-900">
+        <Icon name="info" size={16} className="shrink-0" />
+        <span>Si un evento no tiene una plantilla activa, el sistema <strong>no envía</strong> ese correo. Una plantilla de un servicio específico tiene prioridad sobre la de “Todos los servicios”. Las variables se escriben entre llaves: <code className="font-mono">{'{first_name}'}</code>.</span>
+      </p>
+      <QueryBoundary query={query} isEmpty={(d) => d.length === 0} empty={<EmptyState icon="mail" title="No hay plantillas de correo" description="Ningún evento envía correo todavía. Crea la primera plantilla con “Nueva plantilla”." />}>
+        {(list) => (
+          <>
+            <ul className="divide-y divide-line">
+              {[...list].sort((a, b) => emailEvents.indexOf(a.event) - emailEvents.indexOf(b.event) || emailServices.indexOf(a.service) - emailServices.indexOf(b.service)).map((t) => (
+                <li key={t.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">{emailEventLabels[t.event]}</span>
+                      <span className="text-ink-soft">{emailServiceLabels[t.service]}</span>
+                      <StatusBadge status={t.active ? 'Activo' : 'Inactivo'} />
+                    </p>
+                    <p className="mt-1 font-bold">{t.subject}</p>
+                    <p className="line-clamp-2 whitespace-pre-line text-sm text-ink-soft">{t.body}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="soft" icon="pencil" onClick={() => { setTouched(false); setDraft({ ...t }) }}>Editar</Button>
+                    <Button size="sm" variant="ghost" icon={t.active ? 'eye-off' : 'eye'} onClick={() => toggle.mutate(t)}>{t.active ? 'Desactivar' : 'Activar'}</Button>
+                    <Button size="sm" variant="dangerSoft" icon="trash" aria-label={`Eliminar ${t.name}`} onClick={() => setToDelete(t)} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {missing.length > 0 && <p className="mt-3 text-xs text-ink-soft"><strong>Eventos sin correo:</strong> {missing.map((e) => emailEventLabels[e]).join(' · ')}.</p>}
+          </>
+        )}
+      </QueryBoundary>
+
+      <Modal open={!!draft} title={draft?.id ? 'Editar plantilla' : 'Nueva plantilla'} description="El texto se envía por correo y aparece en la campana de notificaciones del usuario." onClose={close} footer={<><Button variant="ghost" onClick={close}>Cancelar</Button><Button icon="check" loading={save.isPending} onClick={submit}>Guardar plantilla</Button></>}>
+        {draft && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Nombre interno" required error={errors.name} className="sm:col-span-2">{(f) => <Input {...f} maxLength={150} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} invalid={f['aria-invalid']} placeholder="Ej.: Reserva aprobada" />}</FormField>
+            <FormField label="Evento">{(f) => <Select {...f} value={draft.event} onChange={(e) => setDraft({ ...draft, event: e.target.value as TemplateDraft['event'] })}>{emailEvents.map((e) => <option key={e} value={e}>{emailEventLabels[e]}</option>)}</Select>}</FormField>
+            <FormField label="Servicio">{(f) => <Select {...f} value={draft.service} onChange={(e) => setDraft({ ...draft, service: e.target.value as TemplateDraft['service'] })}>{emailServices.map((x) => <option key={x} value={x}>{emailServiceLabels[x]}</option>)}</Select>}</FormField>
+            <FormField label="Asunto" required error={errors.subject} className="sm:col-span-2">{(f) => <Input {...f} maxLength={255} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} invalid={f['aria-invalid']} />}</FormField>
+            <FormField label="Cuerpo del mensaje" required error={errors.body} className="sm:col-span-2">{(f) => <Textarea {...f} rows={6} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} invalid={f['aria-invalid']} />}</FormField>
+            <div className="sm:col-span-2">
+              <p className="mb-1.5 text-xs font-semibold text-ink-soft">Variables disponibles para {emailServiceLabels[draft.service].toLowerCase()} (clic para agregarlas al mensaje):</p>
+              <div className="flex flex-wrap gap-1.5">
+                {emailVariables[draft.service].map((v) => (
+                  <button key={v.key} type="button" title={v.label} onClick={() => setDraft({ ...draft, body: `${draft.body}{${v.key}}` })} className="rounded-full bg-tint px-2.5 py-1 font-mono text-[11px] font-semibold text-brand-800 hover:bg-brand-100">
+                    {`{${v.key}}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><input type="checkbox" className="size-4 accent-brand-700" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} />Plantilla activa (se envía el correo)</label>
+          </div>
+        )}
+      </Modal>
+      <ConfirmDialog open={!!toDelete} title="¿Eliminar plantilla?" message={toDelete ? `“${toDelete.name}” se eliminará. Si no queda otra plantilla activa para ese evento, dejará de enviarse el correo.` : undefined} confirmLabel="Eliminar" tone="danger" loading={remove.isPending} onCancel={() => setToDelete(null)} onConfirm={() => toDelete && remove.mutate(toDelete.id)} />
+    </Card>
   )
 }
 

@@ -19,9 +19,12 @@ import type {
   CellState,
   ContentItem,
   ContentStatus,
+  EmailTemplate,
   GeneralSettings,
   Reservation,
   ReservationPayload,
+  ManagedResource,
+  ResourceCategory,
   ResourceResult,
   RequestStatus,
   RepositoryStatus,
@@ -54,19 +57,26 @@ export interface IAuthService {
   restoreSession(): Promise<User | null>
   signInDemo(role: Role): Promise<User | null>
   signOut(): Promise<void>
-  updateProfile(userId: string, patch: Partial<Pick<User, 'name' | 'phone' | 'program' | 'campus' | 'backupEmail' | 'userType' | 'profileComplete' | 'photo'>>): Promise<User>
+  updateProfile(userId: string, patch: Partial<Pick<User, 'phone' | 'program' | 'faculty' | 'semester' | 'profileComplete' | 'photo'>>): Promise<User>
 }
 
 export interface IUsersService {
   list(): Promise<User[]>
   /** Asigna rol y, para facilitadores, las áreas de gestión que puede administrar. */
   setRole(userId: string, role: Role, areas?: Area[]): Promise<User>
-  setActive(userId: string, active: boolean): Promise<User>
 }
 
 export interface IContentService {
   listServices(): Promise<ServiceInfo[]>
-  searchResources(query: string, type: ResourceResult['type'] | 'Todas'): Promise<ResourceResult[]>
+  /** Recursos académicos publicados (HU-03); el filtro por texto lo hace la página. */
+  listResources(): Promise<ResourceResult[]>
+  /** Gestión de recursos académicos (permiso `portal.manage_resources`). */
+  listResourceCategories(): Promise<ResourceCategory[]>
+  saveResourceCategory(item: Partial<ResourceCategory> & Pick<ResourceCategory, 'name'>): Promise<ResourceCategory>
+  removeResourceCategory(id: string): Promise<void>
+  listManagedResources(): Promise<ManagedResource[]>
+  saveResource(item: Partial<ManagedResource> & Pick<ManagedResource, 'name' | 'categoryId' | 'url'>): Promise<ManagedResource>
+  removeResource(id: string): Promise<void>
   /** Todas las actividades (próximas y realizadas). */
   listActivities(): Promise<ActivityItem[]>
   saveActivity(item: Partial<ActivityItem> & Pick<ActivityItem, 'title'>): Promise<ActivityItem>
@@ -82,6 +92,8 @@ export interface IContentService {
   /** Guía de autoarchivo y URL de depósito del Repositorio Institucional (HU-11). */
   getSelfArchive(): Promise<SelfArchiveInfo>
   getRepositoryStatus(): Promise<RepositoryStatus>
+  /** URL del catálogo OPAC de Koha y si responde en este momento (HU-02). */
+  getKohaStatus(): Promise<RepositoryStatus>
 }
 
 export interface IRequestsService {
@@ -205,6 +217,10 @@ export interface IStatisticsService {
 export interface ISettingsService {
   get(): Promise<GeneralSettings>
   save(settings: GeneralSettings): Promise<GeneralSettings>
+  /** Plantillas de los correos automáticos (HU-28). */
+  listTemplates(): Promise<EmailTemplate[]>
+  saveTemplate(item: Partial<EmailTemplate> & Pick<EmailTemplate, 'name' | 'event' | 'service' | 'subject' | 'body'>): Promise<EmailTemplate>
+  removeTemplate(id: string): Promise<void>
 }
 
 export interface Services {

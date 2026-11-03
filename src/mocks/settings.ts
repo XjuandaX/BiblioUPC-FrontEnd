@@ -1,4 +1,4 @@
-import type { GeneralSettings } from '@/types'
+import type { EmailTemplate, GeneralSettings } from '@/types'
 import { daysFromToday } from '@/utils/dates'
 
 /**
@@ -26,11 +26,13 @@ export const mockSettings: GeneralSettings = {
   minHoursToRequest: 24,
   repositoryUrl: 'http://repositorio.unicesar.edu.co/home',
   minHoursToCancel: 2,
-  messages: {
-    creada: 'Hola {{nombre}}, recibimos tu solicitud de {{servicio}} para el {{fecha}}. Te avisaremos cuando sea revisada.',
-    aprobada: 'Hola {{nombre}}, tu solicitud de {{servicio}} para el {{fecha}} fue aprobada.',
-    rechazada: 'Hola {{nombre}}, lamentamos informarte que tu solicitud de {{servicio}} no pudo ser aprobada. Motivo: {{motivo}}.',
-    cancelada: 'Hola {{nombre}}, tu solicitud de {{servicio}} para el {{fecha}} fue cancelada.',
-    recordatorio: 'Hola {{nombre}}, te recordamos tu cita de {{servicio}} programada para el {{fecha}}.',
-  },
 }
+
+/** Plantillas de correo de EJEMPLO (solo modo mock). En modo API salen de `/notifications/templates/`. */
+export const mockEmailTemplates: EmailTemplate[] = [
+  { id: 't1', name: 'Solicitud creada', event: 'REQUEST_CREATED', service: '', subject: 'Recibimos tu solicitud #{request_id}', body: 'Hola {first_name}, recibimos tu solicitud de {request_type} para el {date}. Te avisaremos cuando sea revisada.', active: true },
+  { id: 't2', name: 'Solicitud aprobada', event: 'REQUEST_APPROVED', service: '', subject: 'Tu solicitud #{request_id} fue aprobada', body: 'Hola {first_name}, tu solicitud de {request_type} para el {date} fue aprobada.', active: true },
+  { id: 't3', name: 'Solicitud rechazada', event: 'REQUEST_REJECTED', service: '', subject: 'Tu solicitud #{request_id} fue rechazada', body: 'Hola {first_name}, lamentamos informarte que tu solicitud de {request_type} no pudo ser aprobada. Motivo: {reason}.', active: true },
+  { id: 't4', name: 'Solicitud cancelada', event: 'REQUEST_CANCELLED', service: '', subject: 'Tu solicitud #{request_id} fue cancelada', body: 'Hola {first_name}, tu solicitud de {request_type} para el {date} fue cancelada. {reason}', active: true },
+  { id: 't5', name: 'Recordatorio previo', event: 'REMINDER', service: '', subject: 'Recordatorio: {request_type}', body: 'Hola {first_name}, te recordamos tu {request_type} programada para el {date}.', active: true },
+]

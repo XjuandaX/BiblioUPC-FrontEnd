@@ -19,7 +19,7 @@ npm run build     # compila y verifica tipos
 4. `npm run dev` e iniciar sesión. Las **líneas de formación** se crean desde el portal (Administración → Líneas de formación).
 5. Para HU-11: publicar el contenido `autoarchivo` (Administración → Contenidos) y escribir la URL del repositorio en Parámetros generales.
 
-**Modo mixto:** con API real: login y sesión, perfil, servicios, contenidos, recursos, usuarios y roles, parámetros generales, **capacitaciones** (líneas, solicitud, gestión con nueva fecha, responsable y cierre), **autoarchivo** (guía y estado del repositorio), **asesorías**, **espacios**, **tablets**, **"Mis solicitudes"** unificado con detalle e historial, y **estadísticas** con exportación a Excel/CSV. La campana de notificaciones también es real. Con datos de ejemplo: solo las actividades de la Biblioteca (el backend no tiene ese módulo). Ver las tablas de estado más abajo.
+**Modo mixto:** con API real: login y sesión, perfil, servicios, catálogo Koha, contenidos, recursos (consulta y gestión), usuarios y roles, parámetros generales y plantillas de correo, **capacitaciones** (líneas, solicitud, gestión con nueva fecha, responsable y cierre), **autoarchivo** (guía y estado del repositorio), **asesorías**, **espacios**, **tablets**, **"Mis solicitudes"** unificado con detalle e historial, y **estadísticas** con exportación a Excel/CSV. La campana de notificaciones también es real. Con datos de ejemplo: solo las actividades de la Biblioteca (el backend no tiene ese módulo). Ver las tablas de estado más abajo.
 
 ## Stack
 
@@ -64,7 +64,6 @@ Las páginas no deben cambiar. La disponibilidad pública de espacios **nunca** 
 ## Pendientes conocidos
 
 - Fotografías oficiales: exportar desde Figma (el logo ya es el oficial; las fotos son marcadores).
-- Los resultados de búsqueda de recursos son de ejemplo; el botón “Consultar recurso” apunta al Vortal (`externalLinks.vortal`, provisional).
 - Requisitos fuera de este alcance (RF05, RF06 completo, RF11, RF22–RF25, RF27–RF28) no están implementados.
 
 ---
@@ -83,13 +82,13 @@ Cada fila es una funcionalidad (o "variable") del sistema. **Importancia** (1 a 
 |---|---|---|---|---|---|
 | Inicio de sesión y sesión (HU-05) | ✅ | Login con correo y contraseña (`POST /token/`), renovación automática del token y cierre de sesión. | La contraseña es local del backend: aún no se usa la cuenta institucional real. | **Back:** integrar el proveedor institucional (SSO/LDAP) y crear el usuario en el primer ingreso. **Front:** cambiar el formulario por la redirección al proveedor. | 5 |
 | Permisos del usuario (`/me/access/`) | ✅ | Roles y permisos de la sesión, traducidos a rol + áreas del frontend (`roleMapping.ts`). | — | — | 5 |
-| Perfil del usuario (HU-06) | 🟡 | Lee y edita teléfono y programa (`GET/PATCH /me/`). | El backend solo permite `phone`, `program`, `department` y `semester`. No existen sede, correo de respaldo, aceptación del reglamento ni foto de perfil (la foto se guarda solo en el navegador). | **Back:** agregar campos `campus`, `backup_email`, `terms_accepted_at`, `profile_completed` y subida de foto (`avatar`). **Front:** enviarlos en `updateProfile` y leerlos en `toUser`. | 3 |
-| Usuarios y roles (HU-07) | ✅ | Listar usuarios y asignar/retirar roles (`/users/`, `/roles/`, `/users/<id>/roles/`). | El área "Actividades" no existe como rol en el backend; "Desactivar usuario" no tiene endpoint. | **Back:** rol "Gestor de actividades" y `PATCH /users/<id>/` con `is_active`. **Front:** mapear el rol nuevo y llamar al endpoint. | 5 |
-| Servicios del portal (HU-01) | ✅ | Tarjetas de servicios (`GET /portal/services/`). Si el backend no tiene servicios, se muestran los de ejemplo. | El fixture del backend llama "Préstamo Virtualteca" al servicio de tablets (el front lo muestra como "Préstamo de tablets"). | **Back:** cargar los servicios reales (`loaddata portal_services`) y renombrarlo. **Front:** retirar el ajuste de nombre (`displayName`). | 4 |
-| Catálogo Koha (HU-02) | 🟡 | Botones que abren el OPAC de Koha (URL en `config/externalLinks.ts`). | El backend sí tiene `GET /portal/koha-opac/` (disponibilidad del catálogo) pero el front aún no lo consulta. | **Front:** consultar el endpoint y mostrar aviso de indisponibilidad. | 3 |
-| Recursos académicos (HU-03) | ✅ | Lista de recursos por categoría (`GET /portal/resources/`). Si no hay recursos cargados, se muestran ejemplos. | El backend no tiene búsqueda ni tipo (libro, artículo, tesis): el filtro es solo del front. | **Back:** parámetros `search` y `type` en el endpoint. **Front:** enviarlos en `searchResources`. | 4 |
+| Perfil del usuario (HU-06) | ✅ | Lee y edita teléfono, facultad, programa y semestre (`GET/PATCH /me/`). Facultad y programa son listas encadenadas (`config/academics.ts`); la facultad se guarda en `department`. | No existen sede, correo de respaldo, aceptación del reglamento ni foto de perfil: sede y correo se retiraron; la foto se guarda solo en el navegador. | **Back:** `avatar` y `terms_accepted_at` si se quieren persistir. | 3 |
+| Usuarios y roles (HU-07) | ✅ | Listar usuarios y asignar/retirar roles (`/users/`, `/roles/`, `/users/<id>/roles/`). El estado (activo/inactivo) es de solo lectura. | El área "Actividades" y "Desactivar usuario" se retiraron: el backend no tiene ese rol ni endpoint. | **Back:** rol de actividades y `PATCH /users/<id>/` con `is_active`. **Front:** volver a mostrarlos. | 5 |
+| Servicios del portal (HU-01) | ✅ | Tarjetas desde `GET /portal/services/` con su detalle (`/portal/services/<slug>/`): público, forma de solicitud y horario. Respeta `is_available` (deshabilitado) y `requires_authentication` (pide iniciar sesión). Sin servicios publicados se muestra un aviso, no ejemplos. | El nombre es el del backend ("Préstamo Virtualteca"); su etiqueta dice "Préstamo de tablets". | **Biblioteca:** confirmar el nombre oficial en el admin de Django. | 4 |
+| Catálogo Koha (HU-02) | ✅ | URL y disponibilidad del OPAC desde `GET /portal/koha-opac/` (Recursos, buscador y tarjeta de Inicio); aviso y "Verificar de nuevo" si no responde. | El enlace del pie de página es fijo (`config/externalLinks.ts`, también respaldo si el backend no responde). | — | 3 |
+| Recursos académicos (HU-03) | ✅ | Lista por categoría (`GET /portal/resources/`) con búsqueda por texto; sin recursos se muestra un aviso, no ejemplos. **Gestión** en Administración → Recursos académicos (`/portal/manage/resource-categories/` y `/portal/manage/resources/`). | El backend no clasifica por tipo (libro, artículo, tesis): esos filtros se retiraron. | — | 4 |
 | Contenidos del portal (HU-04) | ✅ | Crear, editar, publicar, ocultar, reordenar y eliminar (`/portal/manage/contents/`); avisos publicados en la portada. | El backend no tiene "ubicación en el portal" ni publicación programada ni imagen adjunta. El tipo "Servicio" se guarda como "Página". | **Back:** campos `location`, `scheduled_at`, `image`. **Front:** incluirlos en el formulario y el mapeo. | 4 |
-| Parámetros generales (HU-28) | 🟡 | Periodos, festivos, horarios de atención y anticipación mínima para solicitar (`/config/...`). | El tiempo mínimo para cancelar y los textos de correo solo se guardan en la sesión. Las plantillas del backend (`/notifications/templates/`) usan variables `{first_name}` y el front `{{nombre}}`. | **Back:** parámetro `cancel-min-hours`. **Front:** leer/guardar las plantillas y unificar el formato de variables. | 4 |
+| Parámetros generales (HU-28) | 🟡 | Periodos, festivos, horarios, anticipación mínima (`/config/...`) y **plantillas de correo** (`/notifications/templates/`, variables `{first_name}`). | El tiempo mínimo para cancelar solo se guarda en la sesión: cada servicio del backend tiene su propia regla. | **Back:** parámetro `cancel-min-hours` leído con `int_parameter`. **Front:** guardarlo en `/config/parameters/`. | 4 |
 | Actividades de la Biblioteca (portal y gestión) | ❌ | Próximas actividades, historial y gestión. | No existe el módulo en el backend. | **Back:** modelo `Activity` (título, fecha, hora, lugar, descripción, resumen), endpoints público y de gestión, y rol. **Front:** `api/contentService` (listActivities/saveActivity/removeActivity). | 3 |
 
 ### Sprint 2 — Espacios, reservas y notificaciones (HU-16 a HU-20 y HU-27)
@@ -158,8 +157,8 @@ Todos los datos de demostración viven **en memoria** (`src/services/mock/db.ts`
 | Dato | Archivo | Qué contiene | Dónde se ve | Se reemplaza con |
 |---|---|---|---|---|
 | Usuarios | `mocks/users.ts` | 9 usuarios ficticios (estudiantes, 2 facilitadores con áreas, 1 administrador, 1 de primer ingreso) y el usuario demo por rol. | Selector "Demo", chips del login (solo modo mock), listas de solicitantes, citas y reservas. | `/users/`, `/me/` (usuarios reales). |
-| Servicios del portal | `mocks/services.ts` | 4 tarjetas (capacitaciones, asesorías, espacios, tablets). | Inicio y Servicios cuando el backend no tiene servicios. | `GET /portal/services/` con los servicios cargados. |
-| Recursos académicos | `mocks/resources.ts` | 6 resultados "(ejemplo)". | Recursos, cuando el backend no tiene recursos. | `GET /portal/resources/` con recursos reales. |
+| Servicios del portal | `mocks/services.ts` | 4 tarjetas (capacitaciones, asesorías, espacios, tablets). | Inicio y Servicios (solo modo mock). | (**Ya conectado**: en modo API sin servicios se muestra un aviso.) |
+| Recursos académicos | `mocks/resources.ts` | 2 categorías y 4 recursos "(ejemplo)". | Recursos y su gestión (solo modo mock). | (**Ya conectado**: en modo API sin recursos se muestra un aviso.) |
 | Actividades | `mocks/activities.ts` | 4 próximas + 4 realizadas + 12 generadas, con lugares y resúmenes ficticios. | Inicio, Actividades, Mi cuenta, gestión de actividades. | Módulo de actividades del backend. |
 | Contenidos | `mocks/contents.ts` y `exampleContents` en `ContentsAdminPage.tsx` | 6 contenidos (modo mock) y 3 filas ilustrativas cuando la lista está vacía. | Gestión de contenidos. | `/portal/manage/contents/` (ya conectado). |
 | Líneas y solicitudes de capacitación | `mocks/training.ts` | 5 líneas (4 activas) y 6 solicitudes. | Capacitaciones y gestión (solo modo mock). | (**Ya conectado**: en modo API ya no se usa.) |
@@ -168,7 +167,7 @@ Todos los datos de demostración viven **en memoria** (`src/services/mock/db.ts`
 | Tablets y préstamos | `mocks/tablets.ts`, `mocks/tabletLoans.ts` | 14 equipos ficticios (códigos `TAB-DEMO-###`) y 5 préstamos (uno vencido, uno por entregar, devueltos con y sin novedad). | Tablets, solicitud, entrega/devolución, vencidos. | Módulo de tablets. (**Ya conectado**: en modo API ya no se usa.) |
 | Solicitudes del usuario | `mocks/requests.ts` | 6 solicitudes del estudiante demo. | Mis solicitudes (solo modo mock). | (**Ya conectado**: `GET /me/requests/`.) |
 | Notificaciones | `mocks/notifications.ts` | 2 notificaciones del estudiante demo (el resto se genera al operar). | Campana y Notificaciones. | Módulo de notificaciones. |
-| Parámetros | `mocks/settings.ts` | Periodos, festivos, horarios y textos de ejemplo; el tiempo mínimo para cancelar y los textos de correo se guardan solo en la sesión. | Parámetros generales (parte local). | `/config/...` y `/notifications/templates/`. |
+| Parámetros | `mocks/settings.ts` | Periodos, festivos, horarios y 5 plantillas de correo de ejemplo; en modo API el tiempo mínimo para cancelar se guarda solo en la sesión. | Parámetros generales. | `/config/...` y `/notifications/templates/` (ya conectados). |
 | Estadísticas | `mocks/statistics.ts` | Cifras generadas por fórmula según los filtros. | Estadísticas y gráfica del panel principal (solo modo mock). | (**Ya conectado**.) |
 | Guía de autoarchivo | `mocks/resources.ts` (`mockSelfArchiveGuide`) | Texto de ejemplo de la guía. | `/autoarchivo` (solo modo mock). | (**Ya conectado**: contenido `autoarchivo` del backend.) |
 
@@ -176,18 +175,15 @@ Todos los datos de demostración viven **en memoria** (`src/services/mock/db.ts`
 
 | Dato | Dónde | Qué es | Se reemplaza con |
 |---|---|---|---|
-| Ajuste de nombre "Virtualteca" | `services/api/contentService.ts` (`displayName`) | Muestra "Préstamo de tablets" en lugar del nombre del fixture. | Renombrar el servicio en la base de datos. |
 | Fotografía de portada | `public/hero.jpg` | Foto del campus (de un medio de prensa; falta confirmar su uso). | Imagen oficial de la Universidad. |
 | Fotografías de espacios | `components/domain/SpaceCard.tsx` | Marcador (degradado + ícono) cuando el espacio no tiene foto. | Fotos subidas por el administrador. |
-| Sedes | `pages/user/ProfileCompletePage.tsx` | "Sede Sabanas (Valledupar)" y "Otra sede". | Catálogo de sedes del backend. |
 | Texto del reglamento | `pages/user/ProfileCompletePage.tsx` | Párrafo de ejemplo del reglamento de servicios. | Texto oficial (contenido administrable). |
 | Condiciones de uso de tablets | `pages/public/TabletsPage.tsx`, `pages/user/TabletRequestPage.tsx` | Reglas de ejemplo (uso en campus, devolución el mismo día…). | Contenido administrable / parámetros. |
 | Datos de contacto | `components/layout/Footer.tsx` | "Por definir con la Biblioteca". | Datos oficiales (contenido administrable). |
-| Tipos de usuario del perfil | `pages/user/ProfileCompletePage.tsx` | Lista fija (pregrado, posgrado, docente, administrativo). | Catálogo del backend. |
 | Facultades y programas | `config/academics.ts` | Lista real, pero fija en el código. | Catálogo del backend (administrable). |
 | Lugares de actividades | `config/activities.ts` | Lista real, pero fija en el código. | Catálogo de lugares del backend. |
 | Horario de oficina | `config/schedule.ts` | L–V 8–12 y 14–18, sáb 8–12, fijo en el código (no sale de Parámetros generales). | Parámetros generales del backend. |
-| Áreas de gestión | `config/roles.ts` | Asesorías, capacitaciones, actividades, espacios y tablets, mapeadas a roles del backend en `roleMapping.ts`. | Permisos por módulo del backend. |
+| Áreas de gestión | `config/roles.ts` | Asesorías, capacitaciones, espacios y tablets, mapeadas a roles del backend en `roleMapping.ts` ("Actividades" no se puede asignar: no existe en el backend). | Permisos por módulo del backend. |
 | Usuario demo y selector de rol | `components/layout/RoleSwitcher.tsx`, `pages/public/LoginPage.tsx` | Solo existen en modo mock. | Desaparecen con la autenticación real. |
 
 ---

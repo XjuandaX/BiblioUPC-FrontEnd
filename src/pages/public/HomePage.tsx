@@ -3,9 +3,10 @@ import { useNavigate, Link } from 'react-router-dom'
 import { QueryBoundary } from '@/components/ui/States'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { ServiceCard } from '@/components/domain/ServiceCard'
-import { externalLinks, kohaSearchUrl } from '@/config/externalLinks'
+import { NoServices, ServiceCard } from '@/components/domain/ServiceCard'
+import { externalLinks } from '@/config/externalLinks'
 import { qk, useQuery } from '@/hooks/useData'
+import { useKoha } from '@/hooks/useKoha'
 import { services } from '@/services'
 import { cn } from '@/utils/misc'
 import { fmt, fmtTime, today } from '@/utils/dates'
@@ -22,12 +23,13 @@ function HeroSearch() {
   const [mode, setMode] = useState<SearchMode>('general')
   const [q, setQ] = useState('')
   const navigate = useNavigate()
+  const koha = useKoha()
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (mode === 'catalogo') window.location.href = kohaSearchUrl(q)
+    if (mode === 'catalogo') window.location.href = koha.searchUrl(q)
     else if (mode === 'repositorio') window.location.href = externalLinks.repository
-    else navigate(`/recursos?q=${encodeURIComponent(q)}${mode === 'bases' ? '&tipo=Base de datos' : ''}`)
+    else navigate(q.trim() ? `/recursos?q=${encodeURIComponent(q.trim())}` : '/recursos')
   }
 
   return (
@@ -48,16 +50,16 @@ function HeroSearch() {
         <Button type="submit">Buscar</Button>
       </div>
       <p className="mt-2 text-xs text-ink-soft">
-        {mode === 'catalogo' ? 'Serás dirigido al catálogo Koha (OPAC) de la Universidad.' : mode === 'repositorio' ? 'Serás dirigido al repositorio institucional.' : 'Consejo: puedes buscar por autor, título, ISBN o palabra clave.'}
+        {mode === 'catalogo' ? (koha.available ? 'Serás dirigido al catálogo Koha (OPAC) de la Universidad.' : koha.message ?? 'El catálogo en línea (OPAC) no está disponible temporalmente.') : mode === 'repositorio' ? 'Serás dirigido al repositorio institucional.' : 'Consejo: puedes buscar por autor, título, ISBN o palabra clave.'}
       </p>
     </form>
   )
 }
 
 const resourceCards = [
-  { name: 'Catálogo bibliográfico', tag: 'Catálogo Koha OPAC', desc: 'Consulta el material bibliográfico de la Biblioteca: libros físicos, revistas y más.', cta: 'Consultar catálogo', href: externalLinks.koha, icon: 'search', primary: true },
+  { name: 'Catálogo bibliográfico', tag: 'Catálogo Koha OPAC', desc: 'Consulta el material bibliográfico de la Biblioteca: libros físicos, revistas y más.', cta: 'Consultar catálogo', href: externalLinks.koha, koha: true, icon: 'search', primary: true },
   { name: 'Repositorio institucional', tag: 'Producción académica', desc: 'Accede a trabajos de grado y documentos académicos depositados en el repositorio.', cta: 'Acceder al repositorio', href: externalLinks.repository, icon: 'library', primary: false },
-  { name: 'Bases de datos académicas', tag: 'Recursos suscritos', desc: 'Accede a las bases de datos académicas suscritas por la Universidad.', cta: 'Consultar bases de datos', href: externalLinks.vortal, icon: 'database', primary: true },
+  { name: 'Bases de datos académicas', tag: 'Recursos suscritos', desc: 'Accede a las bases de datos académicas suscritas por la Universidad.', cta: 'Consultar bases de datos', to: '/recursos', icon: 'database', primary: true },
   { name: 'Guías y recursos de apoyo', tag: 'Instructivos & normas', desc: 'Busca recursos de apoyo para tus actividades académicas.', cta: 'Ver recursos', to: '/recursos', icon: 'book-open', primary: false },
 ]
 
@@ -66,6 +68,7 @@ export default function HomePage() {
   const published = useQuery({ queryKey: qk.published, queryFn: () => services.content.listPublished() })
   const avisos = published.data?.filter((c) => c.type === 'Aviso') ?? []
   const activitiesQuery = useQuery({ queryKey: qk.activities, queryFn: () => services.content.listActivities() })
+  const koha = useKoha()
 
   return (
     <div className="space-y-14">
@@ -111,7 +114,7 @@ export default function HomePage() {
         <p className="text-xs font-bold uppercase tracking-wider text-brand-700">Atención integral</p>
         <h2 className="text-3xl font-extrabold">Servicios</h2>
         <p className="mb-6 mt-1 text-ink-soft">Encuentra el servicio que necesitas y conoce cómo solicitarlo de forma ágil desde cualquier dispositivo.</p>
-        <QueryBoundary query={servicesQuery}>
+        <QueryBoundary query={servicesQuery} isEmpty={(d) => d.length === 0} empty={<NoServices />}>
           {(list) => (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {list.map((s) => <ServiceCard key={s.id} service={s} />)}
@@ -133,10 +136,11 @@ export default function HomePage() {
               <h3 className="mt-4 text-lg font-extrabold">{r.name}</h3>
               <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">{r.tag}</p>
               <p className="mt-2 flex-1 text-sm text-ink-soft">{r.desc}</p>
+              {r.koha && !koha.checking && !koha.available && <p className="mt-2 text-xs font-semibold text-amber-900">No disponible temporalmente.</p>}
               {r.href ? (
-                <Button href={r.href} variant={r.primary ? 'primary' : 'soft'} size="sm" iconRight="external-link" className="mt-4">{r.cta}</Button>
+                <Button href={r.koha ? koha.url : r.href} variant={r.primary ? 'primary' : 'soft'} size="sm" iconRight="external-link" className="mt-4">{r.cta}</Button>
               ) : (
-                <Button to={r.to!} variant="soft" size="sm" iconRight="arrow-right" className="mt-4">{r.cta}</Button>
+                <Button to={r.to!} variant={r.primary ? 'primary' : 'soft'} size="sm" iconRight="arrow-right" className="mt-4">{r.cta}</Button>
               )}
             </article>
           ))}

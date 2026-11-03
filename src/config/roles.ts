@@ -23,6 +23,8 @@ export const areaLabels: Record<Area, string> = {
   tablets: 'Préstamo de tablets',
 }
 export const allAreas = Object.keys(areaLabels) as Area[]
+/** Áreas que se pueden asignar desde "Usuarios y permisos": "Actividades" no existe como rol en el backend. */
+export const assignableAreas: Area[] = allAreas.filter((a) => a !== 'actividades')
 
 /** El administrador accede a todas las áreas; el facilitador solo a las que se le asignaron. */
 export const hasArea = (user: Pick<User, 'role' | 'areas'> | null | undefined, area: Area) =>

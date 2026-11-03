@@ -1,4 +1,5 @@
 import type { Area, Role, User } from '@/types'
+import { facultyOf } from '@/config/academics'
 
 /**
  * Traducción entre los roles del backend (RBAC) y el modelo del frontend (rol + áreas).
@@ -47,6 +48,9 @@ export interface BackendUser {
   user_type?: string
   user_type_display?: string
   program?: string
+  /** "Dependencia" en el backend; el portal guarda aquí la facultad. */
+  department?: string
+  semester?: string
   phone?: string
   is_active: boolean
   roles?: string[]
@@ -61,7 +65,8 @@ export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperu
     role,
     areas,
     program: u.program ?? '',
-    campus: '',
+    faculty: u.department || facultyOf(u.program ?? '') || undefined,
+    semester: u.semester || undefined,
     active: u.is_active,
     phone: u.phone || undefined,
     userType: u.user_type_display,
