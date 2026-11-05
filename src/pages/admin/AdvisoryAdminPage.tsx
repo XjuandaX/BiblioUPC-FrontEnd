@@ -6,7 +6,10 @@ import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import { LoadingState, QueryBoundary } from '@/components/ui/States'
+import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
+import { DataTable } from '@/components/ui/DataTable'
+import { ListToolbar } from '@/components/ui/ListToolbar'
+import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { Modal } from '@/components/ui/Modal'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { Legend, WeekGrid, WeekNav } from '@/components/calendar/WeekGrid'
@@ -98,34 +101,31 @@ export default function AdvisoryAdminPage() {
 
   return (
     <>
-      <PageHeader title="Asesorías y jornadas" description="Todas las asesorías comparten el horario de oficina (lunes a viernes 8:00–12:00 y 14:00–18:00; sábados 8:00–12:00). Aquí bloqueas las franjas en las que cada tema no se atiende." actions={<Button icon="plus" onClick={() => open(blank)}>Nuevo tema</Button>} />
+      <PageHeader title="Asesorías y jornadas" description="Todas las asesorías comparten el horario de oficina (lunes a viernes 8:00–12:00 y 14:00–18:00; sábados 8:00–12:00). Aquí bloqueas las franjas en las que cada tema no se atiende." />
       <QueryBoundary query={topics}>
         {(list) => (
-          <div className="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
-            <div className="space-y-3">
-              {list.map((t) => (
-                <div id={`topic-${t.id}`} key={t.id}>
-                <Card className={cn('!p-4 scroll-mt-24', previewId === t.id && 'ring-2 ring-brand-600')}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div><h2 className="font-bold">{t.name}</h2><p className="text-xs text-ink-soft">Facilitador: {t.facilitatorName}</p></div>
-                    <StatusBadge status={t.active ? 'Activa' : 'Inactiva'} />
-                  </div>
-                  <dl className="mt-3 grid grid-cols-2 gap-2 text-xs text-ink-soft">
-                    <div><dt className="font-bold">Franjas bloqueadas</dt><dd>{t.blockedSlots.length} por semana</dd></div>
-                    <div><dt className="font-bold">Cupos / franja</dt><dd>{t.capacity} · {t.modalities.join(', ')}</dd></div>
-                    <div><dt className="font-bold">Vigencia</dt><dd>{fmtShort(t.validFrom)} → {fmtShort(t.validTo)}</dd></div>
-                    {t.exceptions.length > 0 && <div><dt className="font-bold">Excepciones</dt><dd>{t.exceptions.map(fmtShort).join(', ')}</dd></div>}
-                  </dl>
-                  <div className="mt-3 flex gap-2">
-                    <Button size="sm" variant="soft" icon="pencil" onClick={() => open(t)}>Configurar</Button>
-                    <Button size="sm" variant="ghost" icon="calendar-days" onClick={() => setPreviewId(t.id)}>Ver calendario</Button>
-                  </div>
-                </Card>
-                </div>
+          <>
+          <div className="grid gap-5 xl:grid-cols-[16rem_1fr]">
+            {/* Tarjetas compactas: solo lo ligado a fechas y horas. Al elegir una se resalta en el calendario. */}
+            <div className="space-y-2 xl:max-h-[34rem] xl:overflow-y-auto xl:pr-1">
+              {activeTopics.map((t) => (
+                <button
+                  id={`topic-${t.id}`}
+                  key={t.id}
+                  type="button"
+                  aria-pressed={previewId === t.id}
+                  onClick={() => setPreviewId(t.id)}
+                  className={cn('block w-full scroll-mt-24 rounded-xl border bg-white px-3 py-2 text-left transition-shadow hover:shadow-sm', previewId === t.id ? 'border-brand-600 ring-1 ring-brand-600' : 'border-line/70')}
+                >
+                  <p className="truncate text-sm font-bold">{t.name}</p>
+                  <p className="text-[11px] text-ink-soft">{offeredOf(t.blockedSlots).length} franjas/semana · {t.capacity} cupo(s)</p>
+                  <p className="text-[11px] text-ink-soft">{fmtShort(t.validFrom)} → {fmtShort(t.validTo)}</p>
+                </button>
               ))}
+              {!activeTopics.length && <p className="rounded-xl bg-tint p-3 text-xs text-ink-soft">No hay temas activos para mostrar en el calendario.</p>}
             </div>
 
-            <Card className="h-fit">
+            <Card className="h-fit !p-4">
               <CardHeading
                 icon="calendar-days"
                 title="Vista previa del calendario"
@@ -133,9 +133,10 @@ export default function AdvisoryAdminPage() {
                 action={<WeekNav label={`${fmt(week, 'd MMM')} – ${fmt(addDaysISO(week, WEEK_DAYS - 1), 'd MMM')}`} onPrev={() => setWeek(addDaysISO(week, -7))} onNext={() => setWeek(addDaysISO(week, 7))} prevDisabled={week <= mondayOf(today())} />}
               />
               <Legend only={['selected', 'available', 'closed']} labels={{ selected: 'Asesoría seleccionada', available: 'Otra asesoría', closed: 'Sin asesoría' }} />
-              <div className="mt-4">
+              <div className="mt-3">
                 {slotsLoading ? <LoadingState /> : (
                   <WeekGrid
+                    compact
                     days={days}
                     rows={ALL_ADVISORY_TIMES.map((t) => ({ key: t, label: fmtTime(t) }))}
                     getCell={(d, t) => {
@@ -156,6 +157,8 @@ export default function AdvisoryAdminPage() {
               </div>
             </Card>
           </div>
+          <TopicList topics={list} onOpen={open} onNew={() => open(blank)} onPreview={(id) => { setPreviewId(id); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+          </>
         )}
       </QueryBoundary>
 
@@ -238,5 +241,54 @@ export default function AdvisoryAdminPage() {
         )}
       </Modal>
     </>
+  )
+}
+
+/** Todos los temas (activos e inactivos) en una lista con buscador y paginación de 10. */
+function TopicList({ topics, onOpen, onNew, onPreview }: { topics: AdvisoryTopic[]; onOpen: (t: AdvisoryTopic) => void; onNew: () => void; onPreview: (id: string) => void }) {
+  const [text, setText] = useState('')
+  const q = text.trim().toLowerCase()
+  const rows = topics.filter((t) => !q || `${t.name} ${t.facilitatorName ?? ''} ${t.description ?? ''}`.toLowerCase().includes(q))
+  const pg = usePagination(rows, q)
+
+  return (
+    <Card padded={false} className="mt-6 p-2 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-2 pt-2">
+        <div>
+          <h2 className="text-lg font-bold">Temas de asesoría</h2>
+          <p className="text-sm text-ink-soft">{topics.length} tema(s) registrados</p>
+        </div>
+        <Button icon="plus" onClick={onNew}>Nuevo tema</Button>
+      </div>
+      <ListToolbar search={text} onSearch={setText} placeholder="Buscar por tema, facilitador o descripción…" />
+      {!rows.length ? (
+        <EmptyState icon="headset" title="Sin temas" description={q ? 'Ningún tema coincide con la búsqueda.' : 'Crea el primer tema con «Nuevo tema».'} />
+      ) : (
+        <>
+          <DataTable
+            caption="Temas de asesoría"
+            rows={pg.slice}
+            rowKey={(t) => t.id}
+            columns={[
+              { header: 'Tema', cell: (t) => <><p className="font-semibold">{t.name}</p><p className="text-xs text-ink-soft">Facilitador: {t.facilitatorName || 'Sin asignar'}</p></> },
+              { header: 'Atención', cell: (t) => <><p>{offeredOf(t.blockedSlots).length} franjas/semana · {t.capacity} cupo(s)</p><p className="text-xs text-ink-soft">{t.modalities.join(', ')}</p></> },
+              { header: 'Vigencia', cell: (t) => <><p>{fmtShort(t.validFrom)} → {fmtShort(t.validTo)}</p>{t.exceptions.length > 0 && <p className="text-xs text-ink-soft">{t.exceptions.length} excepción(es)</p>}</> },
+              { header: 'Estado', cell: (t) => <StatusBadge status={t.active ? 'Activa' : 'Inactiva'} /> },
+              {
+                header: 'Acciones',
+                hideLabelOnMobile: true,
+                cell: (t) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="soft" icon="pencil" onClick={() => onOpen(t)}>Configurar</Button>
+                    {t.active && <Button size="sm" variant="ghost" icon="calendar-days" onClick={() => onPreview(t.id)}>Ver calendario</Button>}
+                  </div>
+                ),
+              },
+            ]}
+          />
+          <Pagination page={pg.page} pages={pg.pages} total={pg.total} onChange={pg.setPage} />
+        </>
+      )}
+    </Card>
   )
 }

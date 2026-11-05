@@ -181,15 +181,17 @@ export interface Space {
   id: string
   name: string
   kind: string
+  /** "Biblioteca piso 1" o "Biblioteca piso 2" (ver `config/spaces.ts`); vacío si no se conoce. */
+  location: string
   description: string
+  /** Capacidad máxima de personas. */
   capacity: number
-  minCapacity: number
   photo: string
   openTime: string
   closeTime: string
   status: SpaceStatus
+  /** Etiquetas que se derivan de datos del backend (p. ej. aprobación automática); no se editan. */
   features: string[]
-  floor: string
 }
 
 export interface ReservationEvent {
@@ -484,4 +486,34 @@ export interface TabletLoan {
 export interface TabletAvailability {
   total: number
   available: number
+}
+
+/** Tipo de usuario en la Universidad (el `user_type` del backend). Es distinto del rol en el portal. */
+export type UserTypeName = 'Estudiante' | 'Docente' | 'Administrativo'
+
+/** Datos del formulario de registro: paso 1 para todos y paso 2 (académico) solo para estudiantes. */
+export interface RegistrationPayload {
+  firstName: string
+  lastName: string
+  userType: UserTypeName
+  email: string
+  password: string
+  phone: string
+  faculty?: string
+  program?: string
+  semester?: string
+}
+
+export type RegistrationStatus = 'Pendiente' | 'Aprobada' | 'Rechazada'
+
+/** Solicitud de cuenta de un docente o administrativo, que el administrador aprueba o rechaza. */
+export interface RegistrationRequest {
+  id: string
+  name: string
+  email: string
+  userType: Exclude<UserTypeName, 'Estudiante'>
+  phone: string
+  createdAt: string
+  status: RegistrationStatus
+  reason?: string
 }

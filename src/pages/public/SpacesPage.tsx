@@ -65,7 +65,7 @@ export default function SpacesPage() {
           <Card>
             <CardHeading
               title={space.name}
-              subtitle={`${space.floor} · horario ${fmtTime(space.openTime)} – ${fmtTime(space.closeTime)} · disponibilidad en tiempo real`}
+              subtitle={`${space.location ? `${space.location} · ` : ''}horario ${fmtTime(space.openTime)} – ${fmtTime(space.closeTime)} · disponibilidad en tiempo real`}
               action={
                 <div className="flex flex-wrap items-center gap-2">
                   <Segmented label="Tipo de vista" value={view} onChange={setView} options={[{ value: 'semana', label: 'Semanal' }, { value: 'mes', label: 'Mensual' }]} />
@@ -125,7 +125,7 @@ export default function SpacesPage() {
             <div className="mb-4 rounded-xl border-l-4 border-lime-ink bg-tint p-3 text-sm">
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Espacio preseleccionado</p>
               <p className="font-bold text-brand-700">{space.name}</p>
-              <p className="text-xs text-ink-soft">Capacidad: {space.minCapacity}–{space.capacity} personas</p>
+              <p className="text-xs text-ink-soft">Capacidad: {space.capacity} personas</p>
             </div>
             <p className="mb-1 text-sm font-semibold">Fecha y franja horaria</p>
             <p className="mb-4 rounded-xl bg-tint px-3.5 py-2.5 text-sm text-ink-soft">

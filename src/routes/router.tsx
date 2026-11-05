@@ -13,6 +13,7 @@ import AdvisoryPage from '@/pages/public/AdvisoryPage'
 import SpacesPage from '@/pages/public/SpacesPage'
 import TabletsPage from '@/pages/public/TabletsPage'
 import LoginPage from '@/pages/public/LoginPage'
+import RegisterPage from '@/pages/public/RegisterPage'
 import NotFoundPage from '@/pages/public/NotFoundPage'
 import ActivitiesPage from '@/pages/public/ActivitiesPage'
 import ActivitiesAdminPage from '@/pages/library/ActivitiesAdminPage'
@@ -50,6 +51,7 @@ import { ProfileGate } from './ProfileGate'
 /** Mapa de rutas. Cada grupo de ProtectedRoute declara los roles permitidos. */
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/registro', element: <RegisterPage /> },
   {
     element: <PublicLayout />,
     children: [

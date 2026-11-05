@@ -3,8 +3,8 @@ import { addDaysISO, daysFromToday, mondayOf, today } from '@/utils/dates'
 
 /** La Biblioteca cuenta con dos salas: una en el primer piso y otra en el segundo. */
 export const mockSpaces: Space[] = [
-  { id: 's1', name: 'Sala de Reuniones 1', kind: 'Sala de reuniones', description: 'Sala de trabajo colaborativo ubicada en el primer piso.', capacity: 16, minCapacity: 2, photo: '', openTime: '08:00', closeTime: '18:00', status: 'Activo', features: ['Pizarra acrílica', 'Tomas de red'], floor: 'Piso 1' },
-  { id: 's2', name: 'Sala de Reuniones 2', kind: 'Sala de reuniones', description: 'Sala de reuniones ubicada en el segundo piso, con videoconferencia.', capacity: 16, minCapacity: 2, photo: '', openTime: '08:00', closeTime: '18:00', status: 'Activo', features: ['Videoconferencia', 'Conectividad HDMI'], floor: 'Piso 2' },
+  { id: 's1', name: 'Sala de Reuniones 1', kind: 'Sala de reuniones', location: 'Biblioteca piso 1', description: 'Sala de trabajo colaborativo ubicada en el primer piso.', capacity: 16, photo: '', openTime: '08:00', closeTime: '18:00', status: 'Activo', features: [] },
+  { id: 's2', name: 'Sala de Reuniones 2', kind: 'Sala de reuniones', location: 'Biblioteca piso 2', description: 'Sala de reuniones ubicada en el segundo piso, con videoconferencia.', capacity: 16, photo: '', openTime: '08:00', closeTime: '18:00', status: 'Activo', features: [] },
 ]
 
 export const spacePurposes = ['Estudio grupal curricular', 'Trabajo de grado', 'Reunión de semillero', 'Sustentación preliminar', 'Taller o actividad académica', 'Otro']

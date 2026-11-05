@@ -53,6 +53,8 @@ export const managementNav: NavGroup[] = [
         children: [
           { label: 'Reservas', to: '/biblioteca/reservas', icon: 'clipboard-list', area: 'espacios' },
           { label: 'Bloqueos', to: '/biblioteca/bloqueos', icon: 'ban', area: 'espacios' },
+          // El catálogo solo lo edita el administrador (permiso `spaces.manage_spaces` del backend).
+          { label: 'Catálogo', to: '/admin/espacios', icon: 'building', roles: adminRoles },
         ],
       },
       {
@@ -75,7 +77,6 @@ export const managementNav: NavGroup[] = [
       { label: 'Usuarios y permisos', to: '/admin/usuarios', icon: 'users', roles: adminRoles },
       { label: 'Líneas de formación', to: '/admin/lineas-formacion', icon: 'book-open', roles: adminRoles },
       { label: 'Asesorías y jornadas', to: '/admin/asesorias', icon: 'headset', roles: adminRoles },
-      { label: 'Catálogo de espacios', to: '/admin/espacios', icon: 'building', roles: adminRoles },
       { label: 'Parámetros generales', to: '/admin/parametros', icon: 'settings', roles: adminRoles },
       { label: 'Estadísticas', to: '/admin/estadisticas', icon: 'bar-chart', roles: adminRoles },
     ],

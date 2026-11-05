@@ -81,4 +81,33 @@ export const authService: IAuthService = {
     }
     return fetchUser()
   },
+
+  /**
+   * Registro de cuentas. El backend aún no tiene este endpoint: la propuesta (ver el documento de correcciones)
+   * es `POST /auth/register/`, que crea al estudiante activo y deja al docente o administrativo pendiente.
+   */
+  async register(p) {
+    const body = {
+      first_name: p.firstName.trim(),
+      last_name: p.lastName.trim(),
+      email: p.email.trim().toLowerCase(),
+      password: p.password,
+      user_type: USER_TYPE_TO_BACKEND[p.userType],
+      phone: p.phone.trim(),
+      ...(p.userType === 'Estudiante' ? { department: p.faculty ?? '', program: p.program ?? '', semester: p.semester ?? '' } : {}),
+    }
+    try {
+      const res = await http.post<{ status?: string }>('/auth/register/', body, { auth: false })
+      return { pending: res.status ? res.status !== 'ACTIVE' : p.userType !== 'Estudiante' }
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 405)) throw notAvailable('El registro de cuentas')
+      throw e
+    }
+  },
 }
+
+const USER_TYPE_TO_BACKEND = { Estudiante: 'STUDENT', Docente: 'TEACHER', Administrativo: 'ADMINISTRATIVE' } as const
+
+/** El endpoint todavía no existe en el backend (responde 404). */
+export const notAvailable = (what: string) =>
+  new ApiError(`${what} aún no está disponible en el servidor. El equipo de backend debe habilitarlo.`, 501)

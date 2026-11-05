@@ -16,11 +16,12 @@ import { useToast } from '@/components/ui/Toast'
 import { Link } from 'react-router-dom'
 import { fmt, fmtDateTime, fmtTime, today } from '@/utils/dates'
 import { faculties, facultyNames, semesters } from '@/config/academics'
+import { isAdministrative, phoneSchema } from '@/utils/validation'
 
 /** Facultad y programa son obligatorios para los estudiantes; el personal puede dejarlos vacíos. */
 const schemaFor = (required: boolean) =>
   z.object({
-    phone: z.string().regex(/^\+?[\d\s]{7,16}$/, 'Escribe un teléfono válido (solo números y espacios).'),
+    phone: phoneSchema,
     faculty: required ? z.string().min(1, 'Selecciona tu facultad.') : z.string(),
     program: required ? z.string().min(1, 'Selecciona tu programa académico.') : z.string(),
     semester: z.string(),
@@ -38,11 +39,13 @@ export default function AccountPage() {
   const requests = useQuery({ queryKey: qk.requests(user?.id), queryFn: () => services.requests.listForUser(user!.id), enabled: !!user })
   const activity = useQuery({ queryKey: [...qk.requests(user?.id), 'activity'], queryFn: () => services.requests.listActivity(), enabled: !!user })
   const form = useForm<Values>({
-    resolver: zodResolver(schemaFor(role === 'estudiante')),
+    resolver: zodResolver(schemaFor(role === 'estudiante' && !isAdministrative(user))),
     defaultValues: { phone: user?.phone ?? '', faculty: user?.faculty ?? '', program: user?.faculty ? user.program : '', semester: user?.semester ?? '' },
   })
   const faculty = form.watch('faculty')
-  const save = useAction((v: Values) => services.auth.updateProfile(user!.id, v), {
+  // Los administrativos no son estudiantes: solo registran su teléfono.
+  const administrative = isAdministrative(user)
+  const save = useAction((v: Values) => services.auth.updateProfile(user!.id, administrative ? { phone: v.phone } : v), {
     success: 'Datos actualizados.',
     onSuccess: (u) => { setUser(u); setEditing(false) },
   })
@@ -71,12 +74,13 @@ export default function AccountPage() {
 
       <div className="space-y-6">
         <Card>
-          <CardHeading icon="user" title="Datos académicos y de contacto" subtitle="Puedes completar o actualizar los datos que no provee el sistema institucional" />
+          <CardHeading icon="user" title={administrative ? 'Datos de contacto' : 'Datos académicos y de contacto'} subtitle="Puedes completar o actualizar los datos que no provee el sistema institucional" />
           {editing ? (
             <form onSubmit={form.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2" noValidate>
               <FormField label="Teléfono celular" required error={form.formState.errors.phone?.message}>
-                {(p) => <Input {...p} {...form.register('phone')} invalid={p['aria-invalid']} type="tel" placeholder="+57 300 000 0000" />}
+                {(p) => <Input {...p} {...form.register('phone')} invalid={p['aria-invalid']} type="tel" inputMode="tel" placeholder="300 123 4567" />}
               </FormField>
+              {!administrative && <>
               <FormField label="Semestre" hint="Elige “No aplica” si no eres estudiante.">
                 {(p) => <Select {...p} {...form.register('semester')}><option value="">No aplica</option>{semesters.map((s) => <option key={s} value={s}>{semesterLabel(s)}</option>)}</Select>}
               </FormField>
@@ -96,6 +100,7 @@ export default function AccountPage() {
                   </Select>
                 )}
               </FormField>
+              </>}
               <div className="flex gap-2 sm:col-span-2">
                 <Button type="submit" icon="check" loading={save.isPending}>Guardar cambios</Button>
                 <Button variant="ghost" onClick={() => setEditing(false)}>Cancelar</Button>
@@ -105,9 +110,11 @@ export default function AccountPage() {
             <>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Teléfono</dt><dd className="font-semibold">{user.phone || 'Sin registrar'}</dd></div>
+                {!administrative && <>
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Semestre</dt><dd className="font-semibold">{semesterLabel(user.semester)}</dd></div>
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Facultad</dt><dd className="font-semibold">{user.faculty || 'Sin registrar'}</dd></div>
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Programa académico</dt><dd className="font-semibold">{user.program || 'Sin registrar'}</dd></div>
+                </>}
               </dl>
               <Button className="mt-4" variant="soft" icon="pencil" onClick={() => { form.reset({ phone: user.phone ?? '', faculty: user.faculty ?? '', program: user.faculty ? user.program : '', semester: user.semester ?? '' }); setEditing(true) }}>Actualizar datos</Button>
             </>

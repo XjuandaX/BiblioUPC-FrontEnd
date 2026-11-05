@@ -7,7 +7,8 @@ import { facultyOf } from '@/config/academics'
  *   Backend                    →  Frontend
  *   Administrador (o superusuario) → administrador
  *   Facilitador                → facilitador · asesorías
- *   Personal autorizado        → facilitador · capacitaciones, espacios
+ *   Personal autorizado        → facilitador · capacitaciones  (permiso trainings.manage_requests)
+ *   Personal de espacios       → facilitador · espacios        (permiso spaces.manage_reservations)
  *   Responsable de préstamos   → facilitador · tablets
  *   Usuario / sin roles        → estudiante
  *
@@ -15,7 +16,8 @@ import { facultyOf } from '@/config/academics'
  */
 const AREAS_BY_BACKEND_ROLE: Record<string, Area[]> = {
   Facilitador: ['asesorias'],
-  'Personal autorizado': ['capacitaciones', 'espacios'],
+  'Personal autorizado': ['capacitaciones'],
+  'Personal de espacios': ['espacios'],
   'Responsable de préstamos': ['tablets'],
 }
 
@@ -31,13 +33,14 @@ export function toBackendRoles(role: Role, areas: Area[]): string[] {
   if (role !== 'facilitador') return []
   const names = new Set<string>()
   if (areas.includes('asesorias')) names.add('Facilitador')
-  if (areas.includes('capacitaciones') || areas.includes('espacios')) names.add('Personal autorizado')
+  if (areas.includes('capacitaciones')) names.add('Personal autorizado')
+  if (areas.includes('espacios')) names.add('Personal de espacios')
   if (areas.includes('tablets')) names.add('Responsable de préstamos')
   return [...names]
 }
 
 /** Roles que el frontend administra; el rol base "Usuario" nunca se toca. */
-export const MANAGED_BACKEND_ROLES = ['Administrador', 'Facilitador', 'Personal autorizado', 'Responsable de préstamos']
+export const MANAGED_BACKEND_ROLES = ['Administrador', 'Facilitador', 'Personal autorizado', 'Personal de espacios', 'Responsable de préstamos']
 
 export interface BackendUser {
   id: string
@@ -70,7 +73,7 @@ export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperu
     active: u.is_active,
     phone: u.phone || undefined,
     userType: u.user_type_display,
-    // Los usuarios con rol de gestión no pasan por "Completa tu perfil".
-    profileComplete: role !== 'estudiante' || !!(u.phone && u.program),
+    // Los usuarios con rol de gestión no pasan por "Completa tu perfil"; un administrativo solo necesita su teléfono.
+    profileComplete: role !== 'estudiante' || (u.user_type === 'ADMINISTRATIVE' ? !!u.phone : !!(u.phone && u.program)),
   }
 }

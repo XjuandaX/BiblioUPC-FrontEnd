@@ -11,9 +11,10 @@ import { Icon } from '@/components/ui/Icon'
 import { Button } from '@/components/ui/Button'
 import { apiMode } from '@/config/env'
 import { FormField, Input } from '@/components/ui/FormField'
+import { institutionalEmailSchema } from '@/utils/validation'
 
 const schema = z.object({
-  email: z.string().trim().min(1, 'Escribe tu correo institucional.').email('El correo no tiene un formato válido.').refine((v) => v.toLowerCase().endsWith('@unicesar.edu.co'), 'Usa tu correo institucional (@unicesar.edu.co).'),
+  email: institutionalEmailSchema,
   password: z.string().min(1, 'Escribe tu contraseña.'),
 })
 type Values = z.infer<typeof schema>
@@ -29,7 +30,6 @@ export default function LoginPage() {
   const location = useLocation()
   const state = location.state as { from?: string; expired?: boolean } | null
   const [show, setShow] = useState(false)
-  const [help, setHelp] = useState(false)
   const [serverError, setServerError] = useState('')
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } })
   const { errors, isSubmitting } = form.formState
@@ -57,14 +57,14 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen place-items-center bg-canvas px-4 py-10">
       <div className="w-full max-w-md">
-        <Link to="/" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-brand-700"><Icon name="arrow-left" size={16} /> Volver al portal de la Biblioteca</Link>
+        <Link to="/" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-brand-700"><Icon name="arrow-left" size={16} /> Volver al portal BiblioUPC</Link>
         <div className="overflow-hidden rounded-2xl border-t-4 border-brand-700 bg-white shadow-xl">
           <form onSubmit={submit} className="space-y-5 p-8" noValidate>
             <div className="text-center">
               <LogoFull className="mx-auto h-14" />
-              <p className="mt-2 text-xl font-extrabold text-brand-700">Biblioteca</p>
-              <h1 className="mt-5 text-3xl font-extrabold">Ingresa a la Biblioteca</h1>
-              <p className="mt-1 text-sm text-ink-soft">Utiliza tus credenciales institucionales para acceder a los servicios de la Biblioteca.</p>
+              <p className="mt-2 text-xl font-extrabold text-brand-700">BiblioUPC</p>
+              <h1 className="mt-5 text-3xl font-extrabold">Ingresa a BiblioUPC</h1>
+              <p className="mt-1 text-sm text-ink-soft">Utiliza tu correo institucional y tu contraseña para acceder a los servicios de BiblioUPC.</p>
             </div>
 
             {state?.expired ? (
@@ -91,10 +91,7 @@ export default function LoginPage() {
 
             <Button type="submit" full size="lg" loading={isSubmitting} iconRight="arrow-right">Iniciar sesión</Button>
 
-            <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} className="mx-auto flex items-center gap-2 text-sm font-semibold text-brand-700"><Icon name="info" size={16} /> ¿Necesitas ayuda para acceder?</button>
-            {help && (
-              <p className="rounded-xl bg-tint p-3 text-xs text-ink-soft">Ingresa con el mismo correo y contraseña de tu cuenta institucional. Si olvidaste tu contraseña o tu cuenta está bloqueada, comunícate con la Dirección de Tecnologías de la Información (datos de contacto por definir).</p>
-            )}
+            <p className="text-center text-sm text-ink-soft">¿No tienes una cuenta? <Link to="/registro" className="font-bold text-brand-700 hover:underline">Regístrate aquí</Link></p>
 
             {!apiMode && (
               <fieldset className="rounded-xl border border-dashed border-amber-400 bg-amber-50 p-3">
@@ -109,7 +106,7 @@ export default function LoginPage() {
             )}
           </form>
         </div>
-        <p className="mt-6 text-center text-xs text-ink-soft">© {new Date().getFullYear()} Universidad Popular del Cesar – BiblioUPC. Prototipo.</p>
+        <p className="mt-6 text-center text-xs text-ink-soft">© {new Date().getFullYear()} Universidad Popular del Cesar – BiblioUPC.</p>
       </div>
     </div>
   )

@@ -1,6 +1,7 @@
 import type { IAuthService } from '../contracts'
 import { demoUserByRole } from '@/mocks/users'
-import { clone, delay } from '@/utils/misc'
+import type { RegistrationPayload, User } from '@/types'
+import { clone, delay, nextId } from '@/utils/misc'
 import { db } from './db'
 
 export const authService: IAuthService = {
@@ -10,6 +11,9 @@ export const authService: IAuthService = {
     if (!mail.endsWith('@unicesar.edu.co')) throw new Error('Usa tu correo institucional (@unicesar.edu.co).')
     // Maqueta: cualquier contraseña no vacía es válida para un usuario existente.
     const user = db.users.find((u) => u.email === mail)
+    const request = db.registrationRequests.find((r) => r.email === mail && r.status !== 'Aprobada')
+    if (!user && request?.status === 'Pendiente') throw new Error('Tu solicitud de cuenta está pendiente: espera a que el administrador la acepte.')
+    if (!user && request?.status === 'Rechazada') throw new Error(`Tu solicitud de cuenta fue rechazada${request.reason ? `: ${request.reason}` : '.'}`)
     if (!user || !password) throw new Error('Correo o contraseña incorrectos.')
     if (!user.active) throw new Error('Tu cuenta está inactiva. Comunícate con la Biblioteca.')
     return clone(user)
@@ -42,4 +46,33 @@ export const authService: IAuthService = {
     Object.assign(user, patch)
     return clone(user)
   },
+  async register(payload) {
+    await delay(700)
+    const email = payload.email.trim().toLowerCase()
+    if (db.users.some((u) => u.email === email) || db.registrationRequests.some((r) => r.email === email && r.status === 'Pendiente')) {
+      throw new Error('Ya existe una cuenta o una solicitud con este correo institucional.')
+    }
+    const name = `${payload.firstName.trim()} ${payload.lastName.trim()}`
+    if (payload.userType === 'Estudiante') {
+      db.users.push({ ...newUser(email, name, payload), id: nextId('u') })
+      return { pending: false }
+    }
+    db.registrationRequests.unshift({ id: nextId('rr'), name, email, userType: payload.userType, phone: payload.phone, createdAt: new Date().toISOString(), status: 'Pendiente', payload })
+    return { pending: true }
+  },
 }
+
+/** Usuario creado desde el registro: entra con rol base y el perfil ya completo. */
+export const newUser = (email: string, name: string, p: RegistrationPayload): Omit<User, 'id'> => ({
+  name,
+  email,
+  role: 'estudiante',
+  userType: p.userType,
+  program: p.program ?? '',
+  faculty: p.faculty,
+  semester: p.semester,
+  phone: p.phone,
+  active: true,
+  areas: [],
+  profileComplete: true,
+})
