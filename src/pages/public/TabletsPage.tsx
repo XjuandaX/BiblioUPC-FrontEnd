@@ -27,7 +27,7 @@ export default function TabletsPage() {
                 <ul className="grid grid-cols-3 gap-3 text-center">
                   <li className="rounded-xl bg-emerald-50 p-4"><p className="text-3xl font-extrabold text-brand-700">{count('Disponible')}</p><p className="text-xs font-semibold text-ink-soft">Disponibles</p></li>
                   <li className="rounded-xl bg-sky-50 p-4"><p className="text-3xl font-extrabold text-sky-700">{count('Prestada')}</p><p className="text-xs font-semibold text-ink-soft">En uso</p></li>
-                  <li className="rounded-xl bg-slate-100 p-4"><p className="text-3xl font-extrabold text-slate-600">{count('En mantenimiento') + count('No disponible')}</p><p className="text-xs font-semibold text-ink-soft">No disponibles</p></li>
+                  <li className="rounded-xl bg-slate-100 p-4"><p className="text-3xl font-extrabold text-slate-600">{count('En mantenimiento') + count('Dañada') + count('Dada de baja')}</p><p className="text-xs font-semibold text-ink-soft">No disponibles</p></li>
                 </ul>
               )
             }}

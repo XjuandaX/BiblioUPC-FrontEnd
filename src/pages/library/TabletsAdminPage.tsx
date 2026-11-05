@@ -13,7 +13,9 @@ import { FormField, Input, Select } from '@/components/ui/FormField'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 
-const statuses: TabletStatus[] = ['Disponible', 'Prestada', 'En mantenimiento', 'No disponible']
+const statuses: TabletStatus[] = ['Disponible', 'Prestada', 'En mantenimiento', 'Dañada', 'Dada de baja']
+/** "Prestada" la pone el sistema al entregar un préstamo: no se elige a mano. */
+const manual = statuses.filter((s) => s !== 'Prestada')
 type Mode = { type: 'detalle' | 'editar' | 'nuevo'; tablet?: Tablet } | null
 const blank = { code: '', serial: '', model: '', accessories: '', status: 'Disponible' as TabletStatus }
 
@@ -54,8 +56,8 @@ export default function TabletsAdminPage() {
   return (
     <>
       <PageHeader title="Inventario de tablets" description="Registra y administra los equipos disponibles para préstamo. Haz clic en un equipo para ver su detalle y gestionarlo." actions={<Button icon="plus" onClick={() => openForm({ type: 'nuevo' })}>Registrar tablet</Button>} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
-        {statuses.map((s, i) => <DashboardCard key={s} label={s} value={all.filter((t) => t.status === s).length} icon="tablet" tone={(['brand', 'cyan', 'orange', 'violet'] as const)[i]} />)}
+      <div className="mb-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        {statuses.map((s, i) => <DashboardCard key={s} label={s} value={all.filter((t) => t.status === s).length} icon={(['check-circle', 'tablet', 'settings', 'alert-triangle', 'ban'] as const)[i]} tone={(['brand', 'cyan', 'orange', 'violet', 'lime'] as const)[i]} />)}
       </div>
 
       <Card padded={false} className="p-2 sm:p-4">
@@ -107,8 +109,8 @@ export default function TabletsAdminPage() {
             </dl>
             <FormField label="Cambiar estado operativo">
               {(p) => (
-                <Select {...p} value={tablet.status} onChange={(e) => setTabletStatus.mutate({ id: tablet.id, status: e.target.value as TabletStatus })}>
-                  {statuses.map((s) => <option key={s}>{s}</option>)}
+                <Select {...p} value={tablet.status} disabled={tablet.status === 'Prestada'} onChange={(e) => setTabletStatus.mutate({ id: tablet.id, status: e.target.value as TabletStatus })}>
+                  {(tablet.status === 'Prestada' ? statuses : manual).map((s) => <option key={s}>{s}</option>)}
                 </Select>
               )}
             </FormField>
@@ -121,7 +123,7 @@ export default function TabletsAdminPage() {
           <FormField label="Código interno" required>{(p) => <Input {...p} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />}</FormField>
           <FormField label="Serial" required>{(p) => <Input {...p} value={form.serial} onChange={(e) => setForm({ ...form, serial: e.target.value })} />}</FormField>
           <FormField label="Modelo" required>{(p) => <Input {...p} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />}</FormField>
-          <FormField label="Estado operativo">{(p) => <Select {...p} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as TabletStatus })}>{statuses.map((s) => <option key={s}>{s}</option>)}</Select>}</FormField>
+          <FormField label="Estado operativo">{(p) => <Select {...p} value={form.status} disabled={form.status === 'Prestada'} onChange={(e) => setForm({ ...form, status: e.target.value as TabletStatus })}>{(form.status === 'Prestada' ? statuses : manual).map((s) => <option key={s}>{s}</option>)}</Select>}</FormField>
           <FormField label="Accesorios" hint="Separados por coma" className="sm:col-span-2">{(p) => <Input {...p} value={form.accessories} onChange={(e) => setForm({ ...form, accessories: e.target.value })} placeholder="Cargador, Funda" />}</FormField>
         </div>
       </Modal>

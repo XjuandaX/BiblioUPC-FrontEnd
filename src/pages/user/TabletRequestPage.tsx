@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { FormField, Input, Select } from '@/components/ui/FormField'
+import { FormField, Input } from '@/components/ui/FormField'
 import { useAuth } from '@/context/AuthContext'
 import { qk, useAction } from '@/hooks/useData'
 import { services } from '@/services'
@@ -14,7 +14,6 @@ import { SPACE_SLOTS, isOfficeSlot, slotKey } from '@/config/schedule'
 import { fmt, fmtTime, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
-const purposes = ['Estudio individual', 'Lectura de artículos', 'Consulta de bases de datos', 'Trabajo en grupo', 'Otro']
 const conditions = [
   'Uso exclusivo dentro del campus para fines académicos.',
   'Tiempo máximo de uso: el de la franja reservada (la devolución es el mismo día).',
@@ -27,7 +26,6 @@ export default function TabletRequestPage() {
   const { user } = useAuth()
   const [date, setDate] = useState('')
   const [slot, setSlot] = useState('')
-  const [purpose, setPurpose] = useState(purposes[0])
   const [accept, setAccept] = useState(false)
   const [done, setDone] = useState<TabletLoan | null>(null)
 
@@ -40,7 +38,7 @@ export default function TabletRequestPage() {
   const request = useAction(
     () => {
       const [start, end] = slot.split('-')
-      return services.tablets.requestLoan(user!.id, { date, start, end, purpose })
+      return services.tablets.requestLoan(user!.id, { date, start, end })
     },
     { success: 'Tablet reservada.', invalidate: ['loans', 'requests'], onSuccess: setDone },
   )
@@ -100,8 +98,13 @@ export default function TabletRequestPage() {
           </Card>
 
           <Card>
-            <CardHeading icon="tablet" title="2. Uso del equipo" />
-            <FormField label="¿Para qué la usarás?" className="max-w-sm">{(p) => <Select {...p} value={purpose} onChange={(e) => setPurpose(e.target.value)}>{purposes.map((x) => <option key={x}>{x}</option>)}</Select>}</FormField>
+            <CardHeading icon="tablet" title="2. Confirma tu reserva" />
+            <div className="rounded-xl border-l-4 border-orange bg-tint p-3 text-sm">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Fecha y franja seleccionadas</p>
+              <p className={cn('font-semibold first-letter:uppercase', !(date && slot) && 'font-normal text-ink-soft')}>
+                {date && slot ? `${fmt(date, "EEEE d 'de' MMMM")}, ${fmtTime(slot.split('-')[0])} – ${fmtTime(slot.split('-')[1])}` : 'Elige la fecha y una franja con equipos disponibles'}
+              </p>
+            </div>
             <label className="mt-5 flex gap-3 text-sm">
               <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-brand-700" />
               <span>Acepto las condiciones de uso del préstamo de tablets.</span>

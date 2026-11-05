@@ -44,6 +44,8 @@ import type {
   TabletStatus,
   TabletAvailability,
   TabletLoan,
+  TabletIncident,
+  IncidentTypeCode,
   ReturnCondition,
   TrainingLine,
   TrainingRequest,
@@ -59,7 +61,7 @@ export interface IAuthService {
   restoreSession(): Promise<User | null>
   signInDemo(role: Role): Promise<User | null>
   signOut(): Promise<void>
-  updateProfile(userId: string, patch: Partial<Pick<User, 'phone' | 'program' | 'faculty' | 'semester' | 'profileComplete' | 'photo'>>): Promise<User>
+  updateProfile(userId: string, patch: Partial<Pick<User, 'phone' | 'program' | 'faculty' | 'semester' | 'photo'>>): Promise<User>
   /** Crea la cuenta. Estudiantes: activa de inmediato (`pending: false`); docentes y administrativos: queda pendiente de aprobación. */
   register(payload: RegistrationPayload): Promise<{ pending: boolean }>
 }
@@ -156,7 +158,14 @@ export interface IAdvisoryService {
   /** Estado por día del mes (yyyy-MM): Disponible si queda al menos una franja libre. */
   getMonth(topicId: string, month: string): Promise<Record<string, CellState>>
   book(userId: string, payload: AppointmentPayload): Promise<Appointment>
-  listAppointments(filter?: { facilitatorId?: string; userId?: string }): Promise<Appointment[]>
+  /** `agenda: true` = citas que atiende el personal (las del facilitador indicado o, para el administrador, todas). */
+  listAppointments(filter?: { facilitatorId?: string; userId?: string; agenda?: boolean }): Promise<Appointment[]>
+  /** HU-15: citas de la agenda entre dos fechas (ambas incluidas), para el calendario. */
+  listAgenda(from: string, to: string, facilitatorId?: string): Promise<Appointment[]>
+  /** HU-15: el personal cambia la fecha y hora de una cita a otra franja libre del mismo tema y avisa al solicitante. */
+  rescheduleAsStaff(id: string, target: { date: string; time: string }, reason?: string): Promise<Appointment>
+  /** HU-15: el personal rechaza (anula) una cita agendada con un motivo; se avisa al solicitante. */
+  rejectAppointment(id: string, reason: string): Promise<Appointment>
   recordResult(id: string, result: string): Promise<Appointment>
   /** El solicitante no se presentó a la cita. */
   markNoShow(id: string, note?: string): Promise<Appointment>
@@ -210,7 +219,7 @@ export interface ITabletsService {
   setStatus(id: string, status: TabletStatus): Promise<Tablet>
   /** Equipos libres en una franja (HU-22). */
   availability(date: string, start: string, end: string): Promise<TabletAvailability>
-  requestLoan(userId: string, payload: { date: string; start: string; end: string; purpose: string }): Promise<TabletLoan>
+  requestLoan(userId: string, payload: { date: string; start: string; end: string }): Promise<TabletLoan>
   /** Lista los préstamos y, al consultarlos, revisa cuáles están vencidos y avisa (HU-24). */
   listLoans(filter?: { userId?: string }): Promise<TabletLoan[]>
   /** El solicitante cancela su préstamo antes de la franja. */
@@ -219,6 +228,8 @@ export interface ITabletsService {
   cancelLoanAsStaff(id: string, reason: string): Promise<TabletLoan>
   registerDelivery(id: string, data: { tabletId: string; accessories: string[]; condition: string; notes?: string; by: string }): Promise<TabletLoan>
   registerReturn(id: string, data: { condition: ReturnCondition; accessories: string[]; notes?: string; by: string }): Promise<TabletLoan>
+  /** HU-24: novedades de los préstamos (daños, accesorios faltantes, vencimientos…), con filtros del backend. */
+  listIncidents(filter?: { type?: IncidentTypeCode; from?: string; to?: string }): Promise<TabletIncident[]>
 }
 
 export interface IStatisticsService {

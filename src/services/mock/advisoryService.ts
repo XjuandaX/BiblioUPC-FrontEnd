@@ -8,7 +8,7 @@ import { db, pushRequest, syncRequest } from './db'
 import { notify } from './notify'
 
 const taken = (facilitatorId: string, date: string, time: string) =>
-  db.appointments.filter((a) => a.facilitatorId === facilitatorId && a.date === date && a.time === time && a.status !== 'Cancelada').length
+  db.appointments.filter((a) => a.facilitatorId === facilitatorId && a.date === date && a.time === time && a.status !== 'Cancelada' && a.status !== 'Rechazada').length
 
 /** ¿El tema atiende esta franja? Debe estar en horario de oficina, vigente, activo y no bloqueada por el administrador. */
 function offered(topic: AdvisoryTopic, date: string, time: string) {
@@ -148,6 +148,39 @@ export const advisoryService: IAdvisoryService = {
         .filter((a) => (!filter?.facilitatorId || a.facilitatorId === filter.facilitatorId) && (!filter?.userId || a.requesterId === filter.userId))
         .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)),
     )
+  },
+  async listAgenda(from, to, facilitatorId) {
+    await delay(250)
+    return clone(
+      db.appointments
+        .filter((a) => a.date >= from && a.date <= to && (!facilitatorId || a.facilitatorId === facilitatorId))
+        .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)),
+    )
+  },
+  async rescheduleAsStaff(id, target, reason) {
+    await delay(500)
+    const a = getAppointment(id)
+    if (a.status !== 'Agendada') throw new Error('Solo se puede cambiar la fecha de una cita agendada.')
+    if (a.date === target.date && a.time === target.time) throw new Error('Elige una franja distinta a la actual.')
+    if (slotState(getTopic(a.topicId), target.date, target.time) !== 'Disponible') throw new Error('Esa franja ya no está disponible. Elige otra.')
+    a.date = target.date
+    a.time = target.time
+    a.reason = reason?.trim() || undefined
+    const req = db.requests.find((r) => r.id === id)
+    if (req) req.scheduledFor = target.date
+    syncRequest(id, 'Aprobada', 'Fecha cambiada por el personal de la Biblioteca.')
+    notify(a.requesterId, 'modificada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: reason?.trim() || 'La Biblioteca cambió la fecha y hora de tu cita.' })
+    return clone(a)
+  },
+  async rejectAppointment(id, reason) {
+    await delay(400)
+    const a = getAppointment(id)
+    if (a.status !== 'Agendada') throw new Error('Esta cita ya no se puede rechazar.')
+    a.status = 'Rechazada'
+    a.reason = reason
+    syncRequest(id, 'Rechazada', reason)
+    notify(a.requesterId, 'rechazada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: reason })
+    return clone(a)
   },
   async markNoShow(id, note) {
     await delay()

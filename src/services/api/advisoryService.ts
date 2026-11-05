@@ -2,8 +2,9 @@ import { eachDayOfInterval, endOfMonth, parseISO, startOfMonth } from 'date-fns'
 import type { IAdvisoryService } from '../contracts'
 import type { AdvisorySlot, AdvisoryTopic, Appointment, CellState, Modality } from '@/types'
 import { ALL_ADVISORY_TIMES, advisoryStartTimes } from '@/config/schedule'
-import { addDaysISO, toISODate } from '@/utils/dates'
+import { addDaysISO, mondayOf, toISODate } from '@/utils/dates'
 import { ApiError, http } from './http'
+import { notAvailable } from './authService'
 import { MODALITY_FROM_BACKEND, dowFromBackend, dowToBackend, hhmm, numId } from './shared'
 
 // ---------------------------------------------------------------- temas y jornadas (HU-13)
@@ -170,7 +171,8 @@ interface BackendAppointment {
 }
 
 function appointmentStatus(status: string, attended?: boolean | null): Appointment['status'] {
-  if (status === 'CANCELLED' || status === 'REJECTED') return 'Cancelada'
+  if (status === 'REJECTED') return 'Rechazada'
+  if (status === 'CANCELLED') return 'Cancelada'
   if (status === 'COMPLETED') return attended === false ? 'Inasistencia' : 'Completada'
   return 'Agendada'
 }
@@ -194,6 +196,36 @@ const toAppointment = (a: BackendAppointment, mine: boolean): Appointment => ({
 
 /** Semanas de la agenda del facilitador que se consultan: la anterior y las próximas ocho. */
 const AGENDA_WEEKS = { back: 1, ahead: 8 }
+
+/**
+ * Citas de la agenda en las semanas que cubren [from, to]. El listado de `/advisories/agenda/` no trae la necesidad
+ * ni la asistencia: se consulta el detalle de cada cita. El id del tema se busca por nombre (lo necesita "Cambiar fecha").
+ * `scope=all` es la propuesta para que el administrador vea todas las citas; si el backend no lo reconoce, lo ignora.
+ */
+async function agendaBetween(from: string, to: string, all: boolean) {
+  const weeks: string[] = []
+  for (let w = mondayOf(from); w <= to; w = addDaysISO(w, 7)) weeks.push(w)
+  const [results, topics] = await Promise.all([
+    Promise.all(weeks.map((date) => http.get<{ appointments: BackendAppointment[] }>('/advisories/agenda/', { query: { view: 'week', date, ...(all ? { scope: 'all' } : {}) } }))),
+    http.all<BackendTopic>('/advisories/topics/', undefined, false).catch(() => [] as BackendTopic[]),
+  ])
+  const list = results.flatMap((r) => r.appointments).filter((a) => a.date >= from && a.date <= to)
+  const detailed = await Promise.all(list.map((a) => http.get<BackendAppointment>(`/advisories/agenda/appointments/${a.id}/`).catch(() => a)))
+  const topicId = new Map(topics.map((t) => [t.name, String(t.id)]))
+  return detailed
+    .map((a) => ({ ...toAppointment(a, false), topicId: topicId.get(a.topic) ?? '' }))
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
+}
+
+/** Acciones del personal sobre una cita que el backend todavía no expone (responden 404/405). */
+async function staffAction(id: string, action: 'reschedule' | 'reject', body: object, what: string) {
+  try {
+    return toAppointment(await http.post<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/${action}/`, body), false)
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) throw notAvailable(what)
+    throw e
+  }
+}
 
 export const advisoryService: IAdvisoryService = {
   async listTopics(onlyActive) {
@@ -248,18 +280,30 @@ export const advisoryService: IAdvisoryService = {
   },
 
   async listAppointments(filter) {
-    if (filter?.facilitatorId) {
-      const monday = (d: Date) => addDaysISO(toISODate(d), -((d.getDay() + 6) % 7))
-      const start = monday(new Date())
-      const weeks = Array.from({ length: AGENDA_WEEKS.back + AGENDA_WEEKS.ahead + 1 }, (_, i) => addDaysISO(start, (i - AGENDA_WEEKS.back) * 7))
-      const results = await Promise.all(weeks.map((date) => http.get<{ appointments: BackendAppointment[] }>('/advisories/agenda/', { query: { view: 'week', date } })))
-      const list = results.flatMap((r) => r.appointments)
-      // El listado de la agenda no trae la necesidad ni la asistencia: se consulta el detalle de cada cita.
-      const detailed = await Promise.all(list.map((a) => http.get<BackendAppointment>(`/advisories/agenda/appointments/${a.id}/`).catch(() => a)))
-      return detailed.map((a) => toAppointment(a, false)).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
+    if (filter?.agenda || filter?.facilitatorId) {
+      const start = mondayOf(new Date())
+      return agendaBetween(addDaysISO(start, -7 * AGENDA_WEEKS.back), addDaysISO(start, 7 * (AGENDA_WEEKS.ahead + 1) - 1), !filter.facilitatorId)
     }
     const list = await http.all<BackendAppointment>('/advisories/appointments/')
     return list.map((a) => toAppointment(a, true))
+  },
+
+  listAgenda(from, to, facilitatorId) {
+    return agendaBetween(from, to, !facilitatorId)
+  },
+
+  async rescheduleAsStaff(id, target, reason) {
+    // El backend pide el id de la franja: se busca entre las del tema de la cita.
+    const current = (await http.get<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/`)).topic
+    const topic = (await http.all<BackendTopic>('/advisories/topics/', undefined, false)).find((t) => t.name === current)
+    if (!topic) throw new ApiError('No se encontró el tema de la cita.', 404)
+    const slot = (await slotsBetween(String(topic.id), target.date, target.date)).find((s) => hhmm(s.start_time) === target.time)
+    if (!slot) throw new ApiError('Esa franja no está disponible. Elige otra.', 409)
+    return staffAction(id, 'reschedule', { slot: slot.id, reason: reason ?? '' }, 'Cambiar la fecha de una cita desde la agenda')
+  },
+
+  rejectAppointment(id, reason) {
+    return staffAction(id, 'reject', { reason }, 'Rechazar una cita desde la agenda')
   },
 
   async recordResult(id, result) {

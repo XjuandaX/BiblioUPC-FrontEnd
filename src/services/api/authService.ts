@@ -84,21 +84,29 @@ export const authService: IAuthService = {
 
   /**
    * Registro de cuentas. El backend aún no tiene este endpoint: la propuesta (ver el documento de correcciones)
-   * es `POST /auth/register/`, que crea al estudiante activo y deja al docente o administrativo pendiente.
+   * es `POST /auth/register/` en multipart (por el carné), que deja toda cuenta pendiente hasta que el
+   * administrador la acepte.
    */
   async register(p) {
-    const body = {
+    const form = new FormData()
+    const fields: Record<string, string> = {
       first_name: p.firstName.trim(),
       last_name: p.lastName.trim(),
       email: p.email.trim().toLowerCase(),
       password: p.password,
       user_type: USER_TYPE_TO_BACKEND[p.userType],
       phone: p.phone.trim(),
+      terms_accepted: String(p.termsAccepted),
       ...(p.userType === 'Estudiante' ? { department: p.faculty ?? '', program: p.program ?? '', semester: p.semester ?? '' } : {}),
     }
+    Object.entries(fields).forEach(([k, v]) => form.append(k, v))
+    if (p.studentCard) {
+      const blob = await (await fetch(p.studentCard)).blob()
+      form.append('student_card', blob, `carne.${blob.type.split('/')[1] || 'jpg'}`)
+    }
     try {
-      const res = await http.post<{ status?: string }>('/auth/register/', body, { auth: false })
-      return { pending: res.status ? res.status !== 'ACTIVE' : p.userType !== 'Estudiante' }
+      const res = await http.post<{ status?: string }>('/auth/register/', form, { auth: false })
+      return { pending: res.status ? res.status !== 'ACTIVE' : true }
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 405)) throw notAvailable('El registro de cuentas')
       throw e

@@ -37,6 +37,8 @@ const map: Record<string, Tone> = {
   Prestada: 'blue',
   'En mantenimiento': 'amber',
   'No disponible': 'gray',
+  Dañada: 'red',
+  'Dada de baja': 'gray',
   Activo: 'green',
   Inactivo: 'gray',
   Activa: 'green',

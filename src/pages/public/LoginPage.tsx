@@ -98,7 +98,7 @@ export default function LoginPage() {
                 <legend className="px-1 text-xs font-bold text-amber-800">Demostración: llenar con un usuario de ejemplo</legend>
                 <p className="mb-2 text-[11px] text-amber-900">Cualquier contraseña funciona con un correo de ejemplo. Prueba también un correo inexistente para ver el error.</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {[['u-est', 'Estudiante'], ['u-new', 'Estudiante (primer ingreso)'], ['u-fac', 'Facilitador'], ['u-adn', 'Administrador']].map(([id, label]) => (
+                  {[['u-est', 'Estudiante'], ['u-fac', 'Facilitador'], ['u-adn', 'Administrador']].map(([id, label]) => (
                     <button key={id} type="button" onClick={() => fillDemo(id)} className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-soft hover:bg-brand-100">{label}</button>
                   ))}
                 </div>

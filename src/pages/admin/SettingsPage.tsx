@@ -29,7 +29,7 @@ function validate(s: GeneralSettings) {
   s.openingHours.forEach((h) => {
     if (!h.closed && h.close <= h.open) errors.push(`${dayNames[h.day]}: la hora de cierre debe ser posterior a la de apertura.`)
   })
-  if (s.minHoursToRequest < 0 || s.minHoursToCancel < 0) errors.push('Los tiempos mínimos no pueden ser negativos.')
+  if (s.minHoursToRequest < 0) errors.push('El tiempo mínimo no puede ser negativo.')
   return [...new Set(errors)]
 }
 
@@ -96,14 +96,12 @@ function Editor({ initial }: { initial: GeneralSettings }) {
       </div>
 
       <Card>
-        <CardHeading icon="bell" title="Tiempos mínimos" subtitle="Antelación exigida para solicitar y cancelar" />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <CardHeading icon="bell" title="Tiempo mínimo" subtitle="Antelación exigida para solicitar un servicio" />
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           <FormField label="Anticipación mínima para solicitar (horas)" hint="Ej.: 24 = no se puede solicitar con menos de un día de antelación.">
             {(f) => <Input {...f} type="number" min={0} value={draft.minHoursToRequest} onChange={(e) => set({ minHoursToRequest: Number(e.target.value) })} />}
           </FormField>
-          <FormField label="Anticipación mínima para cancelar (horas)" hint="Aún no se guarda en el servidor: el valor se pierde al recargar. Cada servicio aplica hoy su propia regla.">
-            {(f) => <Input {...f} type="number" min={0} value={draft.minHoursToCancel} onChange={(e) => set({ minHoursToCancel: Number(e.target.value) })} />}
-          </FormField>
+          <p className="flex gap-2 rounded-xl bg-tint p-3 text-xs text-ink-soft sm:mt-6"><Icon name="info" size={16} className="shrink-0 text-brand-700" /> El plazo para cancelar lo define el servidor en cada servicio (por ejemplo, las asesorías se pueden cancelar hasta 2 horas antes).</p>
         </div>
       </Card>
 

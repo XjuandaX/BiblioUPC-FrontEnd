@@ -1,5 +1,5 @@
 import type { ITabletsService } from '../contracts'
-import type { TabletLoan } from '@/types'
+import type { TabletIncident, TabletLoan } from '@/types'
 import { isOfficeSlot } from '@/config/schedule'
 import { fmtTime, overlaps, today } from '@/utils/dates'
 import { clone, delay, nextId } from '@/utils/misc'
@@ -10,7 +10,7 @@ import { notify } from './notify'
 /** Préstamos que ocupan un equipo: reservados, entregados o vencidos sin devolver. */
 const HOLDING = ['Reservada', 'Entregada', 'Vencida']
 
-const operational = () => db.tablets.filter((t) => t.status !== 'En mantenimiento' && t.status !== 'No disponible').length
+const operational = () => db.tablets.filter((t) => t.status !== 'En mantenimiento' && t.status !== 'Dañada' && t.status !== 'Dada de baja').length
 
 function availabilityOf(date: string, start: string, end: string, ignoreId?: string) {
   const booked = db.loans.filter((l) => HOLDING.includes(l.status) && l.date === date && l.id !== ignoreId && overlaps(l.start, l.end, start, end)).length
@@ -87,7 +87,7 @@ export const tabletsService: ITabletsService = {
     const now = new Date().toISOString()
     const loan: TabletLoan = { id: nextId('TB'), userId, userName: user.name, ...payload, status: 'Reservada', createdAt: now }
     db.loans.unshift(loan)
-    pushRequest({ id: loan.id, userId, kind: 'tablet', title: 'Préstamo de tablet', status: 'Aprobada', createdAt: now, updatedAt: now, scheduledFor: loan.date, detail: `${fmtTime(loan.start)} – ${fmtTime(loan.end)} · ${loan.purpose}` })
+    pushRequest({ id: loan.id, userId, kind: 'tablet', title: 'Préstamo de tablet', status: 'Aprobada', createdAt: now, updatedAt: now, scheduledFor: loan.date, detail: `${fmtTime(loan.start)} – ${fmtTime(loan.end)}` })
     notify(userId, 'creada', { servicio: 'Préstamo de tablet', fecha: `${loan.date}, ${fmtTime(loan.start)}` })
     return clone(loan)
   },
@@ -150,5 +150,27 @@ export const tabletsService: ITabletsService = {
     loan.return = { at: new Date().toISOString(), by: data.by, condition: data.condition, accessories: data.accessories, notes: data.notes?.trim() || undefined }
     syncRequest(id, 'Completada')
     return clone(loan)
+  },
+
+  /** Las novedades se deducen de los préstamos de la demostración: vencidos y devoluciones con novedad. */
+  async listIncidents(filter) {
+    await delay(250)
+    const out: TabletIncident[] = []
+    for (const l of db.loans) {
+      if (l.status === 'Vencida' || l.overdueNotified) {
+        out.push({ id: `${l.id}-v`, loanId: l.id, tabletCode: l.tabletCode, requesterName: l.userName, type: 'OVERDUE', typeLabel: 'Préstamo vencido', description: `No se devolvió antes de las ${fmtTime(l.end)} del ${l.date}.`, createdAt: `${l.date}T${l.end}:00` })
+      }
+      if (l.return?.condition === 'Con novedad') {
+        const missing = (l.delivery?.accessories ?? []).filter((a) => !l.return!.accessories.includes(a))
+        const type = /da[ñn]/i.test(l.return.notes ?? '') ? 'DAMAGE' : missing.length ? 'MISSING_ACCESSORY' : 'OTHER'
+        const label = { DAMAGE: 'Daño', MISSING_ACCESSORY: 'Accesorio faltante', OTHER: 'Otra' }[type]
+        out.push({ id: `${l.id}-r`, loanId: l.id, tabletCode: l.tabletCode, requesterName: l.userName, type, typeLabel: label, description: l.return.notes ?? (missing.length ? `Faltó: ${missing.join(', ')}` : ''), reportedBy: l.return.by, createdAt: l.return.at })
+      }
+    }
+    return clone(
+      out
+        .filter((i) => (!filter?.type || i.type === filter.type) && (!filter?.from || i.createdAt.slice(0, 10) >= filter.from) && (!filter?.to || i.createdAt.slice(0, 10) <= filter.to))
+        .sort((x, y) => y.createdAt.localeCompare(x.createdAt)),
+    )
   },
 }

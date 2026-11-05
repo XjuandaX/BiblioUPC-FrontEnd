@@ -23,8 +23,6 @@ export interface User {
   /** Áreas de gestión asignadas (solo facilitadores). */
   areas: Area[]
   userType?: string
-  /** false hasta que el usuario completa su perfil la primera vez (HU-06). */
-  profileComplete: boolean
 }
 
 export type RequestStatus =
@@ -161,8 +159,10 @@ export interface Appointment {
   requesterProgram: string
   requesterEmail: string
   need: string
-  status: 'Agendada' | 'Completada' | 'Inasistencia' | 'Cancelada'
+  status: 'Agendada' | 'Completada' | 'Inasistencia' | 'Cancelada' | 'Rechazada'
   result?: string
+  /** Motivo del rechazo o del cambio hecho por el personal. */
+  reason?: string
 }
 
 export interface AppointmentPayload {
@@ -240,7 +240,8 @@ export interface SpaceBlock {
   reason: string
 }
 
-export type TabletStatus = 'Disponible' | 'Prestada' | 'En mantenimiento' | 'No disponible'
+/** Estado operativo de la tablet. Igual que el backend: Dañada (DAMAGED) y Dada de baja (RETIRED) son distintas. */
+export type TabletStatus = 'Disponible' | 'Prestada' | 'En mantenimiento' | 'Dañada' | 'Dada de baja'
 
 export interface Tablet {
   id: string
@@ -472,7 +473,6 @@ export interface TabletLoan {
   date: string // yyyy-MM-dd
   start: string
   end: string // hora límite de devolución
-  purpose: string
   status: LoanStatus
   createdAt: string
   tabletId?: string
@@ -481,6 +481,24 @@ export interface TabletLoan {
   return?: { at: string; by: string; condition: ReturnCondition; accessories: string[]; notes?: string }
   /** Se avisó al usuario y al responsable del vencimiento. */
   overdueNotified?: boolean
+}
+
+/** Tipo de novedad de un préstamo (`incident_type` del backend). */
+export type IncidentTypeCode = 'DAMAGE' | 'MISSING_ACCESSORY' | 'LATE_RETURN' | 'OVERDUE' | 'LOSS' | 'OTHER'
+
+/** HU-24: novedad registrada en un préstamo de tablet (`GET /tablets/incidents/`). */
+export interface TabletIncident {
+  id: string
+  /** Radicado del préstamo (TB-<id>). */
+  loanId: string
+  tabletCode?: string
+  requesterName: string
+  type: IncidentTypeCode
+  typeLabel: string
+  description: string
+  /** Quién la registró; vacío = el sistema (p. ej. el vencimiento automático). */
+  reportedBy?: string
+  createdAt: string
 }
 
 export interface TabletAvailability {
@@ -502,18 +520,28 @@ export interface RegistrationPayload {
   faculty?: string
   program?: string
   semester?: string
+  /** Imagen del carné estudiantil (data URL; al backend se envía como archivo). Obligatoria para estudiantes. */
+  studentCard?: string
+  /** Aceptó el reglamento general de servicios y préstamos. */
+  termsAccepted: boolean
 }
 
 export type RegistrationStatus = 'Pendiente' | 'Aprobada' | 'Rechazada'
 
-/** Solicitud de cuenta de un docente o administrativo, que el administrador aprueba o rechaza. */
+/** Solicitud de cuenta (estudiante, docente o administrativo) que el administrador acepta o rechaza. */
 export interface RegistrationRequest {
   id: string
   name: string
   email: string
-  userType: Exclude<UserTypeName, 'Estudiante'>
+  userType: UserTypeName
   phone: string
   createdAt: string
   status: RegistrationStatus
   reason?: string
+  /** Datos académicos (solo estudiantes). */
+  faculty?: string
+  program?: string
+  semester?: string
+  /** URL o data URL de la imagen del carné estudiantil. */
+  studentCard?: string
 }

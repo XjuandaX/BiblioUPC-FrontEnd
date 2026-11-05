@@ -62,6 +62,7 @@ export default function SpacesPage() {
 
       {space && (
         <div className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+          <div>
           <Card>
             <CardHeading
               title={space.name}
@@ -75,11 +76,11 @@ export default function SpacesPage() {
                 </div>
               }
             />
-            <Legend labels={{ occupied: 'Reservado (privacidad protegida)' }} />
-            <div className="mt-4">
+            <div className="mt-2">
               {view === 'semana' ? (
                 weekQ.isLoading ? <LoadingState label="Consultando disponibilidad…" /> : (
                   <WeekGrid
+                    tall
                     days={days}
                     rows={SPACE_SLOTS.map(([s, e]) => ({ key: slotKey(s, e), label: `${s} – ${e}` }))}
                     getCell={(d, key) => {
@@ -119,6 +120,8 @@ export default function SpacesPage() {
             </div>
             <p className="mt-4 text-xs text-ink-soft">Las salas se asignan por bloques máximos de 2 horas continuas por grupo. Por privacidad no se muestra quién realizó cada reserva.</p>
           </Card>
+          <Legend plain className="mt-3" labels={{ occupied: 'Reservado' }} />
+          </div>
 
           <Card className="h-fit">
             <CardHeading icon="door-open" title="Reservar espacio" subtitle="Solicitud en línea" />
