@@ -51,7 +51,7 @@ export default function ReservePage() {
 
   const schema = z.object({
     purpose: z.string().min(1, 'Selecciona el propósito.'),
-    attendees: z.coerce.number<number>({ message: 'Escribe un número.' }).int().min(space?.minCapacity ?? 1, `Mínimo ${space?.minCapacity ?? 1} asistentes.`).max(space?.capacity ?? 100, `Capacidad máxima: ${space?.capacity ?? 100} personas.`),
+    attendees: z.coerce.number<number>({ message: 'Escribe un número.' }).int().min(1, 'Mínimo 1 asistente.').max(space?.capacity ?? 100, `Capacidad máxima: ${space?.capacity ?? 100} personas.`),
   })
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { purpose: '', attendees: 2 } })
 
@@ -160,7 +160,7 @@ export default function ReservePage() {
                 </Select>
               )}
             </FormField>
-            <FormField label="Número de asistentes" required error={errors.attendees?.message} hint={space ? `Entre ${space.minCapacity} y ${space.capacity} personas` : undefined}>
+            <FormField label="Número de asistentes" required error={errors.attendees?.message} hint={space ? `Máximo ${space.capacity} personas` : undefined}>
               {(p) => <Input {...p} type="number" {...form.register('attendees')} invalid={p['aria-invalid']} />}
             </FormField>
             <div className="rounded-xl bg-tint p-4 text-sm sm:col-span-2">

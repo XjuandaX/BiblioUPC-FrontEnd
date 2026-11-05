@@ -1,6 +1,8 @@
 import type { IUsersService } from '../contracts'
 import { ApiError, http } from './http'
+import type { RegistrationRequest } from '@/types'
 import { MANAGED_BACKEND_ROLES, toBackendRoles, toUser, type BackendUser } from './roleMapping'
+import { notAvailable } from './authService'
 
 interface BackendRole {
   id: number
@@ -37,4 +39,48 @@ export const usersService: IUsersService = {
     if (!refreshed) throw new ApiError('Usuario no encontrado.', 404)
     return refreshed
   },
+
+  // Solicitudes de cuenta (docentes y administrativos). Endpoints propuestos al backend; aún no existen.
+  async listRegistrationRequests() {
+    try {
+      return (await http.all<BackendRegistration>('/users/registration-requests/')).map(toRegistration)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) throw notAvailable('La bandeja de solicitudes de cuenta')
+      throw e
+    }
+  },
+
+  async decideRegistration(id, approve, reason) {
+    try {
+      await http.post(`/users/registration-requests/${id}/${approve ? 'approve' : 'reject'}/`, approve ? {} : { reason: reason ?? '' })
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) throw notAvailable('Aprobar o rechazar solicitudes de cuenta')
+      throw e
+    }
+  },
 }
+
+interface BackendRegistration {
+  id: number
+  first_name: string
+  last_name: string
+  email: string
+  user_type: 'TEACHER' | 'ADMINISTRATIVE'
+  phone: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  reason?: string
+  created_at: string
+}
+
+const REGISTRATION_STATUS = { PENDING: 'Pendiente', APPROVED: 'Aprobada', REJECTED: 'Rechazada' } as const
+
+const toRegistration = (r: BackendRegistration): RegistrationRequest => ({
+  id: String(r.id),
+  name: `${r.first_name} ${r.last_name}`.trim(),
+  email: r.email,
+  userType: r.user_type === 'TEACHER' ? 'Docente' : 'Administrativo',
+  phone: r.phone,
+  createdAt: r.created_at,
+  status: REGISTRATION_STATUS[r.status] ?? 'Pendiente',
+  reason: r.reason || undefined,
+})

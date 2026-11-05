@@ -55,16 +55,18 @@ interface Props {
   onSelect?: (day: string, rowKey: string) => void
   /** Si es verdadero, solo las celdas "available" son interactivas. */
   rowLabelWidth?: string
+  /** Filas más bajas y columna de horas más angosta (vista previa del administrador). */
+  compact?: boolean
 }
 
 /** Cuadrícula semanal genérica (franjas × días). Se usa en asesorías y espacios. */
-export function WeekGrid({ days, rows, getCell, onSelect }: Props) {
+export function WeekGrid({ days, rows, getCell, onSelect, compact }: Props) {
   return (
     <div className="overflow-x-auto">
-      <div className="grid min-w-[34rem] gap-1.5" style={{ gridTemplateColumns: `5.5rem repeat(${days.length}, minmax(0, 1fr))` }} role="grid">
+      <div className={cn('grid min-w-[34rem]', compact ? 'gap-1' : 'gap-1.5')} style={{ gridTemplateColumns: `${compact ? '4rem' : '5.5rem'} repeat(${days.length}, minmax(0, 1fr))` }} role="grid">
         <div />
         {days.map((d) => (
-          <div key={d} role="columnheader" className="rounded-lg bg-tint py-2 text-center text-xs font-bold capitalize text-ink-soft">
+          <div key={d} role="columnheader" className={cn('rounded-lg bg-tint text-center text-xs font-bold capitalize text-ink-soft', compact ? 'py-1.5' : 'py-2')}>
             {fmt(d, 'EEE d')}
           </div>
         ))}
@@ -83,7 +85,7 @@ export function WeekGrid({ days, rows, getCell, onSelect }: Props) {
                   aria-pressed={cell.variant === 'selected'}
                   aria-label={`${fmt(d, "EEEE d 'de' MMMM")}, ${r.label}: ${cell.label ?? cell.variant}`}
                   onClick={() => onSelect?.(d, r.key)}
-                  className={cn('flex h-11 items-center justify-center rounded-lg px-1 text-xs font-bold transition-colors disabled:cursor-default', styles[cell.variant])}
+                  className={cn('flex items-center justify-center rounded-lg px-1 text-xs font-bold transition-colors disabled:cursor-default', compact ? 'h-8' : 'h-11', styles[cell.variant])}
                 >
                   {cell.variant === 'occupied' ? <Icon name="lock" size={13} /> : cell.label}
                 </button>

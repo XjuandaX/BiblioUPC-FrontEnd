@@ -35,6 +35,10 @@ export default function ReservationsAdminPage() {
   const query = useQuery({ queryKey: qk.reservations(), queryFn: () => services.spaces.listReservations() })
   const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list() })
   const users = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
+  // HU-19: el historial completo se pide al abrir el detalle; mientras llega (o si falla) se muestra el de la lista.
+  const detailId = dialog?.type === 'detalle' ? dialog.res.id : ''
+  const detail = useQuery({ queryKey: ['reservations', 'detail', detailId], queryFn: () => services.spaces.getReservation(detailId), enabled: !!detailId })
+  const history = (detail.data?.id === detailId ? detail.data.history : undefined) ?? dialog?.res.history ?? []
 
   const refresh = ['reservations', 'requests', 'week', 'month']
   const decide = useAction((v: { id: string; d: ReservationDecision }) => services.spaces.decide(v.id, v.d, by), { success: 'Reserva actualizada.', invalidate: refresh, onSuccess: () => setDialog(null) })
@@ -104,8 +108,10 @@ export default function ReservationsAdminPage() {
             </dl>
             <div>
               <p className="mb-2 text-[11px] font-bold uppercase text-ink-soft">Historial</p>
+              {detail.isFetching && !detail.data && <p className="mb-2 text-xs text-ink-soft">Cargando el historial completo…</p>}
+              {detail.isError && <p className="mb-2 text-xs text-amber-800">No se pudo cargar el historial completo; se muestra el registro de creación.</p>}
               <ol className="space-y-3 border-l-2 border-line pl-4">
-                {dialog.res.history.map((h, i) => (
+                {history.map((h, i) => (
                   <li key={i}>
                     <p className="font-bold">{h.action}</p>
                     <p className="text-xs text-ink-soft">{h.by} · {fmtDateTime(h.at)}</p>

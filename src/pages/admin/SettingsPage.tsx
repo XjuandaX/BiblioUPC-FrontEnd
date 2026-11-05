@@ -9,6 +9,8 @@ import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { ListToolbar } from '@/components/ui/ListToolbar'
+import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { emailEventLabels, emailEvents, emailServiceLabels, emailServices, emailVariables } from '@/config/emailTemplates'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
@@ -170,26 +172,7 @@ function EmailTemplates() {
       <QueryBoundary query={query} isEmpty={(d) => d.length === 0} empty={<EmptyState icon="mail" title="No hay plantillas de correo" description="Ningún evento envía correo todavía. Crea la primera plantilla con “Nueva plantilla”." />}>
         {(list) => (
           <>
-            <ul className="divide-y divide-line">
-              {[...list].sort((a, b) => emailEvents.indexOf(a.event) - emailEvents.indexOf(b.event) || emailServices.indexOf(a.service) - emailServices.indexOf(b.service)).map((t) => (
-                <li key={t.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">{emailEventLabels[t.event]}</span>
-                      <span className="text-ink-soft">{emailServiceLabels[t.service]}</span>
-                      <StatusBadge status={t.active ? 'Activo' : 'Inactivo'} />
-                    </p>
-                    <p className="mt-1 font-bold">{t.subject}</p>
-                    <p className="line-clamp-2 whitespace-pre-line text-sm text-ink-soft">{t.body}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Button size="sm" variant="soft" icon="pencil" onClick={() => { setTouched(false); setDraft({ ...t }) }}>Editar</Button>
-                    <Button size="sm" variant="ghost" icon={t.active ? 'eye-off' : 'eye'} onClick={() => toggle.mutate(t)}>{t.active ? 'Desactivar' : 'Activar'}</Button>
-                    <Button size="sm" variant="dangerSoft" icon="trash" aria-label={`Eliminar ${t.name}`} onClick={() => setToDelete(t)} />
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <TemplateList list={list} onEdit={(t) => { setTouched(false); setDraft({ ...t }) }} onToggle={(t) => toggle.mutate(t)} onDelete={setToDelete} />
             {missing.length > 0 && <p className="mt-3 text-xs text-ink-soft"><strong>Eventos sin correo:</strong> {missing.map((e) => emailEventLabels[e]).join(' · ')}.</p>}
           </>
         )}
@@ -219,6 +202,49 @@ function EmailTemplates() {
       </Modal>
       <ConfirmDialog open={!!toDelete} title="¿Eliminar plantilla?" message={toDelete ? `“${toDelete.name}” se eliminará. Si no queda otra plantilla activa para ese evento, dejará de enviarse el correo.` : undefined} confirmLabel="Eliminar" tone="danger" loading={remove.isPending} onCancel={() => setToDelete(null)} onConfirm={() => toDelete && remove.mutate(toDelete.id)} />
     </Card>
+  )
+}
+
+/** Plantillas ordenadas por evento y servicio, con buscador y paginación de 10. */
+function TemplateList({ list, onEdit, onToggle, onDelete }: { list: EmailTemplate[]; onEdit: (t: EmailTemplate) => void; onToggle: (t: EmailTemplate) => void; onDelete: (t: EmailTemplate) => void }) {
+  const [text, setText] = useState('')
+  const q = text.trim().toLowerCase()
+  const rows = [...list]
+    .sort((a, b) => emailEvents.indexOf(a.event) - emailEvents.indexOf(b.event) || emailServices.indexOf(a.service) - emailServices.indexOf(b.service))
+    .filter((t) => !q || `${t.name} ${t.subject} ${t.body} ${emailEventLabels[t.event]} ${emailServiceLabels[t.service]}`.toLowerCase().includes(q))
+  const pg = usePagination(rows, q)
+
+  return (
+    <>
+      <ListToolbar search={text} onSearch={setText} placeholder="Buscar por nombre, asunto, evento o servicio…" />
+      {!rows.length ? (
+        <EmptyState icon="mail" title="Sin resultados" description="Ninguna plantilla coincide con la búsqueda." />
+      ) : (
+        <>
+          <ul className="divide-y divide-line">
+            {pg.slice.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">{emailEventLabels[t.event]}</span>
+                    <span className="text-ink-soft">{emailServiceLabels[t.service]}</span>
+                    <StatusBadge status={t.active ? 'Activo' : 'Inactivo'} />
+                  </p>
+                  <p className="mt-1 font-bold">{t.subject}</p>
+                  <p className="line-clamp-2 whitespace-pre-line text-sm text-ink-soft">{t.body}</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="soft" icon="pencil" onClick={() => onEdit(t)}>Editar</Button>
+                  <Button size="sm" variant="ghost" icon={t.active ? 'eye-off' : 'eye'} onClick={() => onToggle(t)}>{t.active ? 'Desactivar' : 'Activar'}</Button>
+                  <Button size="sm" variant="dangerSoft" icon="trash" aria-label={`Eliminar ${t.name}`} onClick={() => onDelete(t)} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <Pagination page={pg.page} pages={pg.pages} total={pg.total} onChange={pg.setPage} />
+        </>
+      )}
+    </>
   )
 }
 

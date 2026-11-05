@@ -68,19 +68,26 @@ export const spacesService: ISpacesService = {
     const created: Space = {
       id: nextId('s'),
       kind: 'Sala de estudio',
+      location: 'Biblioteca piso 1',
       description: '',
       capacity: 10,
-      minCapacity: 1,
       photo: '',
       openTime: '08:00',
-      closeTime: '20:00',
+      closeTime: '18:00',
       status: 'Activo',
       features: [],
-      floor: 'Piso 1',
       ...space,
     }
     db.spaces.push(created)
     return clone(created)
+  },
+  async remove(id) {
+    await delay()
+    const space = getSpace(id)
+    if (db.reservations.some((r) => r.spaceId === id) || db.blocks.some((b) => b.spaceId === id)) {
+      throw new Error('No se puede eliminar el espacio porque tiene reservas o bloqueos. Cámbialo a Inactivo para que deje de ofrecerse.')
+    }
+    db.spaces = db.spaces.filter((s) => s !== space)
   },
   async getWeek(spaceId, weekStart) {
     await delay(250)
@@ -118,13 +125,19 @@ export const spacesService: ISpacesService = {
         .sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`)),
     )
   },
+  async getReservation(id) {
+    await delay(200)
+    const r = db.reservations.find((x) => x.id === id)
+    if (!r) throw new Error('Reserva no encontrada')
+    return clone(r)
+  },
   async createReservation(requesterId, payload) {
     await delay(700)
     const space = getSpace(payload.spaceId)
     const requester = db.users.find((u) => u.id === (payload.onBehalfOf ?? requesterId))
     if (!requester) throw new Error('Solicitante no encontrado')
-    if (payload.attendees < space.minCapacity || payload.attendees > space.capacity) {
-      throw new Error(`El número de asistentes debe estar entre ${space.minCapacity} y ${space.capacity}.`)
+    if (payload.attendees < 1 || payload.attendees > space.capacity) {
+      throw new Error(`El número de asistentes debe estar entre 1 y ${space.capacity}.`)
     }
     assertFree(space, payload.date, payload.start, payload.end)
     const now = new Date().toISOString()

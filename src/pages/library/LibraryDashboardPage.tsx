@@ -59,7 +59,8 @@ export default function LibraryDashboardPage() {
             <QueryBoundary query={stats}>{(r) => <EvolutionChart byMonth={r.byMonth} height="h-64" />}</QueryBoundary>
           </Card>
         )}
-        <div className="grid content-start gap-4 sm:grid-cols-2">
+        {/* Junto al gráfico, las tarjetas se reparten toda su altura para que ambos bordes queden alineados. */}
+        <div className={isAdmin ? 'grid auto-rows-fr gap-4 sm:grid-cols-2' : 'grid content-start gap-4 sm:grid-cols-2'}>
           {canArea('capacitaciones') && <DashboardCard label="Capacitaciones por revisar" value={pendingTraining.length} icon="graduation-cap" tone="violet" />}
           {canArea('espacios') && <DashboardCard label="Reservas por aprobar" value={pendingRes.length} icon="door-open" tone="lime" />}
           {canArea('asesorias') && <DashboardCard label="Asesorías de hoy" value={todayAppts} icon="headset" tone="cyan" />}

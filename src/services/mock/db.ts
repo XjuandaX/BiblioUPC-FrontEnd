@@ -4,7 +4,7 @@
  * (p. ej. aprobar una capacitación) se refleje en todas las pantallas.
  */
 import { clone } from '@/utils/misc'
-import { mockUsers } from '@/mocks/users'
+import { mockRegistrationRequests, mockUsers } from '@/mocks/users'
 import { mockRequests } from '@/mocks/requests'
 import { mockTrainingLines, mockTrainingRequests } from '@/mocks/training'
 import { mockAdvisoryTopics, mockAppointments } from '@/mocks/advisories'
@@ -16,10 +16,12 @@ import { mockActivities } from '@/mocks/activities'
 import { mockNotifications } from '@/mocks/notifications'
 import { mockLoans } from '@/mocks/tabletLoans'
 import { mockManagedResources, mockResourceCategories } from '@/mocks/resources'
-import type { RequestStatus, ServiceRequest } from '@/types'
+import type { RegistrationPayload, RegistrationRequest, RequestStatus, ServiceRequest } from '@/types'
 
 export const db = {
   users: clone(mockUsers),
+  /** Solicitudes de cuenta de docentes y administrativos (con los datos del formulario), solo en memoria. */
+  registrationRequests: clone(mockRegistrationRequests) as (RegistrationRequest & { payload?: RegistrationPayload })[],
   requests: clone(mockRequests),
   trainingLines: clone(mockTrainingLines),
   trainingRequests: clone(mockTrainingRequests),

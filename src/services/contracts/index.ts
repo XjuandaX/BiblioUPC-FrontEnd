@@ -21,6 +21,8 @@ import type {
   ContentStatus,
   EmailTemplate,
   GeneralSettings,
+  RegistrationPayload,
+  RegistrationRequest,
   Reservation,
   ReservationPayload,
   ManagedResource,
@@ -58,10 +60,16 @@ export interface IAuthService {
   signInDemo(role: Role): Promise<User | null>
   signOut(): Promise<void>
   updateProfile(userId: string, patch: Partial<Pick<User, 'phone' | 'program' | 'faculty' | 'semester' | 'profileComplete' | 'photo'>>): Promise<User>
+  /** Crea la cuenta. Estudiantes: activa de inmediato (`pending: false`); docentes y administrativos: queda pendiente de aprobación. */
+  register(payload: RegistrationPayload): Promise<{ pending: boolean }>
 }
 
 export interface IUsersService {
   list(): Promise<User[]>
+  /** Solicitudes de cuenta de docentes y administrativos. */
+  listRegistrationRequests(): Promise<RegistrationRequest[]>
+  /** Aprobar habilita el ingreso con el correo y la contraseña registrados; rechazar exige un motivo. */
+  decideRegistration(id: string, approve: boolean, reason?: string): Promise<void>
   /** Asigna rol y, para facilitadores, las áreas de gestión que puede administrar. */
   setRole(userId: string, role: Role, areas?: Area[]): Promise<User>
 }
@@ -170,10 +178,14 @@ export interface BlockPreview {
 export interface ISpacesService {
   list(): Promise<Space[]>
   save(space: Partial<Space> & Pick<Space, 'name'>): Promise<Space>
+  /** Elimina un espacio; falla si tiene reservas o bloqueos (en ese caso se debe pasar a Inactivo). */
+  remove(id: string): Promise<void>
   /** Disponibilidad pública: nunca incluye datos del solicitante. */
   getWeek(spaceId: string, weekStart: string): Promise<Record<string, Record<string, CellState>>>
   getMonth(spaceId: string, month: string): Promise<Record<string, CellState>>
   listReservations(filter?: { userId?: string }): Promise<Reservation[]>
+  /** Reserva con su historial completo de estados (bandeja del personal, HU-19). */
+  getReservation(id: string): Promise<Reservation>
   /** El solicitante cancela su propia reserva (pendiente o aprobada, antes de la hora de inicio). */
   cancelOwn(id: string, reason?: string): Promise<Reservation>
   createReservation(requesterId: string, payload: ReservationPayload): Promise<Reservation>

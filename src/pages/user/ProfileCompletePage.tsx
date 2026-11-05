@@ -11,29 +11,35 @@ import { FormField, Input, Select } from '@/components/ui/FormField'
 import { useAction } from '@/hooks/useData'
 import { services } from '@/services'
 import { faculties, facultyNames, semesters } from '@/config/academics'
+import { isAdministrative, phoneSchema } from '@/utils/validation'
 
-const schema = z.object({
-  faculty: z.string().min(1, 'Selecciona tu facultad.'),
-  program: z.string().min(1, 'Selecciona tu programa académico.'),
-  semester: z.string(),
-  phone: z.string().regex(/^\+?[\d\s]{7,16}$/, 'Escribe un teléfono válido (solo números y espacios).'),
-  accept: z.literal(true, { message: 'Debes aceptar el reglamento para continuar.' }),
-})
-type Values = z.input<typeof schema>
+const schemaFor = (academic: boolean) =>
+  z.object({
+    faculty: academic ? z.string().min(1, 'Selecciona tu facultad.') : z.string(),
+    program: academic ? z.string().min(1, 'Selecciona tu programa académico.') : z.string(),
+    semester: z.string(),
+    phone: phoneSchema,
+    accept: z.literal(true, { message: 'Debes aceptar el reglamento para continuar.' }),
+  })
+type Schema = ReturnType<typeof schemaFor>
+type Values = z.input<Schema>
 
 /** HU-06 / RF06: primera vez. Datos institucionales bloqueados + datos que el usuario completa (los que guarda el backend). */
 export default function ProfileCompletePage() {
   const { user, setUser } = useAuth()
   const navigate = useNavigate()
-  const form = useForm<Values, unknown, z.output<typeof schema>>({
-    resolver: zodResolver(schema),
+  // Los administrativos no son estudiantes: no se les piden facultad, programa ni semestre.
+  const administrative = isAdministrative(user)
+  const form = useForm<Values, unknown, z.output<Schema>>({
+    resolver: zodResolver(schemaFor(!administrative)),
     defaultValues: { faculty: user?.faculty ?? '', program: user?.faculty ? user.program : '', semester: user?.semester ?? '', phone: user?.phone ?? '', accept: false as unknown as true },
   })
   const { errors } = form.formState
   const faculty = form.watch('faculty')
 
   const save = useAction(
-    (v: z.output<typeof schema>) => services.auth.updateProfile(user!.id, { faculty: v.faculty, program: v.program, semester: v.semester, phone: v.phone, profileComplete: true }),
+    (v: z.output<Schema>) =>
+      services.auth.updateProfile(user!.id, administrative ? { phone: v.phone, profileComplete: true } : { faculty: v.faculty, program: v.program, semester: v.semester, phone: v.phone, profileComplete: true }),
     { success: 'Perfil guardado. ¡Ya puedes usar los servicios!', onSuccess: (u) => { setUser(u); navigate('/mi-espacio', { replace: true }) } },
   )
   if (!user) return null
@@ -67,7 +73,7 @@ export default function ProfileCompletePage() {
           <p className="mt-3 flex gap-2 text-xs text-ink-soft"><Icon name="info" size={14} className="shrink-0 text-brand-700" /> Si alguno de estos datos presenta inconsistencias, comunícate con Registro y Control.</p>
         </Card>
 
-        <Card>
+        {!administrative && <Card>
           <CardHeading icon="graduation-cap" title="Información académica" subtitle="Configura tu perfil para determinar los límites de préstamo y acceso" />
           <div className="grid gap-5 sm:grid-cols-2">
             <FormField label="Facultad" required error={errors.faculty?.message}>
@@ -90,13 +96,13 @@ export default function ProfileCompletePage() {
               {(p) => <Select {...p} {...form.register('semester')}><option value="">No aplica</option>{semesters.map((s) => <option key={s} value={s}>{s}.º semestre</option>)}</Select>}
             </FormField>
           </div>
-        </Card>
+        </Card>}
 
         <Card>
           <CardHeading icon="bell" title="Contacto para alertas y préstamos" subtitle="Canal directo para recordatorios y confirmaciones" />
           <div className="grid gap-5 sm:grid-cols-2">
             <FormField label="Teléfono celular" required error={errors.phone?.message} hint="Recibirás alertas horas antes del vencimiento.">
-              {(p) => <Input {...p} {...form.register('phone')} invalid={p['aria-invalid']} type="tel" placeholder="+57 300 000 0000" />}
+              {(p) => <Input {...p} {...form.register('phone')} invalid={p['aria-invalid']} type="tel" inputMode="tel" placeholder="300 123 4567" />}
             </FormField>
           </div>
         </Card>

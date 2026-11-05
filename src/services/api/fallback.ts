@@ -23,7 +23,10 @@ export function withUsersFallback(real: IUsersService): IUsersService {
       const sample = (await mock.users.list()).filter((u) => u.role !== 'administrador' && !known.has(u.email.toLowerCase()))
       return [...users, ...sample]
     },
-    setRole: (userId, role, areas) => (isUuid(userId) ? real.setRole(userId, role, areas) : mock.users.setRole(userId, role, areas)),  }
+    setRole: (userId, role, areas) => (isUuid(userId) ? real.setRole(userId, role, areas) : mock.users.setRole(userId, role, areas)),
+    listRegistrationRequests: () => real.listRegistrationRequests(),
+    decideRegistration: (id, approve, reason) => real.decideRegistration(id, approve, reason),
+  }
 }
 
 export function withAdvisoryFallback(real: IAdvisoryService): IAdvisoryService {

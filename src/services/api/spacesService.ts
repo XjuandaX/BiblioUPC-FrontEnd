@@ -24,28 +24,66 @@ interface BackendSpace {
   status?: 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE'
   requires_approval?: boolean
   schedules?: (BackendSchedule & { is_active?: boolean })[]
+  /** Aún no existen en el backend; si los agrega con estos nombres, el portal los usa directamente. */
+  kind?: string
+  location?: string
 }
 
 const STATUS_FROM_BACKEND: Record<string, SpaceStatus> = { ACTIVE: 'Activo', MAINTENANCE: 'En mantenimiento', INACTIVE: 'Inactivo' }
 const STATUS_TO_BACKEND: Record<SpaceStatus, string> = { Activo: 'ACTIVE', 'En mantenimiento': 'MAINTENANCE', Inactivo: 'INACTIVE' }
 
-const toSpace = (s: BackendSpace): Space => {
+/**
+ * Tipo y ubicación de cada espacio. El backend aún no tiene esos campos (`kind`, `location`), así que mientras
+ * tanto se guardan en el parámetro general `space-catalog` como JSON { "<id del espacio>": { kind, location } }.
+ * Los parámetros solo los lee el administrador: el público y el resto del personal no ven tipo ni ubicación
+ * hasta que el backend agregue los campos.
+ */
+const META_CODE = 'space-catalog'
+type SpaceMeta = Record<string, { kind?: string; location?: string }>
+
+async function readMeta(): Promise<SpaceMeta | null> {
+  try {
+    const p = await http.get<{ value: string }>(`/config/parameters/${META_CODE}/`)
+    return JSON.parse(p.value) as SpaceMeta
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return {}
+    // Sin permiso o valor ilegible: se sigue sin tipo ni ubicación (y no se sobrescribe).
+    return null
+  }
+}
+
+async function writeMeta(id: number, entry: { kind?: string; location?: string } | null) {
+  const current = await readMeta()
+  if (current === null) return
+  const next = { ...current }
+  if (entry) next[String(id)] = entry
+  else delete next[String(id)]
+  const value = JSON.stringify(next)
+  try {
+    await http.patch(`/config/parameters/${META_CODE}/`, { value })
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 404) throw e
+    await http.post('/config/parameters/', { code: META_CODE, value, data_type: 'STRING', description: 'Tipo y ubicación de cada espacio (temporal, hasta que el backend tenga esos campos).' })
+  }
+}
+
+const toSpace = (s: BackendSpace, meta: SpaceMeta | null = null): Space => {
   const active = (s.schedules ?? []).filter((x) => x.is_active !== false)
   const opens = active.map((x) => hhmm(x.start_time)).sort()
   const closes = active.map((x) => hhmm(x.end_time)).sort()
+  const extra = meta?.[String(s.id)]
   return {
     id: String(s.id),
     name: s.name,
-    kind: 'Espacio de la Biblioteca',
+    kind: s.kind || extra?.kind || 'Espacio de la Biblioteca',
+    location: s.location || extra?.location || '',
     description: s.description,
     capacity: s.capacity,
-    minCapacity: 1,
     photo: absoluteUrl(s.photo, API_URL ?? ""),
     openTime: opens[0] ?? '08:00',
     closeTime: closes[closes.length - 1] ?? '18:00',
     status: STATUS_FROM_BACKEND[s.status ?? 'ACTIVE'] ?? 'Activo',
     features: s.requires_approval === false ? ['Reserva con aprobación automática'] : [],
-    floor: '',
   }
 }
 
@@ -57,13 +95,37 @@ async function toFormData(body: Record<string, unknown>, photo: string) {
   return form
 }
 
-/** Horario de la Biblioteca: se crea al registrar un espacio para que aparezca con disponibilidad. */
-const defaultSchedules = () => {
+/**
+ * Horario del espacio a partir de su apertura y cierre. Se parte del horario de oficina de la Biblioteca
+ * (lunes a viernes 8–12 y 14–18, sábado 8–12): de lunes a viernes la apertura y el cierre mueven el inicio
+ * del primer bloque y el fin del último (se conserva el cierre del mediodía); el sábado solo se recorta.
+ */
+const schedulesFor = (open = '08:00', close = '18:00') => {
   const out: { day_of_week: number; start_time: string; end_time: string }[] = []
   for (let dow = 1; dow <= 6; dow++) {
-    for (const [start, end] of officeBlocks(dow)) out.push({ day_of_week: dowToBackend(dow), start_time: start, end_time: end })
+    const blocks = officeBlocks(dow)
+    const ranges = dow <= 5 ? blocks.map(([s, e], i) => [i === 0 ? open : s, i === blocks.length - 1 ? close : e]) : blocks
+    for (const [s, e] of ranges) {
+      const start = s < open ? open : s
+      const end = e > close ? close : e
+      if (start < end) out.push({ day_of_week: dowToBackend(dow), start_time: start, end_time: end })
+    }
   }
   return out
+}
+
+/** Deja los horarios del espacio iguales a `wanted`: borra los que sobran y crea los que faltan. */
+async function syncSchedules(spaceId: number, wanted: ReturnType<typeof schedulesFor>) {
+  const base = `/spaces/manage/${spaceId}/schedules/`
+  const current = await http.all<BackendSchedule & { is_active?: boolean }>(base)
+  const key = (s: { day_of_week: number; start_time: string; end_time: string }) => `${s.day_of_week}|${hhmm(s.start_time)}|${hhmm(s.end_time)}`
+  const wantedKeys = new Set(wanted.map(key))
+  const kept = new Set<string>()
+  for (const s of current) {
+    if (s.is_active !== false && wantedKeys.has(key(s)) && !kept.has(key(s))) kept.add(key(s))
+    else await http.delete(`${base}${s.id}/`)
+  }
+  for (const s of wanted.filter((x) => !kept.has(key(x)))) await http.post(base, s)
 }
 
 // ---------------------------------------------------------------- disponibilidad (HU-17)
@@ -130,6 +192,20 @@ const toReservation = (r: BackendReservation, requesterId = ''): Reservation => 
   }
 }
 
+/** Detalle de la bandeja del personal: agrega quién la registró y el historial de estados. */
+interface BackendReservationDetail extends BackendReservation {
+  created_by?: string | null
+  history?: BackendHistoryEntry[]
+}
+
+/** Una entrada del historial del backend. La primera (sin estado anterior) es la creación de la solicitud. */
+const historyEvent = (h: BackendHistoryEntry) => ({
+  at: h.created_at,
+  by: h.changed_by ?? 'Sistema',
+  action: h.previous_status ? h.new_status_display : 'Solicitud creada',
+  reason: h.reason || undefined,
+})
+
 /** Detalle de una reserva propia en `/me/requests/<id>/` (el radicado del usuario usa el id de la solicitud). */
 interface MyReservationDetail {
   id: number
@@ -188,36 +264,56 @@ export const spacesService: ISpacesService = {
     // El personal ve todos los espacios (también inactivos); el público, solo los activos.
     if (tokenStore.get()) {
       try {
-        return (await http.all<BackendSpace>('/spaces/manage/')).map(toSpace)
+        const [spaces, meta] = await Promise.all([http.all<BackendSpace>('/spaces/manage/'), readMeta()])
+        return spaces.map((s) => toSpace(s, meta))
       } catch (e) {
         if (!(e instanceof ApiError) || (e.status !== 403 && e.status !== 401)) throw e
       }
     }
     const res = await http.get<{ spaces: BackendSpace[] }>('/spaces/', { auth: false })
-    return res.spaces.map(toSpace)
+    return res.spaces.map((s) => toSpace(s))
   },
 
   async save(space) {
+    // `kind` y `location` se envían por si el backend ya los tiene; si no, los ignora y se guardan en `space-catalog`.
     const body: Record<string, unknown> = { name: space.name }
     if (space.description !== undefined) body.description = space.description
     if (space.capacity !== undefined) body.capacity = space.capacity
+    if (space.kind !== undefined) body.kind = space.kind
+    if (space.location !== undefined) body.location = space.location
     const newPhoto = space.photo?.startsWith('data:') ? space.photo : ''
+    // `photo: null` quita la fotografía de un espacio existente.
+    if (space.id && space.photo === '') body.photo = null
 
     let saved: BackendSpace
     if (space.id) {
       const url = `/spaces/manage/${numId(space.id)}/`
       saved = await http.patch<BackendSpace>(url, newPhoto ? await toFormData(body, newPhoto) : body)
+      // Los horarios solo se tocan si cambió la apertura o el cierre.
+      const before = toSpace(saved)
+      if ((space.openTime && space.openTime !== before.openTime) || (space.closeTime && space.closeTime !== before.closeTime)) {
+        await syncSchedules(saved.id, schedulesFor(space.openTime ?? before.openTime, space.closeTime ?? before.closeTime))
+      }
     } else {
       saved = await http.post<BackendSpace>('/spaces/manage/', newPhoto ? await toFormData(body, newPhoto) : body)
-      await Promise.all(defaultSchedules().map((s) => http.post(`/spaces/manage/${saved.id}/schedules/`, s)))
+      for (const s of schedulesFor(space.openTime, space.closeTime)) await http.post(`/spaces/manage/${saved.id}/schedules/`, s)
     }
     // El cambio de estado tiene su propio endpoint; `confirm` acepta el aviso de reservas futuras afectadas.
     const current = STATUS_FROM_BACKEND[saved.status ?? 'ACTIVE'] ?? 'Activo'
     if (space.status && space.status !== current) {
       await http.post(`/spaces/manage/${saved.id}/status/`, { status: STATUS_TO_BACKEND[space.status], confirm: true })
     }
-    const fresh = await http.get<BackendSpace>(`/spaces/manage/${saved.id}/`)
-    return toSpace(fresh)
+    if (saved.kind === undefined && saved.location === undefined && (space.kind !== undefined || space.location !== undefined)) {
+      await writeMeta(saved.id, { kind: space.kind, location: space.location })
+    }
+    const [fresh, meta] = await Promise.all([http.get<BackendSpace>(`/spaces/manage/${saved.id}/`), readMeta()])
+    return toSpace(fresh, meta)
+  },
+
+  /** El backend responde 400 si el espacio tiene reservas o bloqueos: en ese caso se pasa a Inactivo. */
+  async remove(id) {
+    await http.delete(`/spaces/manage/${numId(id)}/`)
+    await writeMeta(numId(id), null).catch(() => undefined)
   },
 
   async getWeek(spaceId, weekStart) {
@@ -247,6 +343,14 @@ export const spacesService: ISpacesService = {
     if (filter?.userId) return myReservations(filter.userId)
     const list = await http.all<BackendReservation>('/spaces/manage/reservations/')
     return list.map((r) => toReservation(r)).sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`))
+  },
+
+  /** Detalle con el historial completo de estados (`/spaces/manage/reservations/<id>/`, el mismo id que usan aprobar y rechazar). */
+  async getReservation(id) {
+    const r = await http.get<BackendReservationDetail>(`/spaces/manage/reservations/${numId(id)}/`)
+    const base = toReservation(r)
+    if (!r.history?.length) return base
+    return { ...base, history: r.history.map(historyEvent) }
   },
 
   async createReservation(requesterId, payload) {

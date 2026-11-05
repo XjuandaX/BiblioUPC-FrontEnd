@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Segmented } from '@/components/ui/Segmented'
 import { ListToolbar } from '@/components/ui/ListToolbar'
+import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { DataTable } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
@@ -18,7 +19,7 @@ import { services } from '@/services'
 import { fmtDateTime, fmtShort, fmtTime } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
-type Tab = 'entregar' | 'prestadas' | 'vencidos' | 'historial'
+type Tab = 'todos' | 'entregar' | 'prestadas' | 'vencidos' | 'historial'
 type Dialog = { type: 'entrega' | 'devolucion' | 'detalle'; loan: TabletLoan } | null
 
 const overdueText = (l: TabletLoan) => {
@@ -84,6 +85,7 @@ export default function LoansAdminPage() {
     const match = (l: TabletLoan) => !q || `${l.id} ${l.userName} ${l.tabletCode ?? ''}`.toLowerCase().includes(q)
     const withIssue = (l: TabletLoan) => l.status === 'Devuelta' && l.return?.condition === 'Con novedad'
     return {
+      todos: all.filter(match),
       entregar: all.filter((l) => l.status === 'Reservada' && match(l)),
       prestadas: all.filter((l) => l.status === 'Entregada' && match(l)),
       vencidos: all.filter((l) => (l.status === 'Vencida' || withIssue(l)) && match(l)),
@@ -91,6 +93,7 @@ export default function LoansAdminPage() {
     }
   }, [all, text])
   const overdue = all.filter((l) => l.status === 'Vencida').length
+  const pg = usePagination(groups[tab], `${tab}|${text}`)
 
   const actions = (l: TabletLoan) => (
     <div className="flex flex-wrap gap-1.5">
@@ -136,6 +139,7 @@ export default function LoansAdminPage() {
             onChange={setTab}
             className="justify-center"
             options={[
+              { value: 'todos', label: 'Todos', count: groups.todos.length },
               { value: 'entregar', label: 'Por entregar', count: groups.entregar.length },
               { value: 'prestadas', label: 'En préstamo', count: groups.prestadas.length },
               { value: 'vencidos', label: 'Vencidos e incidencias', count: groups.vencidos.length },
@@ -148,10 +152,10 @@ export default function LoansAdminPage() {
           {() =>
             groups[tab].length === 0 ? (
               <EmptyState icon="tablet" title="Sin resultados" description={tab === 'vencidos' ? 'No hay préstamos vencidos ni novedades.' : 'No hay préstamos en esta vista.'} />
-            ) : (
+            ) : (<>
               <DataTable
                 caption="Préstamos de tablets"
-                rows={groups[tab]}
+                rows={pg.slice}
                 rowKey={(l) => l.id}
                 onRowClick={(l) => openDialog('detalle', l)}
                 columns={[
@@ -177,7 +181,8 @@ export default function LoansAdminPage() {
                   },
                 ]}
               />
-            )
+              <Pagination page={pg.page} pages={pg.pages} total={pg.total} onChange={pg.setPage} />
+            </>)
           }
         </QueryBoundary>
       </Card>

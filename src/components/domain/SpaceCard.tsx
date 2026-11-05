@@ -38,7 +38,7 @@ export function SpaceCard({ space, selected, onSelect }: Props) {
           <h3 className="font-bold leading-tight">{space.name}</h3>
           {unavailable && <StatusBadge status={space.status} />}
         </div>
-        <p className="text-xs text-ink-soft">{space.floor} · Capacidad {space.minCapacity}–{space.capacity} personas</p>
+        <p className="text-xs text-ink-soft">{[space.location, `Capacidad: ${space.capacity} personas`].filter(Boolean).join(' · ')}</p>
         <ul className="flex flex-wrap gap-1.5">
           {space.features.map((f) => (
             <li key={f} className="rounded-md bg-tint px-2 py-0.5 text-[11px] font-semibold text-ink-soft">{f}</li>
