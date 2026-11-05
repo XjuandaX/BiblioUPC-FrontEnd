@@ -33,7 +33,7 @@ export const usersService: IUsersService = {
     r.status = approve ? 'Aprobada' : 'Rechazada'
     r.reason = reason || undefined
     if (approve && !db.users.some((u) => u.email === r.email)) {
-      const p = r.payload ?? { firstName: r.name, lastName: '', userType: r.userType, email: r.email, password: '', phone: r.phone }
+      const p = r.payload ?? { firstName: r.name, lastName: '', userType: r.userType, email: r.email, password: '', phone: r.phone, faculty: r.faculty, program: r.program, semester: r.semester, termsAccepted: true }
       db.users.push({ ...newUser(r.email, r.name, p), id: nextId('u') })
     }
   },

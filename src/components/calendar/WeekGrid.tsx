@@ -25,10 +25,11 @@ const legend: { variant: CellVariant; label: string }[] = [
   { variant: 'closed', label: 'No disponible' },
 ]
 
-export function Legend({ only, labels }: { only?: CellVariant[]; labels?: Partial<Record<CellVariant, string>> }) {
+/** Guía de colores. `plain`: sin el título "Convenciones", centrada y en una sola línea (debajo de una tarjeta). */
+export function Legend({ only, labels, plain, className }: { only?: CellVariant[]; labels?: Partial<Record<CellVariant, string>>; plain?: boolean; className?: string }) {
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-tint px-4 py-3 text-xs font-semibold text-ink-soft">
-      <li className="font-bold uppercase tracking-wide">Convenciones:</li>
+    <ul className={cn('flex flex-wrap items-center text-xs font-semibold text-ink-soft', plain ? 'justify-center gap-x-5 gap-y-2 px-2 py-1' : 'gap-x-4 gap-y-2 rounded-xl bg-tint px-4 py-3', className)}>
+      {!plain && <li className="font-bold uppercase tracking-wide">Convenciones:</li>}
       {legend.filter((l) => !only || only.includes(l.variant)).map((l) => (
         <li key={l.variant} className="flex items-center gap-2">
           <span className={cn('size-4 rounded', styles[l.variant])} /> {labels?.[l.variant] ?? l.label}
@@ -57,12 +58,15 @@ interface Props {
   rowLabelWidth?: string
   /** Filas más bajas y columna de horas más angosta (vista previa del administrador). */
   compact?: boolean
+  /** Filas más altas (calendario público de espacios). */
+  tall?: boolean
 }
 
 /** Cuadrícula semanal genérica (franjas × días). Se usa en asesorías y espacios. */
-export function WeekGrid({ days, rows, getCell, onSelect, compact }: Props) {
+export function WeekGrid({ days, rows, getCell, onSelect, compact, tall }: Props) {
   return (
-    <div className="overflow-x-auto">
+    // El relleno evita que el anillo de la celda seleccionada se recorte en la última fila y en los bordes.
+    <div className="overflow-x-auto p-1">
       <div className={cn('grid min-w-[34rem]', compact ? 'gap-1' : 'gap-1.5')} style={{ gridTemplateColumns: `${compact ? '4rem' : '5.5rem'} repeat(${days.length}, minmax(0, 1fr))` }} role="grid">
         <div />
         {days.map((d) => (
@@ -85,7 +89,7 @@ export function WeekGrid({ days, rows, getCell, onSelect, compact }: Props) {
                   aria-pressed={cell.variant === 'selected'}
                   aria-label={`${fmt(d, "EEEE d 'de' MMMM")}, ${r.label}: ${cell.label ?? cell.variant}`}
                   onClick={() => onSelect?.(d, r.key)}
-                  className={cn('flex items-center justify-center rounded-lg px-1 text-xs font-bold transition-colors disabled:cursor-default', compact ? 'h-8' : 'h-11', styles[cell.variant])}
+                  className={cn('flex items-center justify-center rounded-lg px-1 text-xs font-bold transition-colors disabled:cursor-default', compact ? 'h-8' : tall ? 'h-14' : 'h-11', styles[cell.variant])}
                 >
                   {cell.variant === 'occupied' ? <Icon name="lock" size={13} /> : cell.label}
                 </button>

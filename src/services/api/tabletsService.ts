@@ -1,5 +1,5 @@
 import type { ITabletsService } from '../contracts'
-import type { LoanStatus, ReturnCondition, Tablet, TabletLoan, TabletStatus } from '@/types'
+import type { IncidentTypeCode, LoanStatus, ReturnCondition, Tablet, TabletIncident, TabletLoan, TabletStatus } from '@/types'
 import { ApiError, http } from './http'
 import { fromList, hhmm, numId, toList } from './shared'
 
@@ -42,13 +42,14 @@ interface BackendLoan {
 const STATUS_FROM_BACKEND: Record<BackendTablet['operational_status'], TabletStatus> = {
   OPERATIONAL: 'Disponible',
   MAINTENANCE: 'En mantenimiento',
-  DAMAGED: 'No disponible',
-  RETIRED: 'No disponible',
+  DAMAGED: 'Dañada',
+  RETIRED: 'Dada de baja',
 }
 const STATUS_TO_BACKEND: Partial<Record<TabletStatus, BackendTablet['operational_status']>> = {
   Disponible: 'OPERATIONAL',
   'En mantenimiento': 'MAINTENANCE',
-  'No disponible': 'DAMAGED',
+  Dañada: 'DAMAGED',
+  'Dada de baja': 'RETIRED',
 }
 
 const LOAN_STATUS: Record<string, LoanStatus> = {
@@ -80,7 +81,6 @@ const toLoan = (l: BackendLoan): TabletLoan => ({
   date: l.reserved_date,
   start: hhmm(l.start_time),
   end: hhmm(l.due_time),
-  purpose: '',
   status: LOAN_STATUS[l.status] ?? 'Reservada',
   createdAt: l.conditions_accepted_at ?? `${l.reserved_date}T${l.start_time}`,
   tabletCode: l.tablet ?? undefined,
@@ -101,6 +101,31 @@ const toLoan = (l: BackendLoan): TabletLoan => ({
 })
 
 const loanPk = (id: string) => numId(id)
+
+interface BackendIncident {
+  id: number
+  loan_id: number
+  request_id: number
+  tablet: string | null
+  requester: string
+  incident_type: IncidentTypeCode
+  incident_type_display: string
+  description: string
+  reported_by: string | null
+  created_at: string
+}
+
+const toIncident = (i: BackendIncident): TabletIncident => ({
+  id: String(i.id),
+  loanId: `TB-${i.loan_id}`,
+  tabletCode: i.tablet ?? undefined,
+  requesterName: i.requester,
+  type: i.incident_type,
+  typeLabel: i.incident_type_display,
+  description: i.description,
+  reportedBy: i.reported_by ?? undefined,
+  createdAt: i.created_at,
+})
 
 export const tabletsService: ITabletsService = {
   async list() {
@@ -133,7 +158,7 @@ export const tabletsService: ITabletsService = {
   },
 
   async requestLoan(_userId, payload) {
-    // El backend asigna la tablet y fija la hora de devolución con la franja; no guarda el motivo.
+    // El backend asigna la tablet y fija la hora de devolución con la franja.
     return toLoan(await http.post<BackendLoan>('/tablets/loans/', { date: payload.date, start_time: payload.start, accept_terms: true }))
   },
 
@@ -158,6 +183,11 @@ export const tabletsService: ITabletsService = {
       observations: data.notes ?? '',
     })
     return toLoan(res)
+  },
+
+  async listIncidents(filter) {
+    const list = await http.all<BackendIncident>('/tablets/incidents/', { type: filter?.type, from: filter?.from, to: filter?.to })
+    return list.map(toIncident).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   },
 
   async registerReturn(id, data) {

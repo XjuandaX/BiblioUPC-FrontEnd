@@ -202,7 +202,7 @@ export default function LoansAdminPage() {
             <dl className="grid gap-3 sm:grid-cols-2">
               {[
                 ['Usuario', dialog.loan.userName],
-                ['Propósito', dialog.loan.purpose],
+                ['Devolución hasta', `${fmtShort(dialog.loan.date)}, ${fmtTime(dialog.loan.end)}`],
                 ['Solicitado', fmtDateTime(dialog.loan.createdAt)],
                 ['Equipo', dialog.loan.tabletCode ?? 'Sin asignar'],
               ].map(([k, v]) => (

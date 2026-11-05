@@ -35,6 +35,7 @@ import ReservationsAdminPage from '@/pages/library/ReservationsAdminPage'
 import BlocksPage from '@/pages/library/BlocksPage'
 import TabletsAdminPage from '@/pages/library/TabletsAdminPage'
 import LoansAdminPage from '@/pages/library/LoansAdminPage'
+import TabletIncidentsPage from '@/pages/library/TabletIncidentsPage'
 import TabletRequestPage from '@/pages/user/TabletRequestPage'
 
 import ContentsAdminPage from '@/pages/admin/ContentsAdminPage'
@@ -45,8 +46,6 @@ import AdvisoryAdminPage from '@/pages/admin/AdvisoryAdminPage'
 import SpacesAdminPage from '@/pages/admin/SpacesAdminPage'
 import StatisticsPage from '@/pages/admin/StatisticsPage'
 import SettingsPage from '@/pages/admin/SettingsPage'
-import ProfileCompletePage from '@/pages/user/ProfileCompletePage'
-import { ProfileGate } from './ProfileGate'
 
 /** Mapa de rutas. Cada grupo de ProtectedRoute declara los roles permitidos. */
 export const router = createBrowserRouter([
@@ -72,9 +71,7 @@ export const router = createBrowserRouter([
         children: [
           {
             path: 'mi-espacio',
-            element: <ProfileGate />,
             children: [
-              { path: 'completar-perfil', element: <ProfileCompletePage /> },
               {
                 element: <AccountLayout />,
                 children: [
@@ -120,10 +117,11 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <ProtectedRoute area="tablets" />,
+            element: <ProtectedRoute roles={adminRoles} />,
             children: [
               { path: 'biblioteca/tablets', element: <TabletsAdminPage /> },
               { path: 'biblioteca/prestamos', element: <LoansAdminPage /> },
+              { path: 'biblioteca/novedades', element: <TabletIncidentsPage /> },
             ],
           },
           {

@@ -37,3 +37,22 @@ export const slotKey = (start: string, end: string) => `${start}-${end}`
 
 /** Días visibles en las cuadrículas semanales (lunes a sábado). */
 export const WEEK_DAYS = 6
+
+/** Bloques de atención (HU-13 y HU-20): la configuración y los bloqueos se hacen por mañana o tarde completas. */
+export type DayBlockId = 'manana' | 'tarde'
+export interface DayBlock {
+  id: DayBlockId
+  label: string
+  hours: string
+  start: string
+  end: string
+}
+export const DAY_BLOCKS: DayBlock[] = [
+  { id: 'manana', label: 'Mañana', hours: '8:00 a. m. – 12:00 m.', start: '08:00', end: '12:00' },
+  { id: 'tarde', label: 'Tarde', hours: '2:00 p. m. – 6:00 p. m.', start: '14:00', end: '18:00' },
+]
+export const dayBlock = (id: DayBlockId) => DAY_BLOCKS.find((b) => b.id === id)!
+/** ¿El día de la semana (JS) tiene ese bloque en el horario de oficina? (el sábado solo hay mañana). */
+export const hasBlock = (dow: number, b: DayBlock) => officeBlocks(dow).some(([s]) => s === b.start)
+/** Horas de inicio (franjas de 1 h) que forman un bloque. */
+export const blockHours = (b: DayBlock) => ALL_ADVISORY_TIMES.filter((t) => t >= b.start && t < b.end)

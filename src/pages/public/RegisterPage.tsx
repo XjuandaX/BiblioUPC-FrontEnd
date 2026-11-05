@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/Icon'
 import { Button } from '@/components/ui/Button'
 import { FormField, Input, Select } from '@/components/ui/FormField'
 import { services } from '@/services'
+import { PhotoField } from '@/components/domain/PhotoField'
 import { cn } from '@/utils/misc'
 import { institutionalEmailSchema, phoneSchema } from '@/utils/validation'
 
@@ -40,6 +41,22 @@ type Academic = z.infer<typeof academicSchema>
 
 type Step = 'cuenta' | 'academico' | 'listo'
 
+/** Acuerdo que antes estaba al final de "Completa tu perfil" (primer ingreso): ahora se acepta al registrarse. */
+function Agreement({ checked, onChange, error }: { checked: boolean; onChange: (v: boolean) => void; error?: string }) {
+  return (
+    <div className={cn('rounded-xl border bg-tint p-4 sm:col-span-2', error ? 'border-red-300' : 'border-transparent')}>
+      <label className="flex gap-3">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={!!error} className="mt-1 size-5 shrink-0 accent-brand-700" />
+        <span>
+          <span className="text-sm font-bold">Acepto el reglamento general de servicios y préstamos de BiblioUPC <span className="text-red-600">*</span></span>
+          <span className="mt-1 block text-xs text-ink-soft">Me comprometo a hacer uso responsable del fondo bibliográfico, las salas, los dispositivos portátiles y los recursos de investigación. Mis datos se gestionan conforme a la política de tratamiento de datos personales de la Universidad Popular del Cesar y la Ley 1581 de 2012. (Texto de ejemplo: el reglamento oficial lo define la Biblioteca.)</span>
+        </span>
+      </label>
+      {error && <p role="alert" className="mt-2 text-xs font-medium text-red-600">{error}</p>}
+    </div>
+  )
+}
+
 /** Registro de cuentas: paso 1 (datos de la cuenta) y, solo para estudiantes, paso 2 (datos académicos). */
 export default function RegisterPage() {
   const { user } = useAuth()
@@ -47,6 +64,9 @@ export default function RegisterPage() {
   const [pending, setPending] = useState(false)
   const [serverError, setServerError] = useState('')
   const [show, setShow] = useState(false)
+  const [terms, setTerms] = useState(false)
+  const [card, setCard] = useState('')
+  const [extraErrors, setExtraErrors] = useState<{ terms?: string; card?: string }>({})
   const account = useForm<Account>({ resolver: zodResolver(accountSchema), defaultValues: { firstName: '', lastName: '', userType: undefined, email: '', password: '', confirm: '', phone: '' } })
   const academic = useForm<Academic>({ resolver: zodResolver(academicSchema), defaultValues: { faculty: '', program: '', semester: '' } })
   const userType = account.watch('userType')
@@ -59,7 +79,7 @@ export default function RegisterPage() {
     setServerError('')
     const a = account.getValues()
     try {
-      const res = await services.auth.register({ firstName: a.firstName, lastName: a.lastName, userType: a.userType, email: a.email, password: a.password, phone: a.phone, ...extra })
+      const res = await services.auth.register({ firstName: a.firstName, lastName: a.lastName, userType: a.userType, email: a.email, password: a.password, phone: a.phone, termsAccepted: terms, ...(extra ? { ...extra, studentCard: card } : {}) })
       setPending(res.pending)
       setStep('listo')
     } catch (e) {
@@ -67,13 +87,24 @@ export default function RegisterPage() {
     }
   }
 
+  const termsError = 'Debes aceptar el reglamento para continuar.'
+  const cardError = 'Adjunta una imagen de tu carné estudiantil.'
   const nextFromAccount = account.handleSubmit(async (v) => {
     if (v.userType === 'Estudiante') {
       setServerError('')
+      setExtraErrors({})
       setStep('academico')
-    } else await send()
+    } else if (!terms) setExtraErrors({ terms: termsError })
+    else await send()
   })
-  const finish = academic.handleSubmit((v) => send(v))
+  // El carné y el acuerdo se validan junto con los datos académicos.
+  const checkExtra = () => {
+    const errs = { terms: terms ? undefined : termsError, card: card ? undefined : cardError }
+    setExtraErrors(errs)
+    return !errs.terms && !errs.card
+  }
+  const finish = academic.handleSubmit((v) => (checkExtra() ? send(v) : undefined), () => { checkExtra() })
+  const accept = (v: boolean) => { setTerms(v); if (v) setExtraErrors((e) => ({ ...e, terms: undefined })) }
   const busy = account.formState.isSubmitting || academic.formState.isSubmitting
   const e1 = account.formState.errors
   const e2 = academic.formState.errors
@@ -101,7 +132,7 @@ export default function RegisterPage() {
               {pending ? (
                 <>
                   <h1 className="text-2xl font-extrabold">Solicitud enviada</h1>
-                  <p className="text-sm text-ink-soft">Gracias por registrarte en BiblioUPC. Espera a que el administrador acepte tu solicitud: cuando la apruebe podrás ingresar con tu correo institucional y la contraseña que acabas de crear.</p>
+                  <p className="text-sm text-ink-soft">Gracias por registrarte en BiblioUPC. El administrador revisará tus datos{isStudent ? ' y la imagen de tu carné' : ''}: cuando acepte tu solicitud podrás ingresar con tu correo institucional y la contraseña que acabas de crear.</p>
                 </>
               ) : (
                 <>
@@ -116,13 +147,13 @@ export default function RegisterPage() {
               <div className="text-center">
                 <LogoFull className="mx-auto h-14" />
                 <h1 className="mt-5 text-3xl font-extrabold">Crea tu cuenta en BiblioUPC</h1>
-                <p className="mt-1 text-sm text-ink-soft">{step === 'cuenta' ? 'Datos de tu cuenta institucional.' : 'Datos académicos de tu perfil de estudiante.'}</p>
+                <p className="mt-1 text-sm text-ink-soft">{step === 'cuenta' ? 'Datos de tu cuenta institucional.' : 'Datos académicos, carné estudiantil y reglamento.'}</p>
               </div>
 
               <ol aria-label="Pasos del registro" className="flex items-center justify-center gap-3 text-xs font-bold">
                 {[
                   { id: 'cuenta', label: 'Tu cuenta' },
-                  ...(userType && !isStudent ? [] : [{ id: 'academico', label: 'Datos académicos' }]),
+                  ...(userType && !isStudent ? [] : [{ id: 'academico', label: 'Datos académicos y carné' }]),
                 ].map((s, i, all) => (
                   <li key={s.id} className="flex items-center gap-2">
                     <span className={cn('grid size-6 place-items-center rounded-full', step === s.id ? 'bg-brand-700 text-white' : 'bg-tint text-ink-soft')}>{i + 1}</span>
@@ -152,7 +183,8 @@ export default function RegisterPage() {
                   {passwordField('password', 'Contraseña', 'new-password')}
                   {passwordField('confirm', 'Confirmar contraseña', 'new-password')}
                   <FormField label="Teléfono celular" required error={e1.phone?.message} hint="10 dígitos, empieza por 3." className="sm:col-span-2">{(p) => <Input {...p} {...account.register('phone')} invalid={p['aria-invalid']} type="tel" inputMode="tel" placeholder="300 123 4567" autoComplete="tel" />}</FormField>
-                  {userType && !isStudent && <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 sm:col-span-2"><Icon name="info" size={16} className="shrink-0" /> Las cuentas de docentes y administrativos las aprueba el administrador de BiblioUPC antes del primer ingreso.</p>}
+                  {userType && <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 sm:col-span-2"><Icon name="info" size={16} className="shrink-0" /> {isStudent ? 'En el siguiente paso adjuntas tu carné estudiantil. El administrador de BiblioUPC revisa y acepta la cuenta antes del primer ingreso.' : 'Las cuentas de docentes y administrativos las acepta el administrador de BiblioUPC antes del primer ingreso.'}</p>}
+                  {userType && !isStudent && <Agreement checked={terms} onChange={accept} error={extraErrors.terms} />}
                 </div>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -175,13 +207,25 @@ export default function RegisterPage() {
                   <FormField label="Semestre" required error={e2.semester?.message}>
                     {(p) => <Select {...p} {...academic.register('semester')} invalid={p['aria-invalid']}><option value="">Selecciona…</option>{semesters.map((s) => <option key={s} value={s}>{s}.º semestre</option>)}</Select>}
                   </FormField>
+                  <div className="sm:col-span-2">
+                    <PhotoField
+                      label="Carné estudiantil"
+                      required
+                      noun="imagen"
+                      hint="Foto legible del frente de tu carné (PNG, JPG o WebP, máx. 3 MB). El administrador la usa para verificar que eres estudiante."
+                      value={card}
+                      onChange={(v) => { setCard(v); if (v) setExtraErrors((e) => ({ ...e, card: undefined })) }}
+                      error={extraErrors.card}
+                    />
+                  </div>
+                  <Agreement checked={terms} onChange={accept} error={extraErrors.terms} />
                 </div>
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                {step === 'academico' ? <Button variant="ghost" icon="arrow-left" onClick={() => setStep('cuenta')}>Atrás</Button> : <span />}
+                {step === 'academico' ? <Button variant="ghost" icon="arrow-left" onClick={() => { setExtraErrors({}); setStep('cuenta') }}>Atrás</Button> : <span />}
                 <Button type="submit" size="lg" loading={busy} iconRight={step === 'cuenta' && (isStudent || !userType) ? 'arrow-right' : 'check'}>
-                  {step === 'cuenta' ? (isStudent || !userType ? 'Continuar' : 'Enviar solicitud') : 'Crear cuenta'}
+                  {step === 'cuenta' ? (isStudent || !userType ? 'Continuar' : 'Enviar solicitud') : 'Enviar solicitud'}
                 </Button>
               </div>
               <p className="text-center text-sm text-ink-soft">¿Ya tienes una cuenta? <Link to="/login" className="font-bold text-brand-700 hover:underline">Inicia sesión</Link></p>

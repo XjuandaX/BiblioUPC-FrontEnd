@@ -52,12 +52,14 @@ export const authService: IAuthService = {
     if (db.users.some((u) => u.email === email) || db.registrationRequests.some((r) => r.email === email && r.status === 'Pendiente')) {
       throw new Error('Ya existe una cuenta o una solicitud con este correo institucional.')
     }
+    if (!payload.termsAccepted) throw new Error('Debes aceptar el reglamento para registrarte.')
+    if (payload.userType === 'Estudiante' && !payload.studentCard) throw new Error('Adjunta la imagen de tu carné estudiantil.')
     const name = `${payload.firstName.trim()} ${payload.lastName.trim()}`
-    if (payload.userType === 'Estudiante') {
-      db.users.push({ ...newUser(email, name, payload), id: nextId('u') })
-      return { pending: false }
-    }
-    db.registrationRequests.unshift({ id: nextId('rr'), name, email, userType: payload.userType, phone: payload.phone, createdAt: new Date().toISOString(), status: 'Pendiente', payload })
+    // Toda cuenta nueva queda pendiente: el administrador revisa los datos (y el carné de los estudiantes) y la acepta.
+    db.registrationRequests.unshift({
+      id: nextId('rr'), name, email, userType: payload.userType, phone: payload.phone, createdAt: new Date().toISOString(), status: 'Pendiente',
+      faculty: payload.faculty, program: payload.program, semester: payload.semester, studentCard: payload.studentCard, payload,
+    })
     return { pending: true }
   },
 }
@@ -74,5 +76,4 @@ export const newUser = (email: string, name: string, p: RegistrationPayload): Om
   phone: p.phone,
   active: true,
   areas: [],
-  profileComplete: true,
 })

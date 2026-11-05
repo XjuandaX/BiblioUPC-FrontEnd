@@ -3,7 +3,7 @@ import {
   CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChartColumn, ClipboardList, Clock, DoorOpen, Database,
   Download, ExternalLink, Eye, EyeOff, FileText, Filter, GraduationCap, Headset, Home, Info, LayoutDashboard,
   LayoutGrid, Library, Lock, LogOut, Mail, MapPin, Menu, Pencil, Phone, Plus, Quote, RefreshCw, Search, Send,
-  ShieldCheck, Tablet, Trash2, Upload, User, Users, X, XCircle, UserCog, Sparkles, Settings,
+  ShieldCheck, Tablet, Trash2, Upload, User, Users, X, XCircle, UserCog, Sparkles, Settings, ChartPie, TrendingUp, IdCard, Award, ImageUp,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -18,7 +18,8 @@ const icons: Record<string, LucideIcon> = {
   lock: Lock, 'log-out': LogOut, mail: Mail, 'map-pin': MapPin, menu: Menu, pencil: Pencil, phone: Phone,
   plus: Plus, quote: Quote, refresh: RefreshCw, search: Search, send: Send, 'shield-check': ShieldCheck,
   tablet: Tablet, trash: Trash2, upload: Upload, user: User, users: Users, x: X, 'x-circle': XCircle,
-  'user-cog': UserCog, sparkles: Sparkles, settings: Settings,
+  'user-cog': UserCog, sparkles: Sparkles, settings: Settings, 'pie-chart': ChartPie, 'trending-up': TrendingUp,
+  'id-card': IdCard, award: Award, 'image-up': ImageUp,
 }
 
 interface IconProps {

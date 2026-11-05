@@ -40,7 +40,7 @@ export const usersService: IUsersService = {
     return refreshed
   },
 
-  // Solicitudes de cuenta (docentes y administrativos). Endpoints propuestos al backend; aún no existen.
+  // Solicitudes de cuenta (estudiantes, docentes y administrativos). Endpoints propuestos al backend; aún no existen.
   async listRegistrationRequests() {
     try {
       return (await http.all<BackendRegistration>('/users/registration-requests/')).map(toRegistration)
@@ -65,8 +65,13 @@ interface BackendRegistration {
   first_name: string
   last_name: string
   email: string
-  user_type: 'TEACHER' | 'ADMINISTRATIVE'
+  user_type: 'STUDENT' | 'TEACHER' | 'ADMINISTRATIVE'
   phone: string
+  department?: string
+  program?: string
+  semester?: string
+  /** URL absoluta de la imagen del carné (solo estudiantes). */
+  student_card?: string | null
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
   reason?: string
   created_at: string
@@ -78,8 +83,12 @@ const toRegistration = (r: BackendRegistration): RegistrationRequest => ({
   id: String(r.id),
   name: `${r.first_name} ${r.last_name}`.trim(),
   email: r.email,
-  userType: r.user_type === 'TEACHER' ? 'Docente' : 'Administrativo',
+  userType: r.user_type === 'STUDENT' ? 'Estudiante' : r.user_type === 'TEACHER' ? 'Docente' : 'Administrativo',
   phone: r.phone,
+  faculty: r.department || undefined,
+  program: r.program || undefined,
+  semester: r.semester || undefined,
+  studentCard: r.student_card || undefined,
   createdAt: r.created_at,
   status: REGISTRATION_STATUS[r.status] ?? 'Pendiente',
   reason: r.reason || undefined,

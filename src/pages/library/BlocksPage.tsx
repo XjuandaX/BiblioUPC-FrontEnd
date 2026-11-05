@@ -10,26 +10,27 @@ import { FormField, Input, Select } from '@/components/ui/FormField'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { daysFromToday, fmtShort, fmtTime } from '@/utils/dates'
+import { DAY_BLOCKS, dayBlock, type DayBlockId } from '@/config/schedule'
 
 const kinds: SpaceBlock['kind'][] = ['Evento institucional', 'Mantenimiento', 'Cierre administrativo']
 
 /** RF20: bloqueos institucionales con vista previa de reservas afectadas y confirmación. */
 export default function BlocksPage() {
-  const [form, setForm] = useState({ spaceId: '', from: daysFromToday(1), to: daysFromToday(1), kind: kinds[0], reason: '', allDay: true, startTime: '08:00', endTime: '12:00' })
+  const [form, setForm] = useState({ spaceId: '', from: daysFromToday(1), to: daysFromToday(1), kind: kinds[0], reason: '', allDay: true, block: 'manana' as DayBlockId })
   const [confirm, setConfirm] = useState(false)
   const [toRemove, setToRemove] = useState<SpaceBlock | null>(null)
 
   const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list() })
   const blocks = useQuery({ queryKey: qk.blocks, queryFn: () => services.spaces.listBlocks() })
 
-  // Bloqueo de día completo o solo de una franja horaria de cada día del rango.
-  const timeOk = form.allDay || form.endTime > form.startTime
-  const payload = { spaceId: form.spaceId, from: form.from, to: form.to, kind: form.kind, reason: form.reason, ...(form.allDay ? {} : { startTime: form.startTime, endTime: form.endTime }) }
-  const valid = !!form.spaceId && !!form.from && !!form.to && form.to >= form.from && timeOk && form.reason.trim().length >= 5
+  // Bloqueo de día completo o solo de un bloque (mañana 8–12 o tarde 2–6) de cada día del rango.
+  const block = dayBlock(form.block)
+  const payload = { spaceId: form.spaceId, from: form.from, to: form.to, kind: form.kind, reason: form.reason, ...(form.allDay ? {} : { startTime: block.start, endTime: block.end }) }
+  const valid = !!form.spaceId && !!form.from && !!form.to && form.to >= form.from && form.reason.trim().length >= 5
   const preview = useQuery({
-    queryKey: ['blockPreview', form.spaceId, form.from, form.to, form.allDay, form.startTime, form.endTime],
+    queryKey: ['blockPreview', form.spaceId, form.from, form.to, form.allDay, form.block],
     queryFn: () => services.spaces.previewBlock(payload),
-    enabled: !!form.spaceId && !!form.from && form.to >= form.from && timeOk,
+    enabled: !!form.spaceId && !!form.from && form.to >= form.from,
   })
   const affected = preview.data?.affected ?? []
 
@@ -58,13 +59,14 @@ export default function BlocksPage() {
               <legend className="mb-1.5 text-sm font-semibold">¿Qué se bloquea?</legend>
               <div className="flex flex-wrap gap-4 text-sm">
                 <label className="flex items-center gap-2"><input type="radio" name="scope" className="accent-brand-700" checked={form.allDay} onChange={() => setForm({ ...form, allDay: true })} /> Días completos</label>
-                <label className="flex items-center gap-2"><input type="radio" name="scope" className="accent-brand-700" checked={!form.allDay} onChange={() => setForm({ ...form, allDay: false })} /> Solo una franja horaria</label>
+                <label className="flex items-center gap-2"><input type="radio" name="scope" className="accent-brand-700" checked={!form.allDay} onChange={() => setForm({ ...form, allDay: false })} /> Solo la mañana o la tarde</label>
               </div>
             </fieldset>
             {!form.allDay && (
               <>
-                <FormField label="Desde las" required>{(p) => <Input {...p} type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} />}</FormField>
-                <FormField label="Hasta las" required error={form.endTime <= form.startTime ? 'Debe ser posterior a la hora inicial.' : undefined}>{(p) => <Input {...p} type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} invalid={p['aria-invalid']} />}</FormField>
+                <FormField label="Franja horaria" required className="sm:col-span-2" hint="Se bloquea el bloque completo en cada día del rango (los sábados solo hay mañana).">
+                  {(p) => <Select {...p} value={form.block} onChange={(e) => setForm({ ...form, block: e.target.value as DayBlockId })}>{DAY_BLOCKS.map((b) => <option key={b.id} value={b.id}>{b.label} ({b.hours})</option>)}</Select>}
+                </FormField>
               </>
             )}
             <FormField label="Tipo de bloqueo" className="sm:col-span-2">
@@ -93,7 +95,7 @@ export default function BlocksPage() {
                   <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/70 p-4">
                     <div>
                       <p className="font-bold">{spaceName(b.spaceId)}</p>
-                      <p className="text-sm text-ink-soft">{fmtShort(b.from)} → {fmtShort(b.to)}{b.startTime ? ` · ${fmtTime(b.startTime)} – ${fmtTime(b.endTime!)}` : ' · todo el día'} · {b.reason}</p>
+                      <p className="text-sm text-ink-soft">{fmtShort(b.from)} → {fmtShort(b.to)}{b.startTime ? ` · ${DAY_BLOCKS.find((x) => x.start === b.startTime && x.end === b.endTime)?.label ?? `${fmtTime(b.startTime)} – ${fmtTime(b.endTime!)}`}` : ' · todo el día'} · {b.reason}</p>
                       <StatusBadge status={b.kind} tone="amber" className="mt-1" />
                     </div>
                     <Button size="sm" variant="dangerSoft" icon="trash" onClick={() => setToRemove(b)}>Retirar</Button>
@@ -106,7 +108,7 @@ export default function BlocksPage() {
       </div>
 
       <ConfirmDialog open={confirm} title="¿Aplicar el bloqueo?" confirmLabel="Aplicar bloqueo" tone="danger" loading={create.isPending} onCancel={() => setConfirm(false)} onConfirm={() => create.mutate(undefined)}>
-        <p className="text-sm text-ink-soft">{spaceName(form.spaceId)} quedará bloqueado del {fmtShort(form.from)} al {fmtShort(form.to)}{form.allDay ? ' (días completos)' : ` entre las ${fmtTime(form.startTime)} y las ${fmtTime(form.endTime)}`}. Motivo: {form.reason}.</p>
+        <p className="text-sm text-ink-soft">{spaceName(form.spaceId)} quedará bloqueado del {fmtShort(form.from)} al {fmtShort(form.to)}{form.allDay ? ' (días completos)' : ` en la ${block.label.toLowerCase()} (${block.hours})`}. Motivo: {form.reason}.</p>
         {affected.length > 0 && <p className="mt-2 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-800">Se cancelarán {affected.length} reserva(s) activas; cada solicitante recibirá una notificación con el motivo.</p>}
       </ConfirmDialog>
       <ConfirmDialog open={!!toRemove} title="Retirar bloqueo" message="El espacio volverá a estar disponible en esas fechas. Las reservas ya canceladas no se restauran." confirmLabel="Retirar" loading={remove.isPending} onCancel={() => setToRemove(null)} onConfirm={() => toRemove && remove.mutate(toRemove.id)} />

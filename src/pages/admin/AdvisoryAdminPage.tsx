@@ -13,7 +13,7 @@ import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { Modal } from '@/components/ui/Modal'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { Legend, WeekGrid, WeekNav } from '@/components/calendar/WeekGrid'
-import { ALL_ADVISORY_TIMES, WEEK_DAYS, advisoryStartTimes } from '@/config/schedule'
+import { ALL_ADVISORY_TIMES, DAY_BLOCKS, WEEK_DAYS, advisoryStartTimes, blockHours, hasBlock, type DayBlock } from '@/config/schedule'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { addDaysISO, fmt, fmtShort, fmtTime, mondayOf, today } from '@/utils/dates'
@@ -30,6 +30,10 @@ const labelOf = (key: string) => {
   const [d, t] = key.split('-')
   return `${dayNames[Number(d)]} ${fmtTime(t)}`
 }
+/** Un bloque (mañana o tarde) se atiende si al menos una de sus horas está libre. */
+const blockOpen = (blocked: string[], dow: number, b: DayBlock) => blockHours(b).some((t) => !blocked.includes(`${dow}-${t}`))
+const blocksPerWeek = (blocked: string[]) => [1, 2, 3, 4, 5, 6].reduce((n, d) => n + DAY_BLOCKS.filter((b) => hasBlock(d, b) && blockOpen(blocked, d, b)).length, 0)
+const vigencia = (t: Pick<AdvisoryTopic, 'validFrom' | 'validTo'>) => (t.validFrom && t.validTo ? `${fmtShort(t.validFrom)} → ${fmtShort(t.validTo)}` : 'Sin jornadas configuradas')
 const blank: Draft = { name: '', description: '', blockedSlots: [], capacity: 1, modalities: ['Virtual'], validFrom: today(), validTo: addDaysISO(today(), 90), exceptions: [], active: true }
 
 /**
@@ -62,7 +66,8 @@ export default function AdvisoryAdminPage() {
 
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDaysISO(week, i)), [week])
 
-  const open = (d: Draft) => { setTouched(false); setException(''); setDraft(d) }
+  // Un tema sin jornadas en el backend llega sin vigencia: se propone hoy + 90 días para poder guardarlo.
+  const open = (d: Draft) => { setTouched(false); setException(''); setDraft({ ...d, validFrom: d.validFrom || today(), validTo: d.validTo || addDaysISO(today(), 90) }) }
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d))
   // HU-13: un facilitador no puede atender dos temas en la misma franja (traslape) dentro del mismo periodo de vigencia.
   const overlap = (() => {
@@ -72,7 +77,7 @@ export default function AdvisoryAdminPage() {
       if (t.id === draft.id || !t.active || t.facilitatorId !== draft.facilitatorId) continue
       if (t.validTo < (draft.validFrom ?? '') || t.validFrom > (draft.validTo ?? '')) continue
       const shared = offeredOf(t.blockedSlots).filter((k) => mine.includes(k))
-      if (shared.length) return `Traslape con «${t.name}»: el mismo facilitador atendería ${shared.length} franja(s) a la vez (por ejemplo ${labelOf(shared[0])}). Bloquea esas franjas en uno de los dos temas.`
+      if (shared.length) return `Traslape con «${t.name}»: el mismo facilitador atendería ${shared.length} franja(s) a la vez (por ejemplo ${labelOf(shared[0])}). Bloquea ese bloque en uno de los dos temas.`
     }
     return undefined
   })()
@@ -83,7 +88,7 @@ export default function AdvisoryAdminPage() {
     facilitator: !draft.facilitatorId ? 'Selecciona un facilitador.' : undefined,
     modalities: !draft.modalities?.length ? 'Selecciona al menos una modalidad.' : undefined,
     period: (draft.validTo ?? '') < (draft.validFrom ?? '') ? 'El periodo de vigencia no es válido.' : undefined,
-    slots: weeklySlots === 0 && draft.active !== false ? 'El tema no tiene ninguna franja disponible: libera al menos una.' : undefined,
+    slots: weeklySlots === 0 && draft.active !== false ? 'El tema no tiene ningún bloque disponible: libera al menos uno.' : undefined,
   }
   const hasErrors = !!errs && Object.values(errs).some(Boolean)
   const show = (k: keyof NonNullable<typeof errs>) => (touched ? errs?.[k] : undefined)
@@ -93,15 +98,16 @@ export default function AdvisoryAdminPage() {
     const f = facilitators.find((u) => u.id === draft.facilitatorId)
     save.mutate({ ...draft, facilitatorName: f?.name ?? draft.facilitatorName })
   }
-  const toggleSlot = (dow: number, time: string) => {
-    const key = `${dow}-${time}`
+  // HU-13: se bloquea o libera el bloque completo (mañana 8–12 o tarde 2–6), no horas sueltas.
+  const toggleBlock = (dow: number, b: DayBlock) => {
     const cur = draft?.blockedSlots ?? []
-    set({ blockedSlots: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] })
+    const keys = blockHours(b).map((t) => `${dow}-${t}`)
+    set({ blockedSlots: blockOpen(cur, dow, b) ? [...new Set([...cur, ...keys])] : cur.filter((k) => !keys.includes(k)) })
   }
 
   return (
     <>
-      <PageHeader title="Asesorías y jornadas" description="Todas las asesorías comparten el horario de oficina (lunes a viernes 8:00–12:00 y 14:00–18:00; sábados 8:00–12:00). Aquí bloqueas las franjas en las que cada tema no se atiende." />
+      <PageHeader title="Asesorías y jornadas" description="Todas las asesorías comparten el horario de oficina (lunes a viernes mañana 8:00–12:00 y tarde 2:00–6:00 p. m.; sábados solo mañana). Aquí eliges en qué bloques se atiende cada tema." />
       <QueryBoundary query={topics}>
         {(list) => (
           <>
@@ -118,8 +124,8 @@ export default function AdvisoryAdminPage() {
                   className={cn('block w-full scroll-mt-24 rounded-xl border bg-white px-3 py-2 text-left transition-shadow hover:shadow-sm', previewId === t.id ? 'border-brand-600 ring-1 ring-brand-600' : 'border-line/70')}
                 >
                   <p className="truncate text-sm font-bold">{t.name}</p>
-                  <p className="text-[11px] text-ink-soft">{offeredOf(t.blockedSlots).length} franjas/semana · {t.capacity} cupo(s)</p>
-                  <p className="text-[11px] text-ink-soft">{fmtShort(t.validFrom)} → {fmtShort(t.validTo)}</p>
+                  <p className="text-[11px] text-ink-soft">{blocksPerWeek(t.blockedSlots)} bloques/semana · {t.capacity} cupo(s)</p>
+                  <p className="text-[11px] text-ink-soft">{vigencia(t)}</p>
                 </button>
               ))}
               {!activeTopics.length && <p className="rounded-xl bg-tint p-3 text-xs text-ink-soft">No hay temas activos para mostrar en el calendario.</p>}
@@ -178,29 +184,29 @@ export default function AdvisoryAdminPage() {
             <FormField label="Cupos por franja">{(p) => <Input {...p} type="number" min={1} value={draft.capacity ?? 1} onChange={(e) => set({ capacity: Number(e.target.value) })} />}</FormField>
 
             <fieldset className="sm:col-span-2">
-              <legend className="mb-1 text-sm font-semibold">Franjas en las que este tema se atiende</legend>
-              <p className="mb-2 text-xs text-ink-soft">Haz clic en una franja para bloquearla o liberarla (se repite cada semana). Las franjas grises están fuera del horario de oficina.</p>
-              <div className="overflow-x-auto">
-                <div className="grid min-w-[30rem] gap-1.5" style={{ gridTemplateColumns: '4.5rem repeat(6, minmax(0, 1fr))' }}>
+              <legend className="mb-1 text-sm font-semibold">Bloques en los que este tema se atiende</legend>
+              <p className="mb-2 text-xs text-ink-soft">Haz clic en un bloque para bloquearlo o liberarlo (se repite cada semana). Mañana: 8:00 a. m. – 12:00 m. · Tarde: 2:00 – 6:00 p. m. Los sábados solo se atiende en la mañana.</p>
+              <div className="overflow-x-auto p-0.5">
+                <div className="grid min-w-[30rem] gap-1.5" style={{ gridTemplateColumns: '6.5rem repeat(6, minmax(0, 1fr))' }}>
                   <div />
                   {[1, 2, 3, 4, 5, 6].map((d) => <div key={d} className="rounded-lg bg-tint py-1.5 text-center text-xs font-bold text-ink-soft">{dayNames[d]}</div>)}
-                  {ALL_ADVISORY_TIMES.map((time) => (
-                    <div key={time} className="contents">
-                      <div className="flex items-center text-xs font-semibold text-ink-soft">{fmtTime(time)}</div>
+                  {DAY_BLOCKS.map((b) => (
+                    <div key={b.id} className="contents">
+                      <div className="flex flex-col justify-center text-xs font-semibold text-ink-soft"><span className="text-ink">{b.label}</span><span className="text-[10px] font-medium">{b.hours}</span></div>
                       {[1, 2, 3, 4, 5, 6].map((d) => {
-                        const inOffice = advisoryStartTimes(d).includes(time)
-                        const blocked = draft.blockedSlots?.includes(`${d}-${time}`)
+                        const inOffice = hasBlock(d, b)
+                        const open = inOffice && blockOpen(draft.blockedSlots ?? [], d, b)
                         return (
                           <button
                             key={d}
                             type="button"
                             disabled={!inOffice}
-                            aria-pressed={!!blocked}
-                            aria-label={`${dayNames[d]} ${fmtTime(time)}: ${!inOffice ? 'fuera de horario' : blocked ? 'bloqueada' : 'se atiende'}`}
-                            onClick={() => toggleSlot(d, time)}
-                            className={cn('h-9 rounded-lg text-xs font-bold transition-colors disabled:cursor-not-allowed', !inOffice ? 'bg-slate-100 text-slate-300' : blocked ? 'bg-amber-100 text-amber-800' : 'bg-emerald-200/80 text-brand-900 hover:bg-emerald-300')}
+                            aria-pressed={inOffice && !open}
+                            aria-label={`${dayNames[d]} ${b.label}: ${!inOffice ? 'fuera de horario' : open ? 'se atiende' : 'bloqueado'}`}
+                            onClick={() => toggleBlock(d, b)}
+                            className={cn('h-12 rounded-lg text-xs font-bold transition-colors disabled:cursor-not-allowed', !inOffice ? 'bg-slate-100 text-slate-300' : open ? 'bg-emerald-200/80 text-brand-900 hover:bg-emerald-300' : 'bg-amber-100 text-amber-800')}
                           >
-                            {!inOffice ? '—' : blocked ? 'Bloqueada' : 'Atiende'}
+                            {!inOffice ? '—' : open ? 'Atiende' : 'Bloqueado'}
                           </button>
                         )
                       })}
@@ -211,7 +217,7 @@ export default function AdvisoryAdminPage() {
             </fieldset>
 
             <div className="sm:col-span-2 space-y-2">
-              <p className="rounded-xl bg-brand-50 p-3 text-sm font-semibold text-brand-800">Franjas que se atienden por semana: {weeklySlots} (cada una de 1 hora, con {draft.capacity ?? 1} cupo(s)).</p>
+              <p className="rounded-xl bg-brand-50 p-3 text-sm font-semibold text-brand-800">Bloques que se atienden por semana: {blocksPerWeek(draft.blockedSlots ?? [])} ({weeklySlots} franjas de 1 hora, con {draft.capacity ?? 1} cupo(s) cada una).</p>
               {(show('overlap') || show('slots')) && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">{show('overlap') ?? show('slots')}</p>}
             </div>
             <fieldset>
@@ -271,8 +277,8 @@ function TopicList({ topics, onOpen, onNew, onPreview }: { topics: AdvisoryTopic
             rowKey={(t) => t.id}
             columns={[
               { header: 'Tema', cell: (t) => <><p className="font-semibold">{t.name}</p><p className="text-xs text-ink-soft">Facilitador: {t.facilitatorName || 'Sin asignar'}</p></> },
-              { header: 'Atención', cell: (t) => <><p>{offeredOf(t.blockedSlots).length} franjas/semana · {t.capacity} cupo(s)</p><p className="text-xs text-ink-soft">{t.modalities.join(', ')}</p></> },
-              { header: 'Vigencia', cell: (t) => <><p>{fmtShort(t.validFrom)} → {fmtShort(t.validTo)}</p>{t.exceptions.length > 0 && <p className="text-xs text-ink-soft">{t.exceptions.length} excepción(es)</p>}</> },
+              { header: 'Atención', cell: (t) => <><p>{blocksPerWeek(t.blockedSlots)} bloques/semana · {t.capacity} cupo(s)</p><p className="text-xs text-ink-soft">{t.modalities.join(', ')}</p></> },
+              { header: 'Vigencia', cell: (t) => <><p>{vigencia(t)}</p>{t.exceptions.length > 0 && <p className="text-xs text-ink-soft">{t.exceptions.length} excepción(es)</p>}</> },
               { header: 'Estado', cell: (t) => <StatusBadge status={t.active ? 'Activa' : 'Inactiva'} /> },
               {
                 header: 'Acciones',

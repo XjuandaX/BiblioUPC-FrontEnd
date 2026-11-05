@@ -1,20 +1,20 @@
 import { useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useQueries } from '@tanstack/react-query'
 import type { StatsExport, StatsFilters, StatsPoint, StatsReport } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading, DashboardCard } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { Input, Select } from '@/components/ui/FormField'
-import { EmptyState, QueryBoundary } from '@/components/ui/States'
+import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
 import { EvolutionChart } from '@/components/domain/EvolutionChart'
-import { faculties } from '@/config/academics'
+import { FacultyHeatmap, SERVICES, SeriesCard, ServiceDonut, SmallDonut, StackedMonthly, type ServiceLabel } from '@/components/domain/StatsCharts'
+import { faculties, facultyOf } from '@/config/academics'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtShort } from '@/utils/dates'
 import { defaultStatsFilters, monthLabel, periodRange, type StatsPeriod } from '@/utils/stats'
 
-const BRAND = '#107b42'
 const programs = [...new Set(Object.values(faculties).flat())].sort((a, b) => a.localeCompare(b, 'es'))
 const STATUSES: [string, string][] = [
   ['PENDING', 'Pendiente'],
@@ -26,13 +26,14 @@ const STATUSES: [string, string][] = [
   ['REJECTED', 'Rechazada'],
   ['CANCELLED', 'Cancelada'],
 ]
-/** Tarjetas por servicio: la etiqueta es la que devuelve el backend en `by_service`. */
-const SERVICE_TILES = [
-  { label: 'Capacitación', title: 'Capacitaciones', icon: 'graduation-cap', tone: 'violet' },
-  { label: 'Asesoría', title: 'Asesorías', icon: 'headset', tone: 'cyan' },
-  { label: 'Reserva de espacio', title: 'Reservas de espacios', icon: 'door-open', tone: 'lime' },
-  { label: 'Préstamo de tablet', title: 'Préstamos de tablets', icon: 'tablet', tone: 'orange' },
-] as const
+/** Filtro de servicio del portal para cada etiqueta de `by_service` del backend. */
+const SERVICE_KEY: Record<ServiceLabel, StatsFilters['service']> = { Capacitación: 'capacitacion', 'Reserva de espacio': 'espacio', Asesoría: 'asesoria', 'Préstamo de tablet': 'tablet' }
+/** Paleta validada para donas pequeñas (tipo de usuario, modalidad); el gris es siempre "No informado". */
+const PARTS = ['#107b42', '#e0a419', '#4a6fd8']
+const partColors = (data: StatsPoint[]) => {
+  let i = 0
+  return data.map((d) => (/no informad/i.test(d.label) ? '#a7b0a7' : PARTS[i++] ?? '#a7b0a7'))
+}
 
 function save(file: StatsExport) {
   const a = document.createElement('a')
@@ -47,6 +48,15 @@ export default function StatisticsPage() {
   const [period, setPeriod] = useState<StatsPeriod>('6m')
   const [filters, setFilters] = useState<StatsFilters>(() => defaultStatsFilters('6m'))
   const query = useQuery({ queryKey: qk.stats(filters), queryFn: () => services.statistics.getReport(filters) })
+  // Para cruzar servicio × mes y servicio × facultad se pide el mismo resumen filtrado por cada servicio.
+  const all = filters.service === 'todos'
+  const perService = useQueries({
+    queries: SERVICES.map((sv) => {
+      const f = { ...filters, service: SERVICE_KEY[sv.label] }
+      return { queryKey: qk.stats(f), queryFn: () => services.statistics.getReport(f), enabled: all && !!query.data?.total }
+    }),
+  })
+  const breakdown = all && perService.every((q) => q.data) ? Object.fromEntries(SERVICES.map((sv, i) => [sv.label, perService[i].data!])) as Record<ServiceLabel, StatsReport> : undefined
   const set = <K extends keyof StatsFilters>(k: K, v: StatsFilters[K]) => setFilters((f) => ({ ...f, [k]: v }))
   const exporter = useAction((format: 'xlsx' | 'csv') => services.statistics.exportReport(filters, format), { success: (f) => `Archivo ${f.filename} descargado.`, onSuccess: save })
 
@@ -124,7 +134,7 @@ export default function StatisticsPage() {
           r.total === 0 ? (
             <EmptyState icon="bar-chart" title="Sin datos" description={`${r.message ?? 'No hay resultados para los filtros seleccionados.'} Periodo: ${fmtShort(r.from)} – ${fmtShort(r.to)}.`} />
           ) : (
-            <Report r={r} showServices={filters.service === 'todos'} />
+            <Report r={r} showServices={all} breakdown={breakdown} loadingBreakdown={all && perService.some((q) => q.isLoading)} />
           )
         }
       </QueryBoundary>
@@ -141,9 +151,41 @@ function Filter({ label, children }: { label: string; children: React.ReactNode 
   )
 }
 
-function Report({ r, showServices }: { r: StatsReport; showServices: boolean }) {
+/** Usos por facultad: el backend agrupa por programa y aquí se suma cada programa en su facultad. */
+function byFaculty(programs: StatsPoint[]) {
+  const out = new Map<string, number>()
+  for (const p of programs) {
+    const f = facultyOf(p.label) || (/no informad/i.test(p.label) ? 'No informada' : 'Otra')
+    out.set(f, (out.get(f) ?? 0) + p.value)
+  }
+  return out
+}
+
+function Report({ r, showServices, breakdown, loadingBreakdown }: { r: StatsReport; showServices: boolean; breakdown?: Record<ServiceLabel, StatsReport>; loadingBreakdown: boolean }) {
   const count = (label: string) => r.byService.find((p) => p.label === label)?.value ?? 0
-  const finished = r.byStatus.find((p) => p.label === 'Finalizada')?.value ?? 0
+  const value = (series: StatsPoint[], re: RegExp) => series.filter((p) => re.test(p.label)).reduce((a, p) => a + p.value, 0)
+  const finished = value(r.byStatus, /finalizad/i)
+  const dropped = value(r.byStatus, /cancelad|rechazad/i)
+  const students = value(r.byUserType, /estudiante/i)
+  const months = Math.max(1, r.byMonth.length)
+  const peak = [...r.byMonth].sort((a, b) => b.value - a.value)[0]
+  const topService = SERVICES.map((s) => ({ ...s, v: count(s.label) })).sort((a, b) => b.v - a.v)[0]
+  const faculties = useMemo(() => [...byFaculty(r.byProgram)].filter(([f]) => f !== 'No informada' && f !== 'Otra').sort((a, b) => b[1] - a[1]), [r.byProgram])
+  const share = (v: number) => `${Math.round((v / r.total) * 100)} %`
+
+  // Facultad × servicio (con el desglose por servicio) o solo por facultad (si ya hay un servicio filtrado).
+  const heat = useMemo(() => {
+    if (!breakdown) return [...byFaculty(r.byProgram)].map(([faculty, total]) => ({ faculty, total, values: {} as Partial<Record<ServiceLabel, number>> }))
+    const per = SERVICES.map((s) => [s.label, byFaculty(breakdown[s.label].byProgram)] as const)
+    const names = [...new Set(per.flatMap(([, m]) => [...m.keys()]))]
+    return names
+      .map((faculty) => {
+        const values = Object.fromEntries(per.map(([label, m]) => [label, m.get(faculty) ?? 0])) as Partial<Record<ServiceLabel, number>>
+        return { faculty, values, total: Object.values(values).reduce((a, b) => a + (b ?? 0), 0) }
+      })
+      .sort((a, b) => Number(a.faculty === 'No informada') - Number(b.faculty === 'No informada') || b.total - a.total)
+  }, [breakdown, r.byProgram])
+
   const rows = useMemo(
     () =>
       (
@@ -153,6 +195,7 @@ function Report({ r, showServices }: { r: StatsReport; showServices: boolean }) 
           ['Estado', r.byStatus],
           ['Tipo de usuario', r.byUserType],
           ['Modalidad', r.byModality],
+          ['Facultad', [...byFaculty(r.byProgram)].map(([label, v]) => ({ label, value: v }))],
           ['Programa', r.byProgram],
         ] as [string, StatsPoint[]][]
       ).flatMap(([dimension, series]) => series.map((p) => ({ key: `${dimension}|${p.label}`, dimension, ...p }))),
@@ -161,23 +204,52 @@ function Report({ r, showServices }: { r: StatsReport; showServices: boolean }) 
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-ink-soft">Periodo: <strong className="text-ink">{fmtShort(r.from)} – {fmtShort(r.to)}</strong></p>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <DashboardCard label="Total de usos" value={r.total} icon="clipboard-list" tone="brand" hint={`${finished} finalizados (${Math.round((finished / r.total) * 100)} %)`} />
-        {showServices && SERVICE_TILES.map((t) => <DashboardCard key={t.label} label={t.title} value={count(t.label)} icon={t.icon} tone={t.tone} hint={`${Math.round((count(t.label) / r.total) * 100)} % del total`} />)}
+      <p className="text-sm text-ink-soft">Periodo: <strong className="text-ink">{fmtShort(r.from)} – {fmtShort(r.to)}</strong> · {months} mes(es) con datos</p>
+
+      {/* Indicadores principales */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <DashboardCard label="Total de usos" value={r.total.toLocaleString('es-CO')} icon="clipboard-list" tone="brand" hint={`${finished} finalizados (${share(finished)})`} />
+        <DashboardCard label="Promedio mensual" value={Math.round(r.total / months).toLocaleString('es-CO')} icon="trending-up" tone="cyan" hint={peak ? `Mes pico: ${monthLabel(peak.label)} (${peak.value})` : undefined} />
+        <DashboardCard label={showServices ? 'Servicio más usado' : 'Uso por estudiantes'} value={showServices ? topService.title : share(students)} icon={showServices ? 'award' : 'graduation-cap'} tone="violet" hint={showServices ? `${topService.v} usos · ${share(topService.v)} del total` : `${students} usos de estudiantes`} />
+        <DashboardCard label="Facultad con más usos" value={faculties[0] ? faculties[0][0].replace(/^Facultad de /, '') : '—'} icon="building" tone="lime" hint={faculties[0] ? `${faculties[0][1]} usos · ${share(faculties[0][1])}` : 'Sin programas informados'} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MiniStat label="Tasa de finalización" value={share(finished)} detail="Solicitudes que llegaron a «Finalizada»" />
+        <MiniStat label="Cancelaciones y rechazos" value={share(dropped)} detail={`${dropped} solicitudes no se prestaron`} />
+        <MiniStat label="Uso por estudiantes" value={share(students)} detail="Del total de usos con tipo de usuario" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="lg:col-span-2">
+      {/* Servicios: participación y evolución */}
+      {showServices ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <ServiceDonut data={r.byService} total={r.total} />
+          <Card>
+            <CardHeading icon="bar-chart" title="Usos por mes y servicio" subtitle="Según la fecha del servicio" />
+            {breakdown ? <StackedMonthly byService={Object.fromEntries(SERVICES.map((s) => [s.label, breakdown[s.label].byMonth]))} /> : loadingBreakdown ? <LoadingState label="Cruzando servicios…" /> : <EvolutionChart byMonth={r.byMonth} />}
+          </Card>
+        </div>
+      ) : (
+        <Card>
           <CardHeading title="Usos por mes" subtitle="Según la fecha del servicio" />
           <EvolutionChart byMonth={r.byMonth} />
         </Card>
-        {showServices && <SeriesCard title="Por servicio" data={r.byService} />}
-        <SeriesCard title="Por estado" data={r.byStatus} />
-        <SeriesCard title="Por tipo de usuario" data={r.byUserType} />
-        <SeriesCard title="Por modalidad" data={r.byModality} />
-        <SeriesCard title="Por programa" subtitle="Los 10 con más usos" data={r.byProgram.slice(0, 10)} className={showServices ? 'lg:col-span-2' : undefined} />
+      )}
+
+      {/* Facultades */}
+      <Card>
+        <CardHeading icon="building" title={showServices ? '¿Qué facultad usa más cada servicio?' : 'Usos por facultad'} subtitle="La facultad se deduce del programa del solicitante. Pasa el cursor por una celda para ver su peso en la facultad." />
+        {showServices && !breakdown && loadingBreakdown ? <LoadingState label="Cruzando servicios…" /> : showServices && breakdown ? <FacultyHeatmap rows={heat} /> : (
+          <SeriesCard title="Facultades" data={heat.map((h) => ({ label: h.faculty.replace(/^Facultad de /, ''), value: h.total }))} total={r.total} className="border-0 !p-0 shadow-none" />
+        )}
+      </Card>
+
+      {/* Quién y cómo */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <SmallDonut title="Por tipo de usuario" data={r.byUserType} colors={partColors(r.byUserType)} />
+        <SmallDonut title="Por modalidad" subtitle="Capacitaciones y asesorías" data={r.byModality} colors={partColors(r.byModality)} />
+        <SeriesCard title="Por estado" data={r.byStatus} total={r.total} />
       </div>
+      <SeriesCard title="Programas con más usos" subtitle="Los 10 primeros" data={r.byProgram.filter((p) => !/no informad/i.test(p.label)).slice(0, 10)} total={r.total} />
 
       <Card padded={false} className="p-2 sm:p-4">
         <h2 className="px-2 pb-2 pt-2 text-lg font-bold">Tabla de datos</h2>
@@ -197,23 +269,13 @@ function Report({ r, showServices }: { r: StatsReport; showServices: boolean }) 
   )
 }
 
-/** Barras horizontales de una sola serie (un solo tono; el título nombra la serie). */
-function SeriesCard({ title, subtitle, data, className }: { title: string; subtitle?: string; data: StatsPoint[]; className?: string }) {
-  const height = Math.max(140, data.length * 40 + 30)
+/** Indicador secundario: número grande y una línea que lo explica. */
+function MiniStat({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <Card className={className}>
-      <CardHeading title={title} subtitle={subtitle} />
-      <div style={{ height }} role="img" aria-label={`Gráfico de barras ${title.toLowerCase()}: ${data.map((d) => `${d.label}: ${d.value}`).join(', ')}`}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, left: 8, bottom: 0 }} barCategoryGap={8}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e1e7e1" horizontal={false} />
-            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: '#5b6375' }} tickLine={false} axisLine={false} />
-            <YAxis type="category" dataKey="label" width={150} tick={{ fontSize: 12, fill: '#131b2e' }} tickLine={false} axisLine={{ stroke: '#e1e7e1' }} />
-            <Tooltip formatter={(v) => [v, 'Usos']} cursor={{ fill: 'rgba(16,123,66,0.06)' }} />
-            <Bar isAnimationActive={false} dataKey="value" name="Usos" fill={BRAND} radius={[0, 4, 4, 0]} maxBarSize={24} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </Card>
+    <div className="rounded-2xl border border-line/70 bg-white px-5 py-4">
+      <p className="text-xs font-bold uppercase tracking-wide text-ink-soft">{label}</p>
+      <p className="mt-1 text-2xl font-extrabold tabular-nums">{value}</p>
+      <p className="text-xs text-ink-soft">{detail}</p>
+    </div>
   )
 }

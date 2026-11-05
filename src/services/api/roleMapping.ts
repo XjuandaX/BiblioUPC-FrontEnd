@@ -73,7 +73,5 @@ export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperu
     active: u.is_active,
     phone: u.phone || undefined,
     userType: u.user_type_display,
-    // Los usuarios con rol de gestión no pasan por "Completa tu perfil"; un administrativo solo necesita su teléfono.
-    profileComplete: role !== 'estudiante' || (u.user_type === 'ADMINISTRATIVE' ? !!u.phone : !!(u.phone && u.program)),
   }
 }

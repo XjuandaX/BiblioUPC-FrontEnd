@@ -57,14 +57,16 @@ export const managementNav: NavGroup[] = [
           { label: 'Catálogo', to: '/admin/espacios', icon: 'building', roles: adminRoles },
         ],
       },
+      // Las tablets solo las gestiona el administrador.
       {
         label: 'Tablets',
         to: '/biblioteca/tablets',
         icon: 'tablet',
-        area: 'tablets',
+        roles: adminRoles,
         children: [
-          { label: 'Inventario', to: '/biblioteca/tablets', icon: 'tablet', area: 'tablets' },
-          { label: 'Préstamo', to: '/biblioteca/prestamos', icon: 'clipboard-list', area: 'tablets' },
+          { label: 'Inventario', to: '/biblioteca/tablets', icon: 'tablet', roles: adminRoles },
+          { label: 'Préstamo', to: '/biblioteca/prestamos', icon: 'clipboard-list', roles: adminRoles },
+          { label: 'Novedades', to: '/biblioteca/novedades', icon: 'alert-triangle', roles: adminRoles },
         ],
       },
     ],
