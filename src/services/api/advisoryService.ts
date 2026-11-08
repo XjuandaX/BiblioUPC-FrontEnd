@@ -227,6 +227,16 @@ async function staffAction(id: string, action: 'reschedule' | 'reject', body: ob
   }
 }
 
+/** Completa cada tema con sus jornadas y sus excepciones de día completo. */
+const topicsWithSchedules = (topics: BackendTopic[], schedules: BackendSchedule[]) =>
+  Promise.all(
+    topics.map(async (t) => {
+      const own = schedules.filter((s) => s.topic === t.id)
+      const exceptions = [...new Set((await Promise.all(own.map((s) => exceptionsOf(s.id)))).flat().filter((e) => e.exception_type === 'FULL_DAY').map((e) => e.date))]
+      return withSchedules(t, own, exceptions)
+    }),
+  )
+
 export const advisoryService: IAdvisoryService = {
   async listTopics(onlyActive) {
     if (onlyActive) {
@@ -234,13 +244,12 @@ export const advisoryService: IAdvisoryService = {
       return topics.map(publicTopic)
     }
     const [topics, schedules] = await Promise.all([http.all<BackendTopic>('/advisories/manage/topics/'), http.all<BackendSchedule>('/advisories/manage/schedules/')])
-    return Promise.all(
-      topics.map(async (t) => {
-        const own = schedules.filter((s) => s.topic === t.id)
-        const exceptions = [...new Set((await Promise.all(own.map((s) => exceptionsOf(s.id)))).flat().filter((e) => e.exception_type === 'FULL_DAY').map((e) => e.date))]
-        return withSchedules(t, own, exceptions)
-      }),
-    )
+    return topicsWithSchedules(topics, schedules)
+  },
+
+  async listTopicsPage(query) {
+    const [page, schedules] = await Promise.all([http.page<BackendTopic>('/advisories/manage/topics/', query), http.all<BackendSchedule>('/advisories/manage/schedules/')])
+    return { items: await topicsWithSchedules(page.items, schedules), count: page.count }
   },
 
   async saveTopic(topic) {

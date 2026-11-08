@@ -32,7 +32,8 @@ export default function SpacesAdminPage() {
     onError: () => setConfirmDelete(false),
   })
 
-  const open = (s: Draft) => { setTouched(false); setDraft({ ...s, location: s.location || spaceLocations[0] }) }
+  // Un espacio sin tipo o ubicación definidos propone el primero de la lista: lo que se ve es lo que se guarda.
+  const open = (s: Draft) => { setTouched(false); setDraft({ ...s, kind: spaceKinds.includes(s.kind ?? '') ? s.kind : spaceKinds[0], location: s.location || spaceLocations[0] }) }
   const description = draft?.description?.trim() ?? ''
   const invalid = {
     name: !draft?.name.trim() ? 'El nombre es obligatorio.' : undefined,

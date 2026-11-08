@@ -6,6 +6,7 @@ import { clone, delay, nextId } from '@/utils/misc'
 import { ALL_ADVISORY_TIMES, WEEK_DAYS, advisoryStartTimes } from '@/config/schedule'
 import { db, pushRequest, syncRequest } from './db'
 import { notify } from './notify'
+import { matches, paginate } from './paginate'
 
 const taken = (facilitatorId: string, date: string, time: string) =>
   db.appointments.filter((a) => a.facilitatorId === facilitatorId && a.date === date && a.time === time && a.status !== 'Cancelada' && a.status !== 'Rechazada').length
@@ -54,6 +55,10 @@ export const advisoryService: IAdvisoryService = {
   async listTopics(onlyActive) {
     await delay(200)
     return clone(db.topics.filter((t) => !onlyActive || t.active))
+  },
+  async listTopicsPage(query) {
+    await delay(200)
+    return clone(paginate(db.topics.filter((t) => matches(query.search, t.name)), query))
   },
   async saveTopic(topic) {
     await delay()

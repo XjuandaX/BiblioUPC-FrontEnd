@@ -15,14 +15,17 @@ const isBackendRef = (prefix: string, id: string) => new RegExp(`^${prefix}-\\d+
 
 export function withUsersFallback(real: IUsersService): IUsersService {
   return {
-    async list() {
+    async list(options) {
       const users = await real.list()
+      if (options?.registeredOnly) return users
       const facilitators = users.filter((u) => u.role === 'facilitador' && u.areas.includes('asesorias')).length
       if (facilitators >= 2) return users
       const known = new Set(users.map((u) => u.email.toLowerCase()))
       const sample = (await mock.users.list()).filter((u) => u.role !== 'administrador' && !known.has(u.email.toLowerCase()))
       return [...users, ...sample]
     },
+    listPage: (query) => real.listPage(query),
+    setActive: (userId, active) => real.setActive(userId, active),
     setRole: (userId, role, areas) => (isUuid(userId) ? real.setRole(userId, role, areas) : mock.users.setRole(userId, role, areas)),
     listRegistrationRequests: () => real.listRegistrationRequests(),
     decideRegistration: (id, approve, reason) => real.decideRegistration(id, approve, reason),
@@ -36,6 +39,10 @@ export function withAdvisoryFallback(real: IAdvisoryService): IAdvisoryService {
     async listTopics(onlyActive) {
       const topics = await real.listTopics(onlyActive)
       return topics.length ? topics : mock.advisory.listTopics(onlyActive)
+    },
+    async listTopicsPage(query) {
+      const page = await real.listTopicsPage(query)
+      return page.count || query.search ? page : mock.advisory.listTopicsPage(query)
     },
     saveTopic: (topic) => (topic.id ? (sample(topic.id) ? mock.advisory.saveTopic(topic) : real.saveTopic(topic)) : topic.facilitatorId && !isUuid(topic.facilitatorId) ? mock.advisory.saveTopic(topic) : real.saveTopic(topic)),
     getSlots: (topicId, week) => (sample(topicId) ? mock.advisory.getSlots(topicId, week) : real.getSlots(topicId, week)),

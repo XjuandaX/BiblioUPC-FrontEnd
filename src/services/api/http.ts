@@ -94,6 +94,7 @@ const FIELD_LABELS: Record<string, string> = {
   actual_participants: 'Participantes reales',
   from: 'Desde',
   to: 'Hasta',
+  published_at: 'Fecha de publicación',
 }
 
 /** Convierte el cuerpo de un error DRF en un texto legible. */
@@ -205,6 +206,12 @@ export const http = {
     const disposition = res.headers.get('Content-Disposition') ?? ''
     const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName
     return { blob: await res.blob(), filename }
+  },
+
+  /** Una sola página de un listado de DRF: las tablas de 10 paginan y buscan en el servidor. */
+  async page<T>(path: string, q: { page: number; pageSize: number; search?: string }): Promise<{ items: T[]; count: number }> {
+    const res = await http.get<{ count: number; results: T[] }>(path, { query: { page: q.page, page_size: q.pageSize, search: q.search || undefined } })
+    return { items: res.results, count: res.count }
   },
 
   /** Recorre todas las páginas de un listado paginado de DRF ({count, next, results}). */

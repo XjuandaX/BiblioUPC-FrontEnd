@@ -13,7 +13,7 @@ import { services } from '@/services'
 import { fmtDateTime } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
-const emailTone = { Enviada: 'green', Pendiente: 'amber', Fallida: 'red' } as const
+const emailTone = { Enviada: 'green', Pendiente: 'amber', Fallida: 'red', 'Sin correo': 'gray' } as const
 
 /** HU-27: historial de notificaciones con el estado de envío del correo. */
 export default function NotificationsPage() {
@@ -26,7 +26,7 @@ export default function NotificationsPage() {
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-soft">Mensajes sobre tus solicitudes y reservas. También los recibes en tu correo institucional.</p>
+        <p className="text-sm text-ink-soft">Mensajes sobre tus solicitudes y reservas. Cada aviso indica si también se envió a tu correo institucional.</p>
         <Button variant="soft" icon="check" disabled={!query.data?.some((n) => !n.read)} onClick={() => markAll.mutate(undefined)}>Marcar todas como leídas</Button>
       </div>
       <QueryBoundary query={query}>

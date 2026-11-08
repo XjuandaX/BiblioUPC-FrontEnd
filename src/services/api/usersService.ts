@@ -18,6 +18,15 @@ export const usersService: IUsersService = {
     return users.map((u) => toUser(u))
   },
 
+  async listPage(query) {
+    const { items, count } = await http.page<BackendUser>('/users/', query)
+    return { items: items.map((u) => toUser(u)), count }
+  },
+
+  async setActive(userId, active) {
+    return toUser(await http.patch<BackendUser>(`/users/${userId}/`, { is_active: active }))
+  },
+
   async setRole(userId, role, areas = []) {
     const wanted = toBackendRoles(role, areas)
     const [allRoles, current] = await Promise.all([http.all<BackendRole>('/roles/'), http.get<BackendUserRole[]>(`/users/${userId}/roles/`)])

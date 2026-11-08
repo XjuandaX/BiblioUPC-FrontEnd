@@ -2,6 +2,7 @@ import type { IUsersService } from '../contracts'
 import { clone, delay, nextId } from '@/utils/misc'
 import { db } from './db'
 import { newUser } from './authService'
+import { matches, paginate } from './paginate'
 
 const find = (id: string) => {
   const u = db.users.find((x) => x.id === id)
@@ -13,6 +14,16 @@ export const usersService: IUsersService = {
   async list() {
     await delay()
     return clone(db.users)
+  },
+  async listPage(query) {
+    await delay(200)
+    return clone(paginate(db.users.filter((u) => matches(query.search, u.name, u.email)), query))
+  },
+  async setActive(userId, active) {
+    await delay()
+    const u = find(userId)
+    u.active = active
+    return clone(u)
   },
   async setRole(userId, role, areas = []) {
     await delay()

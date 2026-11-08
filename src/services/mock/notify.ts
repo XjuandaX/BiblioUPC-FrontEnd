@@ -63,7 +63,7 @@ export function notify(userId: string, kind: NotificationKind, vars: Vars, link 
     message: render(template?.body ?? fallback, values),
     createdAt: new Date().toISOString(),
     read: false,
-    emailStatus: user?.email ? 'Enviada' : 'Fallida',
+    emailStatus: !template ? 'Sin correo' : user?.email ? 'Enviada' : 'Fallida',
     link,
   })
 }

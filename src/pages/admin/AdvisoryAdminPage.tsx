@@ -9,12 +9,13 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
 import { DataTable } from '@/components/ui/DataTable'
 import { ListToolbar } from '@/components/ui/ListToolbar'
-import { Pagination, usePagination } from '@/components/ui/Pagination'
+import { Pagination } from '@/components/ui/Pagination'
 import { Modal } from '@/components/ui/Modal'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { Legend, WeekGrid, WeekNav } from '@/components/calendar/WeekGrid'
 import { ALL_ADVISORY_TIMES, DAY_BLOCKS, WEEK_DAYS, advisoryStartTimes, blockHours, hasBlock, type DayBlock } from '@/config/schedule'
 import { qk, useAction, useQuery } from '@/hooks/useData'
+import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
 import { addDaysISO, fmt, fmtShort, fmtTime, mondayOf, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
@@ -163,7 +164,7 @@ export default function AdvisoryAdminPage() {
               </div>
             </Card>
           </div>
-          <TopicList topics={list} onOpen={open} onNew={() => open(blank)} onPreview={(id) => { setPreviewId(id); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+          <TopicList registered={list.length} onOpen={open} onNew={() => open(blank)} onPreview={(id) => { setPreviewId(id); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
           </>
         )}
       </QueryBoundary>
@@ -250,30 +251,28 @@ export default function AdvisoryAdminPage() {
   )
 }
 
-/** Todos los temas (activos e inactivos) en una lista con buscador y paginación de 10. */
-function TopicList({ topics, onOpen, onNew, onPreview }: { topics: AdvisoryTopic[]; onOpen: (t: AdvisoryTopic) => void; onNew: () => void; onPreview: (id: string) => void }) {
+/** Todos los temas (activos e inactivos); el servidor pagina de a 10 y busca por nombre. */
+function TopicList({ registered, onOpen, onNew, onPreview }: { registered: number; onOpen: (t: AdvisoryTopic) => void; onNew: () => void; onPreview: (id: string) => void }) {
   const [text, setText] = useState('')
-  const q = text.trim().toLowerCase()
-  const rows = topics.filter((t) => !q || `${t.name} ${t.facilitatorName ?? ''} ${t.description ?? ''}`.toLowerCase().includes(q))
-  const pg = usePagination(rows, q)
+  const pg = useServerPage('topics', (q) => services.advisory.listTopicsPage(q), text)
 
   return (
     <Card padded={false} className="mt-6 p-2 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3 px-2 pt-2">
         <div>
           <h2 className="text-lg font-bold">Temas de asesoría</h2>
-          <p className="text-sm text-ink-soft">{topics.length} tema(s) registrados</p>
+          <p className="text-sm text-ink-soft">{registered} tema(s) registrados</p>
         </div>
         <Button icon="plus" onClick={onNew}>Nuevo tema</Button>
       </div>
-      <ListToolbar search={text} onSearch={setText} placeholder="Buscar por tema, facilitador o descripción…" />
-      {!rows.length ? (
-        <EmptyState icon="headset" title="Sin temas" description={q ? 'Ningún tema coincide con la búsqueda.' : 'Crea el primer tema con «Nuevo tema».'} />
+      <ListToolbar search={text} onSearch={setText} placeholder="Buscar por nombre del tema…" />
+      <QueryBoundary query={pg.query}>{() => !pg.rows.length ? (
+        <EmptyState icon="headset" title="Sin temas" description={text.trim() ? 'Ningún tema coincide con la búsqueda.' : 'Crea el primer tema con «Nuevo tema».'} />
       ) : (
         <>
           <DataTable
             caption="Temas de asesoría"
-            rows={pg.slice}
+            rows={pg.rows}
             rowKey={(t) => t.id}
             columns={[
               { header: 'Tema', cell: (t) => <><p className="font-semibold">{t.name}</p><p className="text-xs text-ink-soft">Facilitador: {t.facilitatorName || 'Sin asignar'}</p></> },
@@ -294,7 +293,7 @@ function TopicList({ topics, onOpen, onNew, onPreview }: { topics: AdvisoryTopic
           />
           <Pagination page={pg.page} pages={pg.pages} total={pg.total} onChange={pg.setPage} />
         </>
-      )}
+      )}</QueryBoundary>
     </Card>
   )
 }

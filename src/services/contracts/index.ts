@@ -66,8 +66,24 @@ export interface IAuthService {
   register(payload: RegistrationPayload): Promise<{ pending: boolean }>
 }
 
+/** Una página de un listado que pagina y busca en el servidor. */
+export interface PageQuery {
+  page: number
+  pageSize: number
+  search?: string
+}
+export interface Page<T> {
+  items: T[]
+  count: number
+}
+
 export interface IUsersService {
-  list(): Promise<User[]>
+  /** `registeredOnly`: solo las cuentas reales, sin los usuarios de muestra que completan los selectores. */
+  list(options?: { registeredOnly?: boolean }): Promise<User[]>
+  /** HU-07: búsqueda en el servidor por correo, identificación, nombres o apellidos. */
+  listPage(query: PageQuery): Promise<Page<User>>
+  /** HU-07: activa o desactiva una cuenta. La cuenta desactivada no puede iniciar sesión. */
+  setActive(userId: string, active: boolean): Promise<User>
   /** Solicitudes de cuenta de docentes y administrativos. */
   listRegistrationRequests(): Promise<RegistrationRequest[]>
   /** Aprobar habilita el ingreso con el correo y la contraseña registrados; rechazar exige un motivo. */
@@ -152,6 +168,8 @@ export interface ITrainingService {
 
 export interface IAdvisoryService {
   listTopics(onlyActive?: boolean): Promise<AdvisoryTopic[]>
+  /** Tabla de gestión: todos los temas, con búsqueda por nombre en el servidor. */
+  listTopicsPage(query: PageQuery): Promise<Page<AdvisoryTopic>>
   saveTopic(topic: Partial<AdvisoryTopic> & Pick<AdvisoryTopic, 'name'>): Promise<AdvisoryTopic>
   /** Franjas de lunes a sábado de la semana que inicia en `weekStart` (yyyy-MM-dd). */
   getSlots(topicId: string, weekStart: string): Promise<AdvisorySlot[]>
@@ -202,7 +220,8 @@ export interface ISpacesService {
   listBlocks(): Promise<SpaceBlock[]>
   previewBlock(block: Omit<SpaceBlock, 'id'>): Promise<BlockPreview>
   createBlock(block: Omit<SpaceBlock, 'id'>, cancelAffected: boolean): Promise<SpaceBlock>
-  removeBlock(id: string): Promise<void>
+  /** HU-20: quita el bloqueo con un motivo; las reservas que canceló al crearse no se restauran. */
+  removeBlock(id: string, reason: string): Promise<void>
   /** Próximas franjas libres a partir de `date` (para ofrecer horarios alternativos). */
   suggestAlternatives(spaceId: string, date: string, limit?: number): Promise<SlotSuggestion[]>
 }
@@ -242,6 +261,8 @@ export interface ISettingsService {
   save(settings: GeneralSettings): Promise<GeneralSettings>
   /** Plantillas de los correos automáticos (HU-28). */
   listTemplates(): Promise<EmailTemplate[]>
+  /** Búsqueda en el servidor por nombre, asunto, cuerpo, evento o servicio. */
+  listTemplatesPage(query: PageQuery): Promise<Page<EmailTemplate>>
   saveTemplate(item: Partial<EmailTemplate> & Pick<EmailTemplate, 'name' | 'event' | 'service' | 'subject' | 'body'>): Promise<EmailTemplate>
   removeTemplate(id: string): Promise<void>
 }
