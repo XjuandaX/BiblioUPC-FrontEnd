@@ -87,7 +87,8 @@ export const contentService: IContentService = {
   },
   async listPublished() {
     await delay(150)
-    return clone(db.contents.filter((c) => c.status === 'Publicado').sort((a, b) => a.order - b.order))
+    const now = new Date().toISOString()
+    return clone(db.contents.filter((c) => c.status === 'Publicado' && (!c.publishedAt || c.publishedAt <= now)).sort((a, b) => a.order - b.order))
   },
   async moveContent(id, direction) {
     await delay(150)

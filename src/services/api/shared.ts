@@ -54,6 +54,8 @@ export interface BackendHistoryEntry {
   new_status_display: string
   reason: string
   changed_by: string | null
+  /** Solo en el detalle de reservas del personal (HU-19). */
+  changed_by_name?: string | null
   created_at: string
 }
 export const toHistory = (entries: BackendHistoryEntry[] = []): RequestHistoryEntry[] =>

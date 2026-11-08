@@ -12,7 +12,7 @@ import { Modal } from '@/components/ui/Modal'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
-import { fmtShort } from '@/utils/dates'
+import { fmt, fmtDateTime, fmtShort } from '@/utils/dates'
 
 const types: ContentType[] = ['Servicio', 'Aviso', 'Informativo']
 const statuses: ContentStatus[] = ['Publicado', 'Borrador', 'Oculto']
@@ -25,8 +25,13 @@ const exampleContents = [
 ]
 const typeIcon: Record<ContentType, string> = { Servicio: 'layout-grid', Aviso: 'alert-triangle', Informativo: 'file-text' }
 
-type Draft = { id?: string; title: string; type: ContentType; status: ContentStatus; location: string; body: string }
-const blank: Draft = { title: '', type: 'Informativo', status: 'Borrador', location: locations[0], body: '' }
+/** `publishedAt` es el valor del campo de fecha y hora (hora local, sin zona); vacío si no hay fecha. */
+type Draft = { id?: string; title: string; type: ContentType; status: ContentStatus; location: string; body: string; publishedAt: string }
+const blank: Draft = { title: '', type: 'Informativo', status: 'Borrador', location: locations[0], body: '', publishedAt: '' }
+
+const toFieldValue = (iso?: string | null) => (iso ? fmt(iso, "yyyy-MM-dd'T'HH:mm") : '')
+/** HU-04: publicado con fecha futura: el portal no lo muestra hasta ese momento. */
+const isScheduled = (c: ContentItem) => c.status === 'Publicado' && !!c.publishedAt && new Date(c.publishedAt) > new Date()
 
 /** RF04: gestión de contenidos del portal sin tocar código. */
 export default function ContentsAdminPage() {
@@ -38,7 +43,7 @@ export default function ContentsAdminPage() {
   const [toDelete, setToDelete] = useState<ContentItem | null>(null)
 
   const query = useQuery({ queryKey: qk.contents, queryFn: () => services.content.listContents() })
-  const save = useAction((d: Draft) => services.content.saveContent(d), { success: 'Contenido guardado.', invalidate: ['contents', 'published'], onSuccess: () => setDraft(null) })
+  const save = useAction((d: Draft) => services.content.saveContent({ ...d, publishedAt: d.publishedAt ? new Date(d.publishedAt).toISOString() : null }), { success: 'Contenido guardado.', invalidate: ['contents', 'published'], onSuccess: () => setDraft(null) })
   const setVisibility = useAction((v: { id: string; status: ContentStatus }) => services.content.setContentStatus(v.id, v.status), { success: 'Estado actualizado.', invalidate: ['contents', 'published'] })
   const move = useAction((v: { id: string; direction: 'up' | 'down' }) => services.content.moveContent(v.id, v.direction), { invalidate: ['contents', 'published'] })
   const remove = useAction((id: string) => services.content.removeContent(id), { success: 'Contenido eliminado.', invalidate: ['contents', 'published'], onSuccess: () => setToDelete(null) })
@@ -94,7 +99,7 @@ export default function ContentsAdminPage() {
               columns={[
                 { header: 'Título', cell: (c) => <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint text-brand-700"><Icon name={typeIcon[c.type]} size={16} /></span><div><p className="font-semibold">{c.title}</p><p className="text-xs text-ink-soft">Ubicación: {c.location}</p></div></div> },
                 { header: 'Tipo', cell: (c) => c.type },
-                { header: 'Visibilidad', cell: (c) => <StatusBadge status={c.status} /> },
+                { header: 'Visibilidad', cell: (c) => isScheduled(c) ? <><StatusBadge status="Programado" tone="blue" /><p className="mt-1 text-xs text-ink-soft">{fmtDateTime(c.publishedAt!)}</p></> : <StatusBadge status={c.status} /> },
                 { header: 'Actualizado', cell: (c) => fmtShort(c.updatedAt) },
                 {
                   header: 'Acciones',
@@ -105,7 +110,7 @@ export default function ContentsAdminPage() {
                         <button type="button" aria-label={`Subir ${c.title}`} disabled={filtering || rows[0]?.id === c.id} onClick={() => move.mutate({ id: c.id, direction: 'up' })} className="grid size-8 place-items-center rounded-lg hover:bg-tint disabled:opacity-30"><Icon name="chevron-up" size={16} /></button>
                         <button type="button" aria-label={`Bajar ${c.title}`} disabled={filtering || rows[rows.length - 1]?.id === c.id} onClick={() => move.mutate({ id: c.id, direction: 'down' })} className="grid size-8 place-items-center rounded-lg hover:bg-tint disabled:opacity-30"><Icon name="chevron-down" size={16} /></button>
                       </span>
-                      <Button size="sm" variant="soft" icon="pencil" onClick={() => open({ id: c.id, title: c.title, type: c.type, status: c.status, location: c.location, body: c.body })}>Editar</Button>
+                      <Button size="sm" variant="soft" icon="pencil" onClick={() => open({ id: c.id, title: c.title, type: c.type, status: c.status, location: c.location, body: c.body, publishedAt: toFieldValue(c.publishedAt) })}>Editar</Button>
                       {c.status === 'Publicado'
                         ? <Button size="sm" variant="ghost" icon="eye-off" onClick={() => setVisibility.mutate({ id: c.id, status: 'Oculto' })}>Ocultar</Button>
                         : <Button size="sm" variant="ghost" icon="eye" onClick={() => setVisibility.mutate({ id: c.id, status: 'Publicado' })}>Publicar</Button>}
@@ -126,6 +131,7 @@ export default function ContentsAdminPage() {
             <FormField label="Tipo de contenido">{(p) => <Select {...p} value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value as ContentType })}>{types.map((t) => <option key={t}>{t}</option>)}</Select>}</FormField>
             <FormField label="Estado de visualización">{(p) => <Select {...p} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as ContentStatus })}>{statuses.map((t) => <option key={t}>{t}</option>)}</Select>}</FormField>
             <FormField label="Ubicación en el portal" className="sm:col-span-2">{(p) => <Select {...p} value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })}>{locations.map((t) => <option key={t}>{t}</option>)}</Select>}</FormField>
+            <FormField label="Fecha y hora de publicación (opcional)" hint="Vacía: se publica de inmediato. Con una fecha futura, el contenido publicado aparece en el portal desde ese momento." className="sm:col-span-2">{(p) => <Input {...p} type="datetime-local" value={draft.publishedAt} onChange={(e) => setDraft({ ...draft, publishedAt: e.target.value })} />}</FormField>
             <FormField label="Cuerpo del contenido" className="sm:col-span-2">{(p) => <Textarea {...p} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />}</FormField>
           </div>
         )}

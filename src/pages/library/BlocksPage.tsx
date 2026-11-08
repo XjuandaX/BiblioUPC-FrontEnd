@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { SpaceBlock } from '@/types'
+import type { BlockKind, SpaceBlock } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -12,7 +12,7 @@ import { services } from '@/services'
 import { daysFromToday, fmtShort, fmtTime } from '@/utils/dates'
 import { DAY_BLOCKS, dayBlock, type DayBlockId } from '@/config/schedule'
 
-const kinds: SpaceBlock['kind'][] = ['Evento institucional', 'Mantenimiento', 'Cierre administrativo']
+const kinds: BlockKind[] = ['Evento institucional', 'Mantenimiento', 'Cierre administrativo']
 
 /** RF20: bloqueos institucionales con vista previa de reservas afectadas y confirmación. */
 export default function BlocksPage() {
@@ -39,7 +39,7 @@ export default function BlocksPage() {
     invalidate: ['blocks', 'reservations', 'requests', 'week', 'month', 'blockPreview'],
     onSuccess: () => { setConfirm(false); setForm({ ...form, reason: '' }) },
   })
-  const remove = useAction((id: string) => services.spaces.removeBlock(id), { success: 'Bloqueo retirado.', invalidate: ['blocks', 'week', 'month', 'blockPreview'], onSuccess: () => setToRemove(null) })
+  const remove = useAction((v: { id: string; reason: string }) => services.spaces.removeBlock(v.id, v.reason), { success: 'Bloqueo quitado. Sus franjas ya se pueden reservar.', invalidate: ['blocks', 'week', 'month', 'blockPreview'], onSuccess: () => setToRemove(null) })
 
   const spaceName = (id: string) => spaces.data?.find((s) => s.id === id)?.name ?? id
 
@@ -70,7 +70,7 @@ export default function BlocksPage() {
               </>
             )}
             <FormField label="Tipo de bloqueo" className="sm:col-span-2">
-              {(p) => <Select {...p} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as SpaceBlock['kind'] })}>{kinds.map((k) => <option key={k}>{k}</option>)}</Select>}
+              {(p) => <Select {...p} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as BlockKind })}>{kinds.map((k) => <option key={k}>{k}</option>)}</Select>}
             </FormField>
             <FormField label="Motivo" required className="sm:col-span-2">{(p) => <Input {...p} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Ej.: jornada institucional" />}</FormField>
           </div>
@@ -94,11 +94,11 @@ export default function BlocksPage() {
                 {list.map((b) => (
                   <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/70 p-4">
                     <div>
-                      <p className="font-bold">{spaceName(b.spaceId)}</p>
+                      <p className="font-bold">{b.spaceName ?? spaceName(b.spaceId)}</p>
                       <p className="text-sm text-ink-soft">{fmtShort(b.from)} → {fmtShort(b.to)}{b.startTime ? ` · ${DAY_BLOCKS.find((x) => x.start === b.startTime && x.end === b.endTime)?.label ?? `${fmtTime(b.startTime)} – ${fmtTime(b.endTime!)}`}` : ' · todo el día'} · {b.reason}</p>
-                      <StatusBadge status={b.kind} tone="amber" className="mt-1" />
+                      {b.kind && <StatusBadge status={b.kind} tone="amber" className="mt-1" />}
                     </div>
-                    <Button size="sm" variant="dangerSoft" icon="trash" onClick={() => setToRemove(b)}>Retirar</Button>
+                    <Button size="sm" variant="dangerSoft" icon="trash" onClick={() => setToRemove(b)}>Quitar</Button>
                   </li>
                 ))}
               </ul>
@@ -111,7 +111,7 @@ export default function BlocksPage() {
         <p className="text-sm text-ink-soft">{spaceName(form.spaceId)} quedará bloqueado del {fmtShort(form.from)} al {fmtShort(form.to)}{form.allDay ? ' (días completos)' : ` en la ${block.label.toLowerCase()} (${block.hours})`}. Motivo: {form.reason}.</p>
         {affected.length > 0 && <p className="mt-2 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-800">Se cancelarán {affected.length} reserva(s) activas; cada solicitante recibirá una notificación con el motivo.</p>}
       </ConfirmDialog>
-      <ConfirmDialog open={!!toRemove} title="Retirar bloqueo" message="El espacio volverá a estar disponible en esas fechas. Las reservas ya canceladas no se restauran." confirmLabel="Retirar" loading={remove.isPending} onCancel={() => setToRemove(null)} onConfirm={() => toRemove && remove.mutate(toRemove.id)} />
+      <ConfirmDialog open={!!toRemove} title="Quitar bloqueo" message="El espacio volverá a estar disponible en esas fechas. Las reservas que el bloqueo canceló al crearse no se restauran." reasonLabel="Motivo para quitar el bloqueo" confirmLabel="Quitar bloqueo" tone="danger" loading={remove.isPending} onCancel={() => setToRemove(null)} onConfirm={(reason) => toRemove && remove.mutate({ id: toRemove.id, reason })} />
     </>
   )
 }

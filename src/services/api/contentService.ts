@@ -83,6 +83,7 @@ const toContentItem = (c: BackendContent, index: number): ContentItem => ({
   location: 'Portal',
   body: c.body,
   updatedAt: (c.updated_at ?? c.published_at ?? new Date().toISOString()).slice(0, 10),
+  publishedAt: c.published_at ?? null,
   order: c.order ?? index,
 })
 
@@ -240,6 +241,7 @@ export const contentService: IContentService = {
     if (item.type) body.content_type = KIND_TO_BACKEND[item.type]
     if (item.body !== undefined) body.body = item.body
     if (item.status) body.status = STATUS_TO_BACKEND[item.status]
+    if (item.publishedAt !== undefined) body.published_at = item.publishedAt
 
     if (item.id) {
       const saved = await http.patch<BackendContent>(`/portal/manage/contents/${await slugOf(item.id)}/`, body)

@@ -1,5 +1,5 @@
 import type { INotificationsService } from '../contracts'
-import type { NotificationKind } from '@/types'
+import type { NotificationKind, NotificationStatus } from '@/types'
 import { http } from './http'
 
 interface BackendNotification {
@@ -9,6 +9,8 @@ interface BackendNotification {
   subject: string
   body: string
   request_id: number | null
+  request_type: 'TRAINING' | 'ADVISORY' | 'SPACE_RESERVATION' | 'TABLET_LOAN' | null
+  status_display: NotificationStatus
   created_at: string
   is_read: boolean
 }
@@ -26,7 +28,14 @@ const KIND: Record<string, NotificationKind> = {
   LOAN_OVERDUE_STAFF: 'vencido',
 }
 
-/** HU-27: la campana muestra los correos enviados al usuario (`/notifications/me/`). */
+/** A qué sección lleva cada aviso. Los préstamos del usuario se consultan en "Mis solicitudes". */
+function linkOf(n: BackendNotification) {
+  if (n.event_type === 'LOAN_OVERDUE_STAFF') return '/biblioteca/prestamos'
+  if (!n.request_id) return undefined
+  return n.request_type === 'SPACE_RESERVATION' ? '/mi-espacio/reservas' : '/mi-espacio/solicitudes'
+}
+
+/** HU-27: la campana muestra los avisos del usuario y qué pasó con su correo (`/notifications/me/`). */
 export const notificationsService: INotificationsService = {
   async listForUser(userId) {
     const list = await http.all<BackendNotification>('/notifications/me/')
@@ -38,7 +47,8 @@ export const notificationsService: INotificationsService = {
       message: n.body,
       createdAt: n.created_at,
       read: n.is_read,
-      link: n.request_id ? '/mi-espacio/solicitudes' : undefined,
+      emailStatus: n.status_display,
+      link: linkOf(n),
     }))
   },
 

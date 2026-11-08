@@ -1,6 +1,5 @@
 import type { ISettingsService } from '../contracts'
 import type { AcademicPeriod, EmailEvent, EmailService, EmailTemplate, GeneralSettings, Holiday, OpeningHour } from '@/types'
-import { db } from '../mock/db'
 import { http } from './http'
 
 interface BPeriod { id: number; name: string; start_date: string; end_date: string; is_active: boolean }
@@ -13,6 +12,9 @@ const toTemplate = (t: BTemplate): EmailTemplate => ({ id: String(t.id), name: t
 
 const MIN_NOTICE_CODE = 'training-min-notice-days'
 const REPOSITORY_CODE = 'repository-url'
+const CANCEL_HOURS_CODE = 'cancel-min-hours'
+/** Mismo valor que usa el backend si el parámetro no existe (`ADVISORY_CANCEL_HOURS`). */
+const DEFAULT_CANCEL_HOURS = 2
 const isRemote = (id: string) => /^\d+$/.test(id)
 const hhmm = (t: string) => t.slice(0, 5)
 
@@ -27,6 +29,8 @@ interface Remote {
   minNoticeDays: number | null
   /** null = el parámetro no existe en el backend. */
   repositoryUrl: string | null
+  /** null = el parámetro no existe en el backend. */
+  cancelHours: number | null
 }
 
 async function fetchRemote(): Promise<Remote> {
@@ -38,7 +42,8 @@ async function fetchRemote(): Promise<Remote> {
   ])
   const param = parameters.find((p) => p.code === MIN_NOTICE_CODE)
   const repository = parameters.find((p) => p.code === REPOSITORY_CODE)
-  return { periods, holidays, schedules, minNoticeDays: param ? Number(param.value) : null, repositoryUrl: repository ? repository.value : null }
+  const cancelHours = parameters.find((p) => p.code === CANCEL_HOURS_CODE)
+  return { periods, holidays, schedules, minNoticeDays: param ? Number(param.value) : null, repositoryUrl: repository ? repository.value : null, cancelHours: cancelHours ? Number(cancelHours.value) : null }
 }
 
 /** Un horario por día: abre con la primera franja activa y cierra con la última. */
@@ -62,8 +67,7 @@ function toSettings(r: Remote): GeneralSettings {
     openingHours: openingHoursOf(r.schedules),
     minHoursToRequest: (r.minNoticeDays ?? 1) * 24,
     repositoryUrl: r.repositoryUrl ?? '',
-    // El backend aún no tiene este parámetro: se conserva solo en esta sesión.
-    minHoursToCancel: db.settings.minHoursToCancel,
+    minHoursToCancel: r.cancelHours ?? DEFAULT_CANCEL_HOURS,
   }
 }
 
@@ -121,13 +125,27 @@ export const settingsService: ISettingsService = {
       }
     }
 
-    db.settings.minHoursToCancel = next.minHoursToCancel
+    // --- Tiempo mínimo para cancelar o reprogramar una asesoría (HU-28)
+    if (next.minHoursToCancel !== remote.cancelHours) {
+      const value = String(next.minHoursToCancel)
+      if (remote.cancelHours === null) {
+        await http.post('/config/parameters/', { code: CANCEL_HOURS_CODE, value, data_type: 'INTEGER', description: 'Horas antes de una asesoría hasta las que el usuario puede cancelarla o reprogramarla.' })
+      } else {
+        await http.patch(`/config/parameters/${CANCEL_HOURS_CODE}/`, { value })
+      }
+    }
+
     return toSettings(await fetchRemote())
   },
 
   // --- Plantillas de correo (HU-28): `/notifications/templates/`, permiso `system_config.manage_parameters`.
   async listTemplates() {
     return (await http.all<BTemplate>('/notifications/templates/')).map(toTemplate)
+  },
+
+  async listTemplatesPage(query) {
+    const { items, count } = await http.page<BTemplate>('/notifications/templates/', query)
+    return { items: items.map(toTemplate), count }
   },
 
   async saveTemplate(item) {

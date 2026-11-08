@@ -3,6 +3,7 @@ import type { User } from '@/types'
 import { ApiError, http, tokenStore } from './http'
 import { db } from '../mock/db'
 import { toUser, type BackendUser } from './roleMapping'
+import { normalizePhone } from '@/utils/validation'
 
 interface Access {
   roles: string[]
@@ -67,7 +68,8 @@ export const authService: IAuthService = {
     // El backend solo permite editar teléfono, programa, dependencia (aquí, la facultad) y semestre;
     // nombre, correo y tipo de usuario son institucionales.
     const body: Record<string, string> = {}
-    if (patch.phone !== undefined) body.phone = patch.phone
+    // Solo los 10 dígitos: el backend rechaza los paréntesis que el formulario sí admite.
+    if (patch.phone !== undefined) body.phone = normalizePhone(patch.phone)
     if (patch.program !== undefined) body.program = patch.program
     if (patch.faculty !== undefined) body.department = patch.faculty
     if (patch.semester !== undefined) body.semester = patch.semester

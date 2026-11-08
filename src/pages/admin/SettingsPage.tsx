@@ -10,9 +10,10 @@ import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { ListToolbar } from '@/components/ui/ListToolbar'
-import { Pagination, usePagination } from '@/components/ui/Pagination'
+import { Pagination } from '@/components/ui/Pagination'
 import { emailEventLabels, emailEvents, emailServiceLabels, emailServices, emailVariables } from '@/config/emailTemplates'
 import { qk, useAction, useQuery } from '@/hooks/useData'
+import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
 import { fmtShort } from '@/utils/dates'
 import { nextId } from '@/utils/misc'
@@ -30,6 +31,7 @@ function validate(s: GeneralSettings) {
     if (!h.closed && h.close <= h.open) errors.push(`${dayNames[h.day]}: la hora de cierre debe ser posterior a la de apertura.`)
   })
   if (s.minHoursToRequest < 0) errors.push('El tiempo mínimo no puede ser negativo.')
+  if (!Number.isInteger(s.minHoursToCancel) || s.minHoursToCancel < 0) errors.push('El tiempo mínimo para cancelar debe ser un número entero de horas, igual o mayor que 0.')
   return [...new Set(errors)]
 }
 
@@ -96,12 +98,14 @@ function Editor({ initial }: { initial: GeneralSettings }) {
       </div>
 
       <Card>
-        <CardHeading icon="bell" title="Tiempo mínimo" subtitle="Antelación exigida para solicitar un servicio" />
+        <CardHeading icon="bell" title="Tiempo mínimo" subtitle="Antelación exigida para solicitar un servicio y para cancelar una asesoría" />
         <div className="grid items-start gap-4 sm:grid-cols-2">
           <FormField label="Anticipación mínima para solicitar (horas)" hint="Ej.: 24 = no se puede solicitar con menos de un día de antelación.">
             {(f) => <Input {...f} type="number" min={0} value={draft.minHoursToRequest} onChange={(e) => set({ minHoursToRequest: Number(e.target.value) })} />}
           </FormField>
-          <p className="flex gap-2 rounded-xl bg-tint p-3 text-xs text-ink-soft sm:mt-6"><Icon name="info" size={16} className="shrink-0 text-brand-700" /> El plazo para cancelar lo define el servidor en cada servicio (por ejemplo, las asesorías se pueden cancelar hasta 2 horas antes).</p>
+          <FormField label="Tiempo mínimo para cancelar o reprogramar una asesoría (horas)" hint="Solo aplica a asesorías. Las reservas de espacios y los préstamos de tablets se pueden cancelar hasta la hora de inicio.">
+            {(f) => <Input {...f} type="number" min={0} step={1} value={draft.minHoursToCancel} onChange={(e) => set({ minHoursToCancel: Number(e.target.value) })} />}
+          </FormField>
         </div>
       </Card>
 
@@ -165,12 +169,12 @@ function EmailTemplates() {
       <CardHeading icon="mail" title="Plantillas de correo automático" subtitle="Asunto y texto de cada correo, por evento y servicio" action={<Button size="sm" variant="soft" icon="plus" onClick={() => { setTouched(false); setDraft(blankTemplate) }}>Nueva plantilla</Button>} />
       <p className="mb-3 flex gap-2 rounded-xl bg-brand-50 p-3 text-xs text-brand-900">
         <Icon name="info" size={16} className="shrink-0" />
-        <span>Si un evento no tiene una plantilla activa, el sistema <strong>no envía</strong> ese correo. Una plantilla de un servicio específico tiene prioridad sobre la de “Todos los servicios”. Las variables se escriben entre llaves: <code className="font-mono">{'{first_name}'}</code>.</span>
+        <span>Si un evento no tiene una plantilla activa, el sistema <strong>no envía</strong> ese correo: el usuario solo recibe un aviso genérico en la campana. Una plantilla de un servicio específico tiene prioridad sobre la de “Todos los servicios”. Las variables se escriben entre llaves: <code className="font-mono">{'{first_name}'}</code>.</span>
       </p>
       <QueryBoundary query={query} isEmpty={(d) => d.length === 0} empty={<EmptyState icon="mail" title="No hay plantillas de correo" description="Ningún evento envía correo todavía. Crea la primera plantilla con “Nueva plantilla”." />}>
-        {(list) => (
+        {() => (
           <>
-            <TemplateList list={list} onEdit={(t) => { setTouched(false); setDraft({ ...t }) }} onToggle={(t) => toggle.mutate(t)} onDelete={setToDelete} />
+            <TemplateList onEdit={(t) => { setTouched(false); setDraft({ ...t }) }} onToggle={(t) => toggle.mutate(t)} onDelete={setToDelete} />
             {missing.length > 0 && <p className="mt-3 text-xs text-ink-soft"><strong>Eventos sin correo:</strong> {missing.map((e) => emailEventLabels[e]).join(' · ')}.</p>}
           </>
         )}
@@ -203,24 +207,20 @@ function EmailTemplates() {
   )
 }
 
-/** Plantillas ordenadas por evento y servicio, con buscador y paginación de 10. */
-function TemplateList({ list, onEdit, onToggle, onDelete }: { list: EmailTemplate[]; onEdit: (t: EmailTemplate) => void; onToggle: (t: EmailTemplate) => void; onDelete: (t: EmailTemplate) => void }) {
+/** Plantillas ordenadas por evento y servicio; el servidor pagina de a 10 y busca. */
+function TemplateList({ onEdit, onToggle, onDelete }: { onEdit: (t: EmailTemplate) => void; onToggle: (t: EmailTemplate) => void; onDelete: (t: EmailTemplate) => void }) {
   const [text, setText] = useState('')
-  const q = text.trim().toLowerCase()
-  const rows = [...list]
-    .sort((a, b) => emailEvents.indexOf(a.event) - emailEvents.indexOf(b.event) || emailServices.indexOf(a.service) - emailServices.indexOf(b.service))
-    .filter((t) => !q || `${t.name} ${t.subject} ${t.body} ${emailEventLabels[t.event]} ${emailServiceLabels[t.service]}`.toLowerCase().includes(q))
-  const pg = usePagination(rows, q)
+  const pg = useServerPage('templates', (q) => services.settings.listTemplatesPage(q), text)
 
   return (
     <>
       <ListToolbar search={text} onSearch={setText} placeholder="Buscar por nombre, asunto, evento o servicio…" />
-      {!rows.length ? (
+      <QueryBoundary query={pg.query}>{() => !pg.rows.length ? (
         <EmptyState icon="mail" title="Sin resultados" description="Ninguna plantilla coincide con la búsqueda." />
       ) : (
         <>
           <ul className="divide-y divide-line">
-            {pg.slice.map((t) => (
+            {pg.rows.map((t) => (
               <li key={t.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
@@ -241,7 +241,7 @@ function TemplateList({ list, onEdit, onToggle, onDelete }: { list: EmailTemplat
           </ul>
           <Pagination page={pg.page} pages={pg.pages} total={pg.total} onChange={pg.setPage} />
         </>
-      )}
+      )}</QueryBoundary>
     </>
   )
 }

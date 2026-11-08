@@ -228,15 +228,19 @@ export interface ReservationPayload {
 
 export type CellState = 'Disponible' | 'Reservado' | 'Bloqueado' | 'Cerrado'
 
+export type BlockKind = 'Evento institucional' | 'Mantenimiento' | 'Cierre administrativo'
+
 export interface SpaceBlock {
   id: string
   spaceId: string
+  spaceName?: string
   from: string
   to: string
   /** Si se indican, el bloqueo solo cubre esa franja de cada día; si no, es de día completo. */
   startTime?: string
   endTime?: string
-  kind: 'Evento institucional' | 'Mantenimiento' | 'Cierre administrativo'
+  /** Puede faltar en bloqueos creados fuera del portal. */
+  kind?: BlockKind
   reason: string
 }
 
@@ -263,6 +267,8 @@ export interface ContentItem {
   location: string
   body: string
   updatedAt: string
+  /** Desde cuándo se ve en el portal (HU-04). Con fecha futura queda programado. */
+  publishedAt?: string | null
   order: number
 }
 
@@ -439,7 +445,8 @@ export interface GeneralSettings {
 }
 
 export type NotificationKind = 'creada' | 'aprobada' | 'rechazada' | 'modificada' | 'cancelada' | 'finalizada' | 'fecha' | 'bloqueo' | 'recordatorio' | 'vencido'
-export type NotificationStatus = 'Enviada' | 'Pendiente' | 'Fallida'
+/** "Sin correo": el evento no tenía plantilla activa; hay aviso en la campana pero no se envió correo. */
+export type NotificationStatus = 'Enviada' | 'Pendiente' | 'Fallida' | 'Sin correo'
 
 /** Notificación a un usuario (se envía por correo y se muestra en la campana). */
 export interface AppNotification {
@@ -450,7 +457,7 @@ export interface AppNotification {
   message: string
   createdAt: string // ISO
   read: boolean
-  /** Estado del envío del correo electrónico (el backend no lo expone en la campana). */
+  /** Estado del envío del correo electrónico. */
   emailStatus?: NotificationStatus
   link?: string
 }

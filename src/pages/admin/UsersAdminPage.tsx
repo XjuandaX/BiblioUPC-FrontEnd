@@ -16,6 +16,7 @@ import { Input, Select } from '@/components/ui/FormField'
 import { useAuth } from '@/context/AuthContext'
 import { positionLabels, positionOf, staffPositions, type StaffPosition } from '@/config/roles'
 import { qk, useAction, useQuery } from '@/hooks/useData'
+import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
 import { cn, initials } from '@/utils/misc'
 import { fmtDateTime } from '@/utils/dates'
@@ -41,26 +42,39 @@ export default function UsersAdminPage() {
   )
 }
 
-/** Listado de usuarios (paginado de 10) y cambio de rol de los trabajadores: Facilitador o Personal de espacios. */
+/**
+ * Listado de usuarios (de a 10), cambio de rol de los trabajadores y activación de cuentas (HU-07).
+ * El servidor pagina y busca; el backend no filtra por rol, así que ese filtro y las tarjetas usan la lista completa.
+ */
 function UsersSection() {
   const { user: me } = useAuth()
   const [text, setText] = useState('')
   const [roleFilter, setRoleFilter] = useState<StaffPosition | 'todos'>('todos')
   const [selected, setSelected] = useState<User | null>(null)
   const [position, setPosition] = useState<StaffPosition>('ninguno')
+  const [toToggle, setToToggle] = useState<User | null>(null)
 
-  const query = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
+  const query = useQuery({ queryKey: [...qk.users, 'registered'], queryFn: () => services.users.list({ registeredOnly: true }) })
+  const byServer = roleFilter === 'todos'
+  const server = useServerPage('users', (q) => services.users.listPage(q), text, byServer)
+  const setActive = useAction((u: User) => services.users.setActive(u.id, !u.active), {
+    success: (u) => (u.active ? 'Cuenta activada.' : 'Cuenta desactivada.'),
+    invalidate: ['users'],
+    onSuccess: () => setToToggle(null),
+    onError: () => setToToggle(null),
+  })
   const setRoleMut = useAction((v: { id: string; position: StaffPosition }) => {
     const p = staffPositions.find((x) => x.id === v.position)!
     return services.users.setRole(v.id, p.role, p.areas)
   }, { success: 'Rol actualizado.', invalidate: ['users'], onSuccess: () => setSelected(null) })
 
-  const rows = useMemo(
-    () => (query.data ?? []).filter((u) => (roleFilter === 'todos' || positionOf(u) === roleFilter) && (!text || `${u.name} ${u.email}`.toLowerCase().includes(text.toLowerCase()))),
+  const byRole = useMemo(
+    () => (query.data ?? []).filter((u) => positionOf(u) === roleFilter && (!text || `${u.name} ${u.email}`.toLowerCase().includes(text.toLowerCase()))),
     [query.data, text, roleFilter],
   )
+  const local = usePagination(byRole, `${text}|${roleFilter}`)
   const all = query.data ?? []
-  const pg = usePagination(rows, `${text}|${roleFilter}`)
+  const pg = byServer ? server : { ...local, rows: local.slice }
   const open = (u: User) => { setSelected(u); setPosition(positionOf(u)) }
   const current = selected ? positionOf(selected) : 'ninguno'
   const legacy = !!selected && selected.role === 'facilitador' && selected.areas.some((a) => a === 'capacitaciones' || a === 'tablets')
@@ -75,16 +89,16 @@ function UsersSection() {
       </div>
 
       <Card className="mb-4 grid gap-3 sm:grid-cols-2">
-        <label className="relative"><span className="sr-only">Buscar usuario</span><Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por nombre o correo institucional…" className="pl-9" /></label>
+        <label className="relative"><span className="sr-only">Buscar usuario</span><Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por nombre, correo o identificación…" className="pl-9" /></label>
         <label><span className="sr-only">Rol</span><Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as StaffPosition | 'todos')}><option value="todos">Rol: todos</option>{staffPositions.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</Select></label>
       </Card>
 
       <Card padded={false} className="p-2 sm:p-4">
-        <QueryBoundary query={query}>
-          {() => rows.length === 0 ? <EmptyState icon="users" title="No se encontró ningún usuario" description="Verifica el nombre o el correo institucional." /> : (<>
+        <QueryBoundary<unknown> query={byServer ? server.query : query}>
+          {() => pg.rows.length === 0 ? <EmptyState icon="users" title="No se encontró ningún usuario" description="Verifica el nombre, el correo o la identificación." /> : (<>
             <DataTable
               caption="Usuarios"
-              rows={pg.slice}
+              rows={pg.rows}
               rowKey={(u) => u.id}
               columns={[
                 { header: 'Usuario', cell: (u) => <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{initials(u.name)}</span><div><p className="font-semibold">{u.name}{u.id === me?.id && <span className="ml-2 rounded bg-violet-soft px-1.5 py-0.5 text-[10px] font-bold text-violet">Tu cuenta</span>}</p><p className="font-mono text-xs text-ink-soft">{u.email}</p></div></div> },
@@ -95,7 +109,10 @@ function UsersSection() {
                   header: 'Acciones',
                   hideLabelOnMobile: true,
                   cell: (u) => (
-                    <Button size="sm" variant="soft" icon="user-cog" onClick={() => open(u)}>Cambiar rol</Button>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button size="sm" variant="soft" icon="user-cog" onClick={() => open(u)}>Cambiar rol</Button>
+                      {u.id !== me?.id && <Button size="sm" variant={u.active ? 'dangerSoft' : 'ghost'} onClick={() => setToToggle(u)}>{u.active ? 'Desactivar' : 'Activar'}</Button>}
+                    </div>
                   ),
                 },
               ]}
@@ -121,6 +138,19 @@ function UsersSection() {
         </div>
         <p className="mt-3 text-xs text-ink-soft">El préstamo de tablets lo gestiona únicamente el administrador.</p>
       </Modal>
+
+      <ConfirmDialog
+        open={!!toToggle}
+        title={toToggle?.active ? 'Desactivar cuenta' : 'Activar cuenta'}
+        message={toToggle ? (toToggle.active
+          ? `${toToggle.name} no podrá iniciar sesión y su sesión actual se cerrará. Conserva sus solicitudes y sus roles; sus reservas, préstamos o citas pendientes no se cancelan.`
+          : `${toToggle.name} podrá volver a iniciar sesión, con los mismos roles y solicitudes que tenía.`) : undefined}
+        confirmLabel={toToggle?.active ? 'Desactivar' : 'Activar'}
+        tone={toToggle?.active ? 'danger' : 'primary'}
+        loading={setActive.isPending}
+        onCancel={() => setToToggle(null)}
+        onConfirm={() => toToggle && setActive.mutate(toToggle)}
+      />
     </>
   )
 }

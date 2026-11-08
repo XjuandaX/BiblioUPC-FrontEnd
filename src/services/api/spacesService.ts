@@ -1,8 +1,9 @@
 import { eachDayOfInterval, endOfMonth, parseISO, startOfMonth } from 'date-fns'
 import type { ISpacesService } from '../contracts'
-import type { CellState, Reservation, Space, SpaceBlock, SpaceStatus, SlotSuggestion } from '@/types'
+import type { BlockKind, CellState, Reservation, Space, SpaceBlock, SpaceStatus, SlotSuggestion } from '@/types'
 import { API_URL } from '@/config/env'
 import { SPACE_SLOTS, officeBlocks, slotKey } from '@/config/schedule'
+import { spaceKindCodes, spaceLocationCodes } from '@/config/spaces'
 import { addDaysISO, toISODate, today } from '@/utils/dates'
 import { ApiError, http, tokenStore } from './http'
 import { absoluteUrl, dowToBackend, hhmm, numId, requestStatus, type BackendHistoryEntry } from './shared'
@@ -24,59 +25,25 @@ interface BackendSpace {
   status?: 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE'
   requires_approval?: boolean
   schedules?: (BackendSchedule & { is_active?: boolean })[]
-  /** Aún no existen en el backend; si los agrega con estos nombres, el portal los usa directamente. */
+  /** Vacíos ("") si no se han definido. Se envía el código; se muestra el `*_display`. */
   kind?: string
+  kind_display?: string
   location?: string
+  location_display?: string
 }
 
 const STATUS_FROM_BACKEND: Record<string, SpaceStatus> = { ACTIVE: 'Activo', MAINTENANCE: 'En mantenimiento', INACTIVE: 'Inactivo' }
 const STATUS_TO_BACKEND: Record<SpaceStatus, string> = { Activo: 'ACTIVE', 'En mantenimiento': 'MAINTENANCE', Inactivo: 'INACTIVE' }
 
-/**
- * Tipo y ubicación de cada espacio. El backend aún no tiene esos campos (`kind`, `location`), así que mientras
- * tanto se guardan en el parámetro general `space-catalog` como JSON { "<id del espacio>": { kind, location } }.
- * Los parámetros solo los lee el administrador: el público y el resto del personal no ven tipo ni ubicación
- * hasta que el backend agregue los campos.
- */
-const META_CODE = 'space-catalog'
-type SpaceMeta = Record<string, { kind?: string; location?: string }>
-
-async function readMeta(): Promise<SpaceMeta | null> {
-  try {
-    const p = await http.get<{ value: string }>(`/config/parameters/${META_CODE}/`)
-    return JSON.parse(p.value) as SpaceMeta
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return {}
-    // Sin permiso o valor ilegible: se sigue sin tipo ni ubicación (y no se sobrescribe).
-    return null
-  }
-}
-
-async function writeMeta(id: number, entry: { kind?: string; location?: string } | null) {
-  const current = await readMeta()
-  if (current === null) return
-  const next = { ...current }
-  if (entry) next[String(id)] = entry
-  else delete next[String(id)]
-  const value = JSON.stringify(next)
-  try {
-    await http.patch(`/config/parameters/${META_CODE}/`, { value })
-  } catch (e) {
-    if (!(e instanceof ApiError) || e.status !== 404) throw e
-    await http.post('/config/parameters/', { code: META_CODE, value, data_type: 'STRING', description: 'Tipo y ubicación de cada espacio (temporal, hasta que el backend tenga esos campos).' })
-  }
-}
-
-const toSpace = (s: BackendSpace, meta: SpaceMeta | null = null): Space => {
+const toSpace = (s: BackendSpace): Space => {
   const active = (s.schedules ?? []).filter((x) => x.is_active !== false)
   const opens = active.map((x) => hhmm(x.start_time)).sort()
   const closes = active.map((x) => hhmm(x.end_time)).sort()
-  const extra = meta?.[String(s.id)]
   return {
     id: String(s.id),
     name: s.name,
-    kind: s.kind || extra?.kind || 'Espacio de la Biblioteca',
-    location: s.location || extra?.location || '',
+    kind: s.kind_display || 'Espacio de la Biblioteca',
+    location: s.location_display || '',
     description: s.description,
     capacity: s.capacity,
     photo: absoluteUrl(s.photo, API_URL ?? ""),
@@ -201,7 +168,7 @@ interface BackendReservationDetail extends BackendReservation {
 /** Una entrada del historial del backend. La primera (sin estado anterior) es la creación de la solicitud. */
 const historyEvent = (h: BackendHistoryEntry) => ({
   at: h.created_at,
-  by: h.changed_by ?? 'Sistema',
+  by: h.changed_by_name || h.changed_by || 'Sistema',
   action: h.previous_status ? h.new_status_display : 'Solicitud creada',
   reason: h.reason || undefined,
 })
@@ -237,23 +204,34 @@ async function myReservations(userId: string): Promise<Reservation[]> {
 /** Reserva creada o cancelada por su solicitante: se identifica con el id de la solicitud, como en "Mis solicitudes". */
 const ownReservation = (r: BackendReservation, requesterId = '') => ({ ...toReservation(r, requesterId), id: `ES-${r.request_id}` })
 
-/**
- * El backend aún no lista los bloqueos (solo permite crearlos). Los creados desde este navegador se recuerdan.
- * TODO (backend): GET /spaces/blocks/ y DELETE /spaces/blocks/<id>/.
- */
-const BLOCKS_KEY = 'biblioteca.spaceBlocks'
-const readBlocks = (): SpaceBlock[] => {
-  try {
-    return JSON.parse(localStorage.getItem(BLOCKS_KEY) ?? '[]') as SpaceBlock[]
-  } catch {
-    return []
-  }
+// ---------------------------------------------------------------- bloqueos (HU-20)
+
+interface BackendBlock {
+  id: number
+  space: { id: number; name: string }
+  start_date: string
+  end_date: string
+  start_time: string | null
+  end_time: string | null
+  reason: string
 }
-const writeBlocks = (list: SpaceBlock[]) => {
-  try {
-    localStorage.setItem(BLOCKS_KEY, JSON.stringify(list))
-  } catch {
-    /* sin almacenamiento */
+
+/** El backend no tiene tipo de bloqueo: el portal lo guarda al inicio del motivo ("Mantenimiento: …"). */
+const BLOCK_KINDS: BlockKind[] = ['Evento institucional', 'Mantenimiento', 'Cierre administrativo']
+const reasonWithKind = (block: Pick<SpaceBlock, 'kind' | 'reason'>) => (block.kind ? `${block.kind}: ${block.reason}` : block.reason)
+
+const toBlock = (b: BackendBlock): SpaceBlock => {
+  const kind = BLOCK_KINDS.find((k) => b.reason.startsWith(`${k}: `))
+  return {
+    id: `B-${b.id}`,
+    spaceId: String(b.space.id),
+    spaceName: b.space.name,
+    from: b.start_date,
+    to: b.end_date,
+    startTime: b.start_time ? hhmm(b.start_time) : undefined,
+    endTime: b.end_time ? hhmm(b.end_time) : undefined,
+    kind,
+    reason: kind ? b.reason.slice(kind.length + 2) : b.reason,
   }
 }
 
@@ -264,23 +242,21 @@ export const spacesService: ISpacesService = {
     // El personal ve todos los espacios (también inactivos); el público, solo los activos.
     if (tokenStore.get()) {
       try {
-        const [spaces, meta] = await Promise.all([http.all<BackendSpace>('/spaces/manage/'), readMeta()])
-        return spaces.map((s) => toSpace(s, meta))
+        return (await http.all<BackendSpace>('/spaces/manage/')).map(toSpace)
       } catch (e) {
         if (!(e instanceof ApiError) || (e.status !== 403 && e.status !== 401)) throw e
       }
     }
     const res = await http.get<{ spaces: BackendSpace[] }>('/spaces/', { auth: false })
-    return res.spaces.map((s) => toSpace(s))
+    return res.spaces.map(toSpace)
   },
 
   async save(space) {
-    // `kind` y `location` se envían por si el backend ya los tiene; si no, los ignora y se guardan en `space-catalog`.
     const body: Record<string, unknown> = { name: space.name }
     if (space.description !== undefined) body.description = space.description
     if (space.capacity !== undefined) body.capacity = space.capacity
-    if (space.kind !== undefined) body.kind = space.kind
-    if (space.location !== undefined) body.location = space.location
+    if (space.kind && spaceKindCodes[space.kind]) body.kind = spaceKindCodes[space.kind]
+    if (space.location && spaceLocationCodes[space.location]) body.location = spaceLocationCodes[space.location]
     const newPhoto = space.photo?.startsWith('data:') ? space.photo : ''
     // `photo: null` quita la fotografía de un espacio existente.
     if (space.id && space.photo === '') body.photo = null
@@ -303,17 +279,12 @@ export const spacesService: ISpacesService = {
     if (space.status && space.status !== current) {
       await http.post(`/spaces/manage/${saved.id}/status/`, { status: STATUS_TO_BACKEND[space.status], confirm: true })
     }
-    if (saved.kind === undefined && saved.location === undefined && (space.kind !== undefined || space.location !== undefined)) {
-      await writeMeta(saved.id, { kind: space.kind, location: space.location })
-    }
-    const [fresh, meta] = await Promise.all([http.get<BackendSpace>(`/spaces/manage/${saved.id}/`), readMeta()])
-    return toSpace(fresh, meta)
+    return toSpace(await http.get<BackendSpace>(`/spaces/manage/${saved.id}/`))
   },
 
   /** El backend responde 400 si el espacio tiene reservas o bloqueos: en ese caso se pasa a Inactivo. */
   async remove(id) {
     await http.delete(`/spaces/manage/${numId(id)}/`)
-    await writeMeta(numId(id), null).catch(() => undefined)
   },
 
   async getWeek(spaceId, weekStart) {
@@ -402,8 +373,9 @@ export const spacesService: ISpacesService = {
     return toReservation(detail)
   },
 
+  /** Solo los que aún no terminan: un bloqueo ya terminado no se puede quitar. */
   async listBlocks() {
-    return readBlocks()
+    return (await http.all<BackendBlock>('/spaces/blocks/', { date_from: today() })).map(toBlock)
   },
 
   /** Calcula las reservas afectadas sin crear nada (el endpoint de bloqueos crea al primer intento si nada choca). */
@@ -417,22 +389,20 @@ export const spacesService: ISpacesService = {
   },
 
   async createBlock(block, cancelAffected) {
-    const created = await http.post<{ id: number }>('/spaces/blocks/', {
+    const created = await http.post<BackendBlock>('/spaces/blocks/', {
       space: numId(block.spaceId),
       start_date: block.from,
       end_date: block.to,
       start_time: block.startTime || null,
       end_time: block.endTime || null,
-      reason: block.reason,
+      reason: reasonWithKind(block),
       confirm: cancelAffected,
     })
-    const saved: SpaceBlock = { ...block, id: `B-${created.id}` }
-    writeBlocks([saved, ...readBlocks()])
-    return saved
+    return toBlock(created)
   },
 
-  async removeBlock() {
-    throw new ApiError('Quitar bloqueos todavía no está disponible en el sistema. Comunícate con el equipo de backend.', 501)
+  async removeBlock(id, reason) {
+    await http.post(`/spaces/blocks/${numId(id)}/cancel/`, { reason })
   },
 
   async suggestAlternatives(spaceId, date, limit = 4) {

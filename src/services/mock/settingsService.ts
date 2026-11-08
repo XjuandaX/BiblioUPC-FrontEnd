@@ -1,6 +1,8 @@
 import type { ISettingsService } from '../contracts'
 import { clone, delay, nextId } from '@/utils/misc'
+import { emailEventLabels, emailServiceLabels } from '@/config/emailTemplates'
 import { db } from './db'
+import { matches, paginate } from './paginate'
 
 export const settingsService: ISettingsService = {
   async get() {
@@ -15,6 +17,10 @@ export const settingsService: ISettingsService = {
   async listTemplates() {
     await delay(200)
     return clone(db.templates)
+  },
+  async listTemplatesPage(query) {
+    await delay(200)
+    return clone(paginate(db.templates.filter((t) => matches(query.search, t.name, t.subject, t.body, emailEventLabels[t.event], emailServiceLabels[t.service])), query))
   },
   async saveTemplate(item) {
     await delay()

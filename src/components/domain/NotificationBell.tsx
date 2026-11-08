@@ -84,7 +84,7 @@ export function NotificationBell() {
                   <span className="min-w-0">
                     <span className="block text-sm font-bold">{n.title}</span>
                     <span className="line-clamp-2 block text-xs text-ink-soft">{n.message}</span>
-                    <span className="mt-0.5 block text-[11px] text-ink-soft">{fmtDateTime(n.createdAt)}</span>
+                    <span className="mt-0.5 block text-[11px] text-ink-soft">{fmtDateTime(n.createdAt)}{n.emailStatus && ` · Correo: ${n.emailStatus}`}</span>
                   </span>
                   {!n.read && <span aria-label="Sin leer" className="mt-1 size-2 shrink-0 rounded-full bg-red-600" />}
                 </Link>
