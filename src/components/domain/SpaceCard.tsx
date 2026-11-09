@@ -28,8 +28,8 @@ export function SpaceCard({ space, selected, onSelect }: Props) {
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        'overflow-hidden rounded-2xl border-2 bg-white text-left transition-shadow hover:shadow-md',
-        selected ? 'border-brand-700 shadow-md' : 'border-line/70',
+        'group overflow-hidden rounded-2xl border-2 bg-white text-left transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg',
+        selected ? 'border-brand-700 shadow-md ring-2 ring-brand-600/20' : 'border-line/70 hover:border-brand-300',
       )}
     >
       <SpacePhoto space={space} className="h-28 w-full" />

@@ -1,40 +1,53 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Tipografías oficiales del Manual de Identidad UPC 2024 */
+  --font-sans: "Open Sans", Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Montserrat", "Open Sans", Arial, sans-serif;
+  --font-institutional: "Arial", sans-serif;
 
-  /* Paleta BiblioUPC (manual UPC 2024 + derivados AA), igual a la app móvil. */
-  --color-brand-50: #e8f4e8;  /* primarioSuave */
-  --color-brand-100: #d4e7dd;
-  --color-brand-200: #a9cfbb;
-  --color-brand-500: #42a542; /* verdeUpc: solo decorativo, no texto */
-  --color-brand-600: #107b42; /* verdeOscuroUpc / primario */
-  --color-brand-700: #107b42;
-  --color-brand-800: #0b5a30; /* primarioOscuro */
-  --color-brand-900: #084424;
-  --color-brand-950: #07381e;
+  /* Paleta Oficial UPC (Manual 2024 - Pág. 19) */
+  --color-upc-green: #42a542;       /* RGB: 66, 165, 66 (Verde Principal UPC) */
+  --color-upc-darkgreen: #107b42;   /* RGB: 16, 123, 66 (Verde Oscuro UPC) */
+  --color-upc-lime: #8cce6b;        /* RGB: 140, 206, 107 (Verde Claro UPC) */
+  --color-upc-yellow: #faf800;      /* RGB: 250, 248, 0 (Amarillo Institucional / Figura Humana) */
 
-  /* Acentos por servicio: tono / fondo claro (90 % blanco). */
-  --color-lime: #8cce6b;      /* verdeClaroUpc: solo de fondo, con texto ink encima */
-  --color-lime-soft: #ebf2eb; /* Espacios */
-  --color-lime-ink: #337f33;  /* Espacios: acento legible sobre blanco */
-  --color-violet: #a43ac1;    /* Capacitaciones */
-  --color-violet-soft: #f6ebf9;
-  --color-cyan: #2477a4;      /* Asesorías */
-  --color-cyan-soft: #e9f1f6;
-  --color-orange: #d4212c;    /* Tablets (rojo complementario) */
-  --color-orange-soft: #fbe9ea;
+  /* Escala Brand institucional para componentes */
+  --color-brand-50: #edf7ed;        /* Fondo sutil institucional */
+  --color-brand-100: #d5ecd5;
+  --color-brand-200: #afdeaf;
+  --color-brand-300: #7ec77e;
+  --color-brand-400: #57b357;
+  --color-brand-500: #42a542;       /* Verde Principal UPC (RGB: 66, 165, 66) */
+  --color-brand-600: #107b42;       /* Verde Oscuro UPC (RGB: 16, 123, 66) */
+  --color-brand-700: #107b42;       /* Alto contraste para texto y bordes */
+  --color-brand-800: #0b5a30;       /* Verde Bosque Oscuro */
+  --color-brand-900: #074022;       /* Fondo Headers/Footers Institucionales */
+  --color-brand-950: #042915;       /* Verde Profundo */
+
+  /* Acentos de servicio y Paleta Complementaria (Pág. 20) */
+  --color-lime: #8cce6b;            /* Verde Claro UPC (RGB: 140, 206, 107) */
+  --color-lime-soft: #f2f9ef;       /* Fondo Espacios */
+  --color-lime-ink: #2b702b;        /* Espacios: texto legible sobre blanco */
+  --color-violet: #a43ac1;          /* Capacitaciones (Morado complementario) */
+  --color-violet-soft: #f8effb;
+  --color-violet-ink: #77218f;
+  --color-cyan: #2477a4;            /* Asesorías (Azul complementario) */
+  --color-cyan-soft: #eaf3f8;
+  --color-cyan-ink: #16567a;
+  --color-orange: #d4212c;          /* Tablets (Rojo complementario) */
+  --color-orange-soft: #fae9ea;
 
   --color-ink: #131b2e;
   --color-ink-soft: #5b6375;
   --color-line: #e1e7e1;
-  --color-line-strong: #7a867a; /* borde de campos de texto (3:1) */
+  --color-line-strong: #7a867a;
   --color-surface: #ffffff;
-  --color-canvas: #f5f8f5;
-  --color-tint: #eef2ee;
+  --color-canvas: #f6f8f6;
+  --color-tint: #edf2ed;
 
-  /* Estados: las escalas de Tailwind que usan los avisos y StatusBadge, llevadas a la paleta. */
-  --color-amber-50: #fff9f1; /* pendiente / avisos */
+  /* Estados: escalas compatibles con avisos y StatusBadge */
+  --color-amber-50: #fff9f1;
   --color-amber-100: #fef3e3;
   --color-amber-200: #e4dbce;
   --color-amber-300: #d3c5b0;
@@ -43,13 +56,13 @@
   --color-amber-800: #825a1e;
   --color-amber-900: #6b4a19;
 
-  --color-emerald-50: #eef3ee; /* aprobada */
+  --color-emerald-50: #eef3ee;
   --color-emerald-100: #e5f2e5;
   --color-emerald-200: #d5e1d5;
   --color-emerald-300: #bbd0bb;
   --color-emerald-800: #2b6b2b;
 
-  --color-red-50: #fbe9ea; /* rechazada / error */
+  --color-red-50: #fbe9ea;
   --color-red-100: #f9e0e1;
   --color-red-200: #f4c8ca;
   --color-red-400: #d4212c;
@@ -57,24 +70,80 @@
   --color-red-700: #b01b25;
   --color-red-800: #90161e;
 
-  --color-sky-50: #eff4f7; /* nueva fecha propuesta */
+  --color-sky-50: #eff4f7;
   --color-sky-100: #e2f1fa;
   --color-sky-200: #c7d8e2;
   --color-sky-700: #1e648a;
   --color-sky-800: #1e648a;
   --color-sky-900: #18506e;
 
-  --color-slate-100: #ecedf1; /* cancelada / inactivo */
+  --color-slate-100: #ecedf1;
   --color-slate-300: #bdc1c8;
   --color-slate-400: #6b7383;
   --color-slate-600: #5b6375;
 
-  --color-done: #4b3a8c; /* realizada / finalizada */
+  --color-done: #4b3a8c;
   --color-done-soft: #ece9f7;
 }
 
 @layer base {
-  html { scroll-behavior: smooth; }
-  body { @apply bg-canvas text-ink font-sans antialiased; }
-  :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; border-radius: 6px; }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+/* Micro-interacciones y animaciones académicas perceptibles */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slide-down {
+  animation: slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }

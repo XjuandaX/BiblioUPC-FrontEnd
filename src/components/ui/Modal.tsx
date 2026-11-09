@@ -29,7 +29,7 @@ export function Modal({ open, title, description, onClose, children, footer, siz
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       className={cn(
-        'm-auto w-[calc(100%-2rem)] rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-ink/50 backdrop:backdrop-blur-[2px]',
+        'm-auto w-[calc(100%-2rem)] rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-ink/50 backdrop:backdrop-blur-[2px] animate-slide-up',
         size === 'md' ? 'max-w-lg' : 'max-w-2xl',
       )}
     >

@@ -60,8 +60,11 @@ export function ManagementLayout() {
   const sidebar = (
     <div className="flex h-full flex-col bg-white">
       <div className="flex items-center gap-3 px-5 py-5">
-        <LogoFull className="h-9" />
-        <p className="border-l border-line pl-3 text-sm font-extrabold leading-tight text-brand-700">BiblioUPC<span className="block text-xs font-semibold text-ink-soft">Gestión</span></p>
+        <LogoFull className="h-9 w-auto" />
+        <div className="border-l-2 border-brand-500/40 pl-3 leading-tight select-none">
+          <span className="font-heading text-sm font-extrabold text-brand-700">BiblioUPC</span>
+          <span className="block text-[11px] font-semibold text-ink-soft uppercase tracking-wider">Gestión</span>
+        </div>
       </div>
       <nav aria-label="Gestión" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {groups.map((g) => (

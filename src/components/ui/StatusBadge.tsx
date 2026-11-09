@@ -47,8 +47,8 @@ const map: Record<string, Tone> = {
 
 export function StatusBadge({ status, tone, className }: { status: string; tone?: Tone; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold', tones[tone ?? map[status] ?? 'gray'], className)}>
-      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold select-none transition-all duration-200 ease-in-out hover:brightness-95', tones[tone ?? map[status] ?? 'gray'], className)}>
+      <span className="size-1.5 rounded-full bg-current transition-transform duration-200" aria-hidden="true" />
       {status}
     </span>
   )
