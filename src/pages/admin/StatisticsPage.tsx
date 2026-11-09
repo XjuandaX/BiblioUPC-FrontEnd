@@ -8,6 +8,7 @@ import { DataTable } from '@/components/ui/DataTable'
 import { Input, Select } from '@/components/ui/FormField'
 import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
 import { EvolutionChart } from '@/components/domain/EvolutionChart'
+import { UpecitoFacts } from '@/components/upecito/UpecitoFacts'
 import { FacultyHeatmap, SERVICES, SeriesCard, ServiceDonut, SmallDonut, StackedMonthly, type ServiceLabel } from '@/components/domain/StatsCharts'
 import { faculties, facultyOf } from '@/config/academics'
 import { qk, useAction, useQuery } from '@/hooks/useData'
@@ -218,6 +219,7 @@ function Report({ r, showServices, breakdown, loadingBreakdown }: { r: StatsRepo
         <MiniStat label="Cancelaciones y rechazos" value={share(dropped)} detail={`${dropped} solicitudes no se prestaron`} />
         <MiniStat label="Uso por estudiantes" value={share(students)} detail="Del total de usos con tipo de usuario" />
       </div>
+      <UpecitoFacts report={r} showServices={showServices} />
 
       {/* Servicios: participación y evolución */}
       {showServices ? (

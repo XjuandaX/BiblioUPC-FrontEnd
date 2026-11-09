@@ -68,7 +68,7 @@ export default function TabletRequestPage() {
       />
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
-          <Card>
+          <Card data-upecito="fecha">
             <CardHeading icon="calendar" title="1. Fecha y franja" />
             <FormField label="Fecha" className="max-w-xs">{(p) => <Input {...p} type="date" min={today()} value={date} onChange={(e) => { setDate(e.target.value); setSlot('') }} />}</FormField>
             {date && (
@@ -97,7 +97,7 @@ export default function TabletRequestPage() {
             )}
           </Card>
 
-          <Card>
+          <Card data-upecito="confirmar">
             <CardHeading icon="tablet" title="2. Confirma tu reserva" />
             <div className="rounded-xl border-l-4 border-orange bg-tint p-3 text-sm">
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Fecha y franja seleccionadas</p>
@@ -113,7 +113,7 @@ export default function TabletRequestPage() {
           </Card>
         </div>
 
-        <Card className="h-fit">
+        <Card className="h-fit" data-upecito="condiciones">
           <CardHeading icon="info" title="Condiciones de uso" subtitle="Texto de ejemplo; las oficiales las define la Biblioteca" />
           <ul className="space-y-2 text-sm text-ink-soft">
             {conditions.map((c) => <li key={c} className="flex gap-2"><Icon name="check-circle" size={16} className="mt-0.5 shrink-0 text-brand-600" />{c}</li>)}
