@@ -23,7 +23,7 @@ const readPhoto = (id: string) => {
 /** Perfil + roles del usuario autenticado. */
 async function fetchUser(): Promise<User> {
   const [profile, access] = await Promise.all([http.get<BackendUser>('/me/'), http.get<Access>('/me/access/')])
-  const user = toUser(profile, access.roles, access.is_superuser)
+  const user = toUser(profile, access.roles, access.is_superuser, access.permissions)
   // La API aún no guarda foto de perfil: se conserva en este navegador.
   const full = { ...user, photo: readPhoto(user.id) }
   // Los módulos que aún usan datos de ejemplo (espacios, asesorías…) necesitan conocer al usuario de la sesión.

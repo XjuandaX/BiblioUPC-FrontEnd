@@ -20,7 +20,7 @@ export default function TrainingInfoPage() {
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Servicios', to: '/servicios' }, { label: 'Capacitaciones' }]}
         title={<>Capacitaciones <span className="text-violet">y formación</span></>}
-        description="Solicita una capacitación para tu grupo, curso o semillero y fortalece tus competencias informacionales e investigativas."
+        description="Estudiantes, docentes y administrativos pueden solicitar una capacitación para su grupo, curso, semillero o dependencia y fortalecer sus competencias informacionales e investigativas."
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.7fr_1fr]">

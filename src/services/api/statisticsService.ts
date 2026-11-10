@@ -17,6 +17,11 @@ interface BackendSummary {
   by_status: Series
   by_modality: Series
   message: string | null
+  // Propuestos al backend (HU-26); opcionales hasta que existan.
+  unique_users?: number
+  by_department?: Series
+  by_service_month?: Record<string, Series>
+  by_service_department?: Record<string, Series>
 }
 
 const SERVICE: Record<string, string> = { capacitacion: 'TRAINING', asesoria: 'ADVISORY', espacio: 'SPACE_RESERVATION', tablet: 'TABLET_LOAN' }
@@ -35,6 +40,7 @@ const toQuery = (f: StatsFilters) => ({
 })
 
 const points = (s: Series): StatsPoint[] => s.labels.map((label, i) => ({ label, value: s.values[i] ?? 0 }))
+const pointsBy = (m?: Record<string, Series>) => (m ? Object.fromEntries(Object.entries(m).map(([k, s]) => [k, points(s)])) : undefined)
 
 /** HU-26: indicadores y exportación. Los datos salen del registro estadístico automático (HU-25). */
 export const statisticsService: IStatisticsService = {
@@ -50,6 +56,10 @@ export const statisticsService: IStatisticsService = {
       byProgram: points(r.by_program),
       byStatus: points(r.by_status),
       byModality: points(r.by_modality),
+      uniqueUsers: r.unique_users ?? undefined,
+      byDepartment: r.by_department ? points(r.by_department) : undefined,
+      byServiceMonth: pointsBy(r.by_service_month),
+      byServiceDepartment: pointsBy(r.by_service_department),
       message: r.message ?? undefined,
     }
   },

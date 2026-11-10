@@ -29,7 +29,7 @@ export const usersService: IUsersService = {
     await delay()
     const u = find(userId)
     u.role = role
-    u.areas = role === 'facilitador' ? areas : []
+    u.areas = role === 'facilitador' || role === 'gestor_espacios' ? areas : []
     return clone(u)
   },
   async listRegistrationRequests() {

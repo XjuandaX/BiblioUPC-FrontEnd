@@ -2,7 +2,7 @@ import { createBrowserRouter } from 'react-router-dom'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { ManagementLayout } from '@/components/layout/ManagementLayout'
 import { ProtectedRoute } from './ProtectedRoute'
-import { adminRoles, institutionalRoles, staffRoles } from '@/config/roles'
+import { adminRoles, canManageSpaceCatalog, institutionalRoles, staffRoles } from '@/config/roles'
 
 import HomePage from '@/pages/public/HomePage'
 import ServicesPage from '@/pages/public/ServicesPage'
@@ -116,6 +116,7 @@ export const router = createBrowserRouter([
               { path: 'biblioteca/bloqueos', element: <BlocksPage /> },
             ],
           },
+          { element: <ProtectedRoute allow={canManageSpaceCatalog} />, children: [{ path: 'admin/espacios', element: <SpacesAdminPage /> }] },
           {
             element: <ProtectedRoute roles={adminRoles} />,
             children: [
@@ -132,7 +133,6 @@ export const router = createBrowserRouter([
               { path: 'admin/usuarios', element: <UsersAdminPage /> },
               { path: 'admin/lineas-formacion', element: <TrainingLinesAdminPage /> },
               { path: 'admin/asesorias', element: <AdvisoryAdminPage /> },
-              { path: 'admin/espacios', element: <SpacesAdminPage /> },
               { path: 'admin/estadisticas', element: <StatisticsPage /> },
               { path: 'admin/parametros', element: <SettingsPage /> },
             ],

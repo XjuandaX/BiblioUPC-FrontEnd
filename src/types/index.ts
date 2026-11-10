@@ -1,4 +1,9 @@
-export type Role = 'visitante' | 'estudiante' | 'facilitador' | 'administrador'
+/**
+ * Rol del usuario en el portal. El personal tiene tres roles (administrador de la biblioteca, facilitador y
+ * gestor de espacios); la comunidad (estudiantes, docentes y administrativos) no tiene ninguno: aquí se
+ * representa como `estudiante` y `visitante` es quien no ha iniciado sesión.
+ */
+export type Role = 'visitante' | 'estudiante' | 'facilitador' | 'gestor_espacios' | 'administrador'
 
 /**
  * Áreas de gestión que el administrador puede asignar a un facilitador.
@@ -20,9 +25,13 @@ export interface User {
   phone?: string
   /** Foto de perfil (data URL). */
   photo?: string
-  /** Áreas de gestión asignadas (solo facilitadores). */
+  /** Áreas de gestión que le dan sus roles (facilitador: asesorías y capacitaciones; gestor: espacios). */
   areas: Area[]
   userType?: string
+  /** Roles tal como llegan del backend (código o nombre). Sirve para mostrar roles anteriores que ya no se usan. */
+  backendRoles?: string[]
+  /** Códigos de permiso del backend (`/me/access/`). Solo se conocen para el usuario de la sesión. */
+  permissions?: string[]
 }
 
 export type RequestStatus =
@@ -364,6 +373,18 @@ export interface StatsReport {
   byProgram: StatsPoint[]
   byStatus: StatsPoint[]
   byModality: StatsPoint[]
+  /**
+   * Campos propuestos al backend (HU-26). Mientras no lleguen, el portal cruza servicio × mes y servicio × facultad
+   * con un resumen por servicio y deduce la facultad del programa.
+   */
+  /** Personas distintas que usaron los servicios en el periodo (`unique_users`). */
+  uniqueUsers?: number
+  /** Usos por facultad/dependencia del solicitante (`by_department`). */
+  byDepartment?: StatsPoint[]
+  /** Usos por mes de cada servicio (`by_service_month`), con la etiqueta de servicio de `byService` como clave. */
+  byServiceMonth?: Record<string, StatsPoint[]>
+  /** Usos por facultad/dependencia de cada servicio (`by_service_department`). */
+  byServiceDepartment?: Record<string, StatsPoint[]>
   /** Mensaje del backend cuando no hay datos (CA3). */
   message?: string
 }

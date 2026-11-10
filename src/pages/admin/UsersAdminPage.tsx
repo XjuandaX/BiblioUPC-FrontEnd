@@ -14,7 +14,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
 import { Input, Select } from '@/components/ui/FormField'
 import { useAuth } from '@/context/AuthContext'
-import { positionLabels, positionOf, staffPositions, type StaffPosition } from '@/config/roles'
+import { assignablePositions, legacyRolesOf, positionLabels, positionOf, staffPositions, type StaffPosition } from '@/config/roles'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
@@ -29,7 +29,7 @@ export default function UsersAdminPage() {
 
   return (
     <>
-      <PageHeader title="Usuarios y permisos" description="Cambia el rol de tus trabajadores (Facilitador o Personal de espacios) y atiende las solicitudes de cuenta." />
+      <PageHeader title="Usuarios y permisos" description="Asigna el rol de Facilitador o de Gestor de espacios a tus trabajadores y atiende las solicitudes de cuenta. La comunidad no necesita rol." />
       <Segmented
         label="Sección"
         value={tab}
@@ -64,7 +64,7 @@ function UsersSection() {
     onError: () => setToToggle(null),
   })
   const setRoleMut = useAction((v: { id: string; position: StaffPosition }) => {
-    const p = staffPositions.find((x) => x.id === v.position)!
+    const p = assignablePositions.find((x) => x.id === v.position)!
     return services.users.setRole(v.id, p.role, p.areas)
   }, { success: 'Rol actualizado.', invalidate: ['users'], onSuccess: () => setSelected(null) })
 
@@ -77,15 +77,16 @@ function UsersSection() {
   const pg = byServer ? server : { ...local, rows: local.slice }
   const open = (u: User) => { setSelected(u); setPosition(positionOf(u)) }
   const current = selected ? positionOf(selected) : 'ninguno'
-  const legacy = !!selected && selected.role === 'facilitador' && selected.areas.some((a) => a === 'capacitaciones' || a === 'tablets')
+  const legacy = selected ? legacyRolesOf(selected) : []
   const isMe = selected?.id === me?.id
+  const isAdmin = current === 'administrador'
 
   return (
     <>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <DashboardCard label="Usuarios registrados" value={all.length} icon="users" tone="brand" />
-        <DashboardCard label="Facilitadores" value={all.filter((u) => positionOf(u) === 'facilitador').length} icon="headset" tone="cyan" hint="Atienden las asesorías" />
-        <DashboardCard label="Personal de espacios" value={all.filter((u) => positionOf(u) === 'espacios').length} icon="door-open" tone="lime" hint="Reservas y bloqueos" />
+        <DashboardCard label="Facilitadores" value={all.filter((u) => positionOf(u) === 'facilitador').length} icon="headset" tone="cyan" hint="Asesorías y capacitaciones" />
+        <DashboardCard label="Gestores de espacios" value={all.filter((u) => positionOf(u) === 'gestor_espacios').length} icon="door-open" tone="lime" hint="Catálogo, reservas y bloqueos" />
       </div>
 
       <Card className="mb-4 grid gap-3 sm:grid-cols-2">
@@ -110,7 +111,7 @@ function UsersSection() {
                   hideLabelOnMobile: true,
                   cell: (u) => (
                     <div className="flex flex-wrap gap-1.5">
-                      <Button size="sm" variant="soft" icon="user-cog" onClick={() => open(u)}>Cambiar rol</Button>
+                      {positionOf(u) !== 'administrador' && <Button size="sm" variant="soft" icon="user-cog" onClick={() => open(u)}>Cambiar rol</Button>}
                       {u.id !== me?.id && <Button size="sm" variant={u.active ? 'dangerSoft' : 'ghost'} onClick={() => setToToggle(u)}>{u.active ? 'Desactivar' : 'Activar'}</Button>}
                     </div>
                   ),
@@ -124,19 +125,19 @@ function UsersSection() {
 
       <Modal open={!!selected} title="Cambiar rol" description={selected ? `${selected.name} · ${selected.email}` : undefined} onClose={() => setSelected(null)} footer={<>
         <Button variant="ghost" onClick={() => setSelected(null)}>Cancelar</Button>
-        <Button icon="check" disabled={(position === current && !legacy) || isMe} loading={setRoleMut.isPending} onClick={() => selected && setRoleMut.mutate({ id: selected.id, position })}>Guardar rol</Button>
+        <Button icon="check" disabled={(position === current && !legacy.length) || isMe || isAdmin} loading={setRoleMut.isPending} onClick={() => selected && setRoleMut.mutate({ id: selected.id, position })}>Guardar rol</Button>
       </>}>
         {isMe && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">No puedes modificar tu propio rol.</p>}
-        {legacy && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Este usuario tiene un rol anterior ({positionLabels(selected!).filter((x) => x.includes('(')).join(', ')}) que ya no se asigna. Al guardar se reemplaza por el rol elegido.</p>}
+        {legacy.length > 0 && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Este usuario tiene un rol anterior ({legacy.join(', ')}) que ya no existe. Al guardar se reemplaza por el rol elegido.</p>}
         <div role="radiogroup" aria-label="Rol del trabajador" className="space-y-2">
-          {staffPositions.map((p) => (
+          {assignablePositions.map((p) => (
             <label key={p.id} className={cn('flex cursor-pointer gap-3 rounded-xl border p-3', position === p.id ? 'border-brand-600 bg-brand-50' : 'border-line', isMe && 'cursor-not-allowed opacity-60')}>
               <input type="radio" name="position" disabled={isMe} checked={position === p.id} onChange={() => setPosition(p.id)} className="mt-1 accent-brand-700" />
               <span><span className="block font-bold">{p.label}</span><span className="text-xs text-ink-soft">{p.help}</span></span>
             </label>
           ))}
         </div>
-        <p className="mt-3 text-xs text-ink-soft">El préstamo de tablets lo gestiona únicamente el administrador.</p>
+        <p className="mt-3 text-xs text-ink-soft">El préstamo de tablets, la configuración y las estadísticas son del administrador de la biblioteca, que es una sola persona y no se asigna desde aquí.</p>
       </Modal>
 
       <ConfirmDialog

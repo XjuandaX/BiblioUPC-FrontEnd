@@ -49,15 +49,30 @@ export default function StatisticsPage() {
   const [period, setPeriod] = useState<StatsPeriod>('6m')
   const [filters, setFilters] = useState<StatsFilters>(() => defaultStatsFilters('6m'))
   const query = useQuery({ queryKey: qk.stats(filters), queryFn: () => services.statistics.getReport(filters) })
-  // Para cruzar servicio × mes y servicio × facultad se pide el mismo resumen filtrado por cada servicio.
+  // Cruces servicio × mes y servicio × facultad: si el backend ya los entrega en el resumen se usan tal cual;
+  // si no, se pide el mismo resumen filtrado por cada servicio (1 + 4 peticiones) y la facultad sale del programa.
   const all = filters.service === 'todos'
+  const r0 = query.data
+  const serverCross = !!(r0?.byServiceMonth && r0?.byServiceDepartment)
   const perService = useQueries({
     queries: SERVICES.map((sv) => {
       const f = { ...filters, service: SERVICE_KEY[sv.label] }
-      return { queryKey: qk.stats(f), queryFn: () => services.statistics.getReport(f), enabled: all && !!query.data?.total }
+      return { queryKey: qk.stats(f), queryFn: () => services.statistics.getReport(f), enabled: all && !!r0?.total && !serverCross }
     }),
   })
-  const breakdown = all && perService.every((q) => q.data) ? Object.fromEntries(SERVICES.map((sv, i) => [sv.label, perService[i].data!])) as Record<ServiceLabel, StatsReport> : undefined
+  const cross: Cross | undefined = !all || !r0
+    ? undefined
+    : serverCross
+      ? {
+          months: Object.fromEntries(SERVICES.map((s) => [s.label, r0.byServiceMonth![s.label] ?? []])) as Record<ServiceLabel, StatsPoint[]>,
+          faculties: Object.fromEntries(SERVICES.map((s) => [s.label, toFacultyMap(r0.byServiceDepartment![s.label] ?? [])])) as Record<ServiceLabel, Map<string, number>>,
+        }
+      : perService.every((q) => q.data)
+        ? {
+            months: Object.fromEntries(SERVICES.map((s, i) => [s.label, perService[i].data!.byMonth])) as Record<ServiceLabel, StatsPoint[]>,
+            faculties: Object.fromEntries(SERVICES.map((s, i) => [s.label, facultiesOf(perService[i].data!)])) as Record<ServiceLabel, Map<string, number>>,
+          }
+        : undefined
   const set = <K extends keyof StatsFilters>(k: K, v: StatsFilters[K]) => setFilters((f) => ({ ...f, [k]: v }))
   const exporter = useAction((format: 'xlsx' | 'csv') => services.statistics.exportReport(filters, format), { success: (f) => `Archivo ${f.filename} descargado.`, onSuccess: save })
 
@@ -135,7 +150,7 @@ export default function StatisticsPage() {
           r.total === 0 ? (
             <EmptyState icon="bar-chart" title="Sin datos" description={`${r.message ?? 'No hay resultados para los filtros seleccionados.'} Periodo: ${fmtShort(r.from)} – ${fmtShort(r.to)}.`} />
           ) : (
-            <Report r={r} showServices={all} breakdown={breakdown} loadingBreakdown={all && perService.some((q) => q.isLoading)} />
+            <Report r={r} showServices={all} cross={cross} loadingCross={all && !serverCross && perService.some((q) => q.isLoading)} />
           )
         }
       </QueryBoundary>
@@ -152,7 +167,13 @@ function Filter({ label, children }: { label: string; children: React.ReactNode 
   )
 }
 
-/** Usos por facultad: el backend agrupa por programa y aquí se suma cada programa en su facultad. */
+/** Cruces por servicio listos para graficar. */
+interface Cross {
+  months: Record<ServiceLabel, StatsPoint[]>
+  faculties: Record<ServiceLabel, Map<string, number>>
+}
+
+/** Usos por facultad cuando el backend solo agrupa por programa: cada programa se suma en su facultad. */
 function byFaculty(programs: StatsPoint[]) {
   const out = new Map<string, number>()
   for (const p of programs) {
@@ -162,7 +183,20 @@ function byFaculty(programs: StatsPoint[]) {
   return out
 }
 
-function Report({ r, showServices, breakdown, loadingBreakdown }: { r: StatsReport; showServices: boolean; breakdown?: Record<ServiceLabel, StatsReport>; loadingBreakdown: boolean }) {
+/** Usos por facultad que ya vienen agrupados por el backend (`by_department`). */
+function toFacultyMap(departments: StatsPoint[]) {
+  const out = new Map<string, number>()
+  for (const d of departments) {
+    const f = !d.label || /no informad/i.test(d.label) ? 'No informada' : d.label
+    out.set(f, (out.get(f) ?? 0) + d.value)
+  }
+  return out
+}
+
+/** Facultades de un resumen: `by_department` si el backend lo entrega; si no, se deducen del programa. */
+const facultiesOf = (r: StatsReport) => (r.byDepartment ? toFacultyMap(r.byDepartment) : byFaculty(r.byProgram))
+
+function Report({ r, showServices, cross, loadingCross }: { r: StatsReport; showServices: boolean; cross?: Cross; loadingCross: boolean }) {
   const count = (label: string) => r.byService.find((p) => p.label === label)?.value ?? 0
   const value = (series: StatsPoint[], re: RegExp) => series.filter((p) => re.test(p.label)).reduce((a, p) => a + p.value, 0)
   const finished = value(r.byStatus, /finalizad/i)
@@ -171,13 +205,14 @@ function Report({ r, showServices, breakdown, loadingBreakdown }: { r: StatsRepo
   const months = Math.max(1, r.byMonth.length)
   const peak = [...r.byMonth].sort((a, b) => b.value - a.value)[0]
   const topService = SERVICES.map((s) => ({ ...s, v: count(s.label) })).sort((a, b) => b.v - a.v)[0]
-  const faculties = useMemo(() => [...byFaculty(r.byProgram)].filter(([f]) => f !== 'No informada' && f !== 'Otra').sort((a, b) => b[1] - a[1]), [r.byProgram])
+  const facultyTotals = useMemo(() => facultiesOf(r), [r])
+  const faculties = useMemo(() => [...facultyTotals].filter(([f]) => f !== 'No informada' && f !== 'Otra').sort((a, b) => b[1] - a[1]), [facultyTotals])
   const share = (v: number) => `${Math.round((v / r.total) * 100)} %`
 
   // Facultad × servicio (con el desglose por servicio) o solo por facultad (si ya hay un servicio filtrado).
   const heat = useMemo(() => {
-    if (!breakdown) return [...byFaculty(r.byProgram)].map(([faculty, total]) => ({ faculty, total, values: {} as Partial<Record<ServiceLabel, number>> }))
-    const per = SERVICES.map((s) => [s.label, byFaculty(breakdown[s.label].byProgram)] as const)
+    if (!cross) return [...facultyTotals].map(([faculty, total]) => ({ faculty, total, values: {} as Partial<Record<ServiceLabel, number>> }))
+    const per = SERVICES.map((s) => [s.label, cross.faculties[s.label]] as const)
     const names = [...new Set(per.flatMap(([, m]) => [...m.keys()]))]
     return names
       .map((faculty) => {
@@ -185,7 +220,7 @@ function Report({ r, showServices, breakdown, loadingBreakdown }: { r: StatsRepo
         return { faculty, values, total: Object.values(values).reduce((a, b) => a + (b ?? 0), 0) }
       })
       .sort((a, b) => Number(a.faculty === 'No informada') - Number(b.faculty === 'No informada') || b.total - a.total)
-  }, [breakdown, r.byProgram])
+  }, [cross, facultyTotals])
 
   const rows = useMemo(
     () =>
@@ -196,11 +231,11 @@ function Report({ r, showServices, breakdown, loadingBreakdown }: { r: StatsRepo
           ['Estado', r.byStatus],
           ['Tipo de usuario', r.byUserType],
           ['Modalidad', r.byModality],
-          ['Facultad', [...byFaculty(r.byProgram)].map(([label, v]) => ({ label, value: v }))],
+          ['Facultad', [...facultyTotals].map(([label, v]) => ({ label, value: v }))],
           ['Programa', r.byProgram],
         ] as [string, StatsPoint[]][]
       ).flatMap(([dimension, series]) => series.map((p) => ({ key: `${dimension}|${p.label}`, dimension, ...p }))),
-    [r],
+    [r, facultyTotals],
   )
 
   return (
@@ -217,7 +252,11 @@ function Report({ r, showServices, breakdown, loadingBreakdown }: { r: StatsRepo
       <div className="grid gap-4 sm:grid-cols-3">
         <MiniStat label="Tasa de finalización" value={share(finished)} detail="Solicitudes que llegaron a «Finalizada»" />
         <MiniStat label="Cancelaciones y rechazos" value={share(dropped)} detail={`${dropped} solicitudes no se prestaron`} />
-        <MiniStat label="Uso por estudiantes" value={share(students)} detail="Del total de usos con tipo de usuario" />
+        {r.uniqueUsers ? (
+          <MiniStat label="Usuarios únicos" value={r.uniqueUsers.toLocaleString('es-CO')} detail={`${(r.total / r.uniqueUsers).toLocaleString('es-CO', { maximumFractionDigits: 1 })} usos por persona en promedio`} />
+        ) : (
+          <MiniStat label="Uso por estudiantes" value={share(students)} detail="Del total de usos con tipo de usuario" />
+        )}
       </div>
       <UpecitoFacts report={r} showServices={showServices} />
 
@@ -227,7 +266,7 @@ function Report({ r, showServices, breakdown, loadingBreakdown }: { r: StatsRepo
           <ServiceDonut data={r.byService} total={r.total} />
           <Card>
             <CardHeading icon="bar-chart" title="Usos por mes y servicio" subtitle="Según la fecha del servicio" />
-            {breakdown ? <StackedMonthly byService={Object.fromEntries(SERVICES.map((s) => [s.label, breakdown[s.label].byMonth]))} /> : loadingBreakdown ? <LoadingState label="Cruzando servicios…" /> : <EvolutionChart byMonth={r.byMonth} />}
+            {cross ? <StackedMonthly byService={cross.months} /> : loadingCross ? <LoadingState label="Cruzando servicios…" /> : <EvolutionChart byMonth={r.byMonth} />}
           </Card>
         </div>
       ) : (
@@ -239,8 +278,8 @@ function Report({ r, showServices, breakdown, loadingBreakdown }: { r: StatsRepo
 
       {/* Facultades */}
       <Card>
-        <CardHeading icon="building" title={showServices ? '¿Qué facultad usa más cada servicio?' : 'Usos por facultad'} subtitle="La facultad se deduce del programa del solicitante. Pasa el cursor por una celda para ver su peso en la facultad." />
-        {showServices && !breakdown && loadingBreakdown ? <LoadingState label="Cruzando servicios…" /> : showServices && breakdown ? <FacultyHeatmap rows={heat} /> : (
+        <CardHeading icon="building" title={showServices ? '¿Qué facultad usa más cada servicio?' : 'Usos por facultad'} subtitle={`${r.byDepartment ? 'Según la facultad registrada del solicitante.' : 'La facultad se deduce del programa del solicitante.'} Pasa el cursor por una celda para ver su peso en la facultad.`} />
+        {showServices && !cross && loadingCross ? <LoadingState label="Cruzando servicios…" /> : showServices && cross ? <FacultyHeatmap rows={heat} /> : (
           <SeriesCard title="Facultades" data={heat.map((h) => ({ label: h.faculty.replace(/^Facultad de /, ''), value: h.total }))} total={r.total} className="border-0 !p-0 shadow-none" />
         )}
       </Card>

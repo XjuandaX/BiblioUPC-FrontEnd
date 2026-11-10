@@ -1,12 +1,14 @@
 import type { Area, Role, User } from '@/types'
-import { adminRoles, hasArea, institutionalRoles, staffRoles } from './roles'
+import { adminRoles, canManageSpaceCatalog, hasArea, institutionalRoles, staffRoles } from './roles'
 
 export interface NavItem {
   label: string
   to: string
   icon: string
   roles?: Role[] // si se omite, es visible para todos
-  area?: Area // visible solo para el administrador y los facilitadores con esa área
+  area?: Area // visible solo para el administrador y el personal con esa área
+  /** Regla propia (p. ej. un permiso del backend); tiene prioridad sobre `roles` y `area`. */
+  can?: (user: Pick<User, 'role' | 'areas' | 'permissions'> | null) => boolean
   /** Submenú desplegable (sidebar de gestión). */
   children?: NavItem[]
 }
@@ -53,8 +55,8 @@ export const managementNav: NavGroup[] = [
         children: [
           { label: 'Reservas', to: '/biblioteca/reservas', icon: 'clipboard-list', area: 'espacios' },
           { label: 'Bloqueos', to: '/biblioteca/bloqueos', icon: 'ban', area: 'espacios' },
-          // El catálogo solo lo edita el administrador (permiso `spaces.manage_spaces` del backend).
-          { label: 'Catálogo', to: '/admin/espacios', icon: 'building', roles: adminRoles },
+          // El catálogo lo editan el administrador y el gestor de espacios (permiso `spaces.manage_spaces`).
+          { label: 'Catálogo', to: '/admin/espacios', icon: 'building', can: canManageSpaceCatalog },
         ],
       },
       // Las tablets solo las gestiona el administrador.
@@ -94,8 +96,9 @@ export const accountNav: NavItem[] = [
   { label: 'Gestión', to: '/biblioteca', icon: 'layout-dashboard', roles: staffRoles },
 ]
 
-export const canSee = (item: { roles?: Role[]; area?: Area }, user: Pick<User, 'role' | 'areas'> | null) => {
+export const canSee = (item: Pick<NavItem, 'roles' | 'area' | 'can'>, user: Pick<User, 'role' | 'areas' | 'permissions'> | null) => {
   const role: Role = user?.role ?? 'visitante'
+  if (item.can) return item.can(user)
   if (item.area) return hasArea(user, item.area)
   return !item.roles || item.roles.includes(role)
 }

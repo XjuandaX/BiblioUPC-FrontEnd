@@ -147,7 +147,7 @@ export const upecitoTours: Record<string, Tour> = {
   '/mi-espacio/capacitacion/nueva': {
     id: 'solicitar-capacitacion',
     steps: [
-      { text: 'Con este formulario pides una capacitación de la Biblioteca para tu grupo o asignatura.', expression: 'feliz', pose: 'saludo' },
+      { text: 'Con este formulario pides una capacitación de la Biblioteca para tu grupo, asignatura o dependencia. Pueden pedirla estudiantes, docentes y administrativos.', expression: 'feliz', pose: 'saludo' },
       { target: 'formulario', text: 'Elige la modalidad, la línea de formación, la fecha y la hora, y cuéntanos el objetivo. El equipo te responde en Mis solicitudes.', expression: 'pensando', pose: 'senala' },
     ],
   },
