@@ -11,6 +11,7 @@ import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { daysFromToday, fmt, fmtTime } from '@/utils/dates'
+import { isAdministrative } from '@/utils/validation'
 
 const modalities: Modality[] = ['Presencial', 'Virtual']
 
@@ -20,7 +21,7 @@ const schema = z.object({
   date: z.string().min(1, 'Selecciona la fecha deseada.').refine((d) => d >= daysFromToday(1), 'La fecha debe ser posterior a hoy.'),
   time: z.string().min(1, 'Indica la hora deseada.'),
   objective: z.string().min(10, 'Describe el objetivo o motivo (mínimo 10 caracteres).').max(500, 'Máximo 500 caracteres.'),
-  group: z.string().min(2, 'Indica el grupo o la asignatura.'),
+  group: z.string().min(2, 'Indica el grupo, la asignatura o la dependencia.'),
   participants: z.coerce.number<number>({ message: 'Escribe un número.' }).int('Debe ser un número entero.').min(1, 'Mínimo 1 participante.').max(100, 'Máximo 100 participantes.'),
 })
 type Values = z.input<typeof schema>
@@ -28,6 +29,8 @@ type Values = z.input<typeof schema>
 /** RF10: formulario de solicitud de capacitación (con su confirmación). Envía un TrainingRequestPayload (JSON) al servicio. */
 export function TrainingRequestForm({ showCancel }: { showCancel?: boolean }) {
   const { user } = useAuth()
+  // Las capacitaciones las piden estudiantes, docentes y administrativos; el administrativo la pide para su dependencia.
+  const administrative = isAdministrative(user)
   const [done, setDone] = useState<TrainingRequest | null>(null)
   const lines = useQuery({ queryKey: qk.trainingLines(true), queryFn: () => services.training.listLines(true) })
   const { register, handleSubmit, formState: { errors }, reset } = useForm<Values, unknown, z.output<typeof schema>>({
@@ -80,8 +83,8 @@ export function TrainingRequestForm({ showCancel }: { showCancel?: boolean }) {
       <FormField label="Hora deseada" required error={errors.time?.message}>
         {(p) => <Input {...p} type="time" {...register('time')} invalid={p['aria-invalid']} />}
       </FormField>
-      <FormField label="Grupo o asignatura" required error={errors.group?.message}>
-        {(p) => <Input {...p} {...register('group')} invalid={p['aria-invalid']} placeholder="Ej.: Seminario de investigación" />}
+      <FormField label={administrative ? 'Dependencia o equipo de trabajo' : 'Grupo o asignatura'} required error={errors.group?.message}>
+        {(p) => <Input {...p} {...register('group')} invalid={p['aria-invalid']} placeholder={administrative ? 'Ej.: Oficina de Talento Humano' : 'Ej.: Seminario de investigación'} />}
       </FormField>
       <FormField label="Número estimado de participantes" required error={errors.participants?.message}>
         {(p) => <Input {...p} type="number" min={1} {...register('participants')} invalid={p['aria-invalid']} />}

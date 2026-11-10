@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/Icon'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EvolutionChart } from '@/components/domain/EvolutionChart'
 import { useAuth } from '@/context/AuthContext'
-import { areaLabels } from '@/config/roles'
+import { areaLabels, canManageSpaceCatalog } from '@/config/roles'
 import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtShort, fmtTime, today } from '@/utils/dates'
@@ -38,7 +38,7 @@ export default function LibraryDashboardPage() {
     return (
       <>
         <PageHeader title="Panel principal" description={`Bienvenido/a, ${user?.name}.`} />
-        <EmptyState icon="lock" title="Aún no tienes áreas asignadas" description="Un administrador debe asignarte las áreas que vas a gestionar (asesorías, capacitaciones, actividades, espacios o tablets)." />
+        <EmptyState icon="lock" title="Tu rol aún no tiene áreas de gestión" description="Pide al administrador de la biblioteca que te asigne el rol de Facilitador o de Gestor de espacios." />
       </>
     )
   }
@@ -97,6 +97,7 @@ export default function LibraryDashboardPage() {
             {canArea('actividades') && <Button to="/biblioteca/actividades" variant="soft" icon="calendar" full>Gestionar actividades</Button>}
             {canArea('espacios') && <Button to="/biblioteca/reservas" variant="soft" icon="door-open" full>Gestionar reservas</Button>}
             {canArea('espacios') && <Button to="/biblioteca/bloqueos" variant="soft" icon="ban" full>Bloquear un espacio</Button>}
+            {canManageSpaceCatalog(user) && <Button to="/admin/espacios" variant="soft" icon="building" full>Catálogo de espacios</Button>}
             {canArea('tablets') && <Button to="/biblioteca/prestamos" variant="soft" icon="clipboard-list" full>Préstamos de tablets</Button>}
             {canArea('tablets') && <Button to="/biblioteca/tablets" variant="soft" icon="tablet" full>Inventario de tablets</Button>}
           </div>

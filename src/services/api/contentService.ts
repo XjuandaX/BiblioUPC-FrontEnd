@@ -52,6 +52,25 @@ const toServiceInfo = (s: BackendService, category: { name: string; slug: string
   ...(LOOK_BY_CATEGORY[category.slug] ?? { tone: 'brand' as Tone, icon: 'layout-grid' }),
 })
 
+/**
+ * El fixture `portal_services` del backend no publica Capacitaciones, aunque el módulo existe (`/trainings/`).
+ * Mientras el backend no agregue la categoría «capacitaciones» con un servicio cuyo `access_url` sea
+ * `/capacitaciones`, el portal la completa con esta tarjeta (sin respaldo en el backend).
+ */
+const TRAINING_SERVICE: ServiceInfo = {
+  id: 'capacitaciones',
+  name: 'Capacitaciones',
+  tag: 'Capacitaciones',
+  description: 'Solicita una capacitación de la Biblioteca para tu grupo, curso, semillero o dependencia.',
+  audience: 'Estudiantes, docentes y administrativos',
+  howTo: 'Inicia sesión, elige la línea de formación, la modalidad, la fecha y el número de participantes.',
+  schedule: 'Según la disponibilidad del equipo de la Biblioteca',
+  to: '/capacitaciones',
+  available: true,
+  requiresLogin: true,
+  ...LOOK_BY_CATEGORY.capacitaciones,
+}
+
 // ---------------------------------------------------------------- contenidos (HU-04)
 
 type BackendKind = 'NOTICE' | 'NEWS' | 'PAGE'
@@ -158,7 +177,8 @@ export const contentService: IContentService = {
     const details = await Promise.all(
       entries.map(({ s }) => http.get<BackendServiceDetail>(`/portal/services/${s.slug}/`, { auth: false }).catch(() => undefined)),
     )
-    return entries.map(({ s, c }, i) => toServiceInfo(s, c, details[i]))
+    const list = entries.map(({ s, c }, i) => toServiceInfo(s, c, details[i]))
+    return list.length && !list.some((s) => s.to === '/capacitaciones') ? [TRAINING_SERVICE, ...list] : list
   },
 
   /** Sin recursos activos el backend devuelve `categories` vacío: la página muestra el aviso (no hay ejemplos). */

@@ -1,46 +1,76 @@
 import type { Area, Role, User } from '@/types'
+import { areasByRole } from '@/config/roles'
 import { facultyOf } from '@/config/academics'
 
 /**
  * Traducción entre los roles del backend (RBAC) y el modelo del frontend (rol + áreas).
  *
- *   Backend                    →  Frontend
- *   Administrador (o superusuario) → administrador
- *   Facilitador                → facilitador · asesorías
- *   Personal autorizado        → facilitador · capacitaciones  (permiso trainings.manage_requests)
- *   Personal de espacios       → facilitador · espacios        (permiso spaces.manage_reservations)
- *   Responsable de préstamos   → facilitador · tablets
- *   Usuario / sin roles        → estudiante
+ * Esquema de roles (plan de reestructuración del backend): tres roles del personal, identificados por `code`.
  *
- * El área "actividades" aún no existe en el backend, por eso no se puede asignar desde la API.
+ *   Backend (code · nombre)                                   →  Frontend
+ *   administrador · Administración de la biblioteca          →  administrador (todas las áreas, incluidas las tablets)
+ *   facilitador · Facilitador                                 →  facilitador · asesorías + capacitaciones
+ *   gestor_espacios · Gestor de espacios                      →  gestor_espacios · espacios (catálogo, reservas y bloqueos)
+ *   (sin roles)                                               →  estudiante = comunidad universitaria
+ *
+ * Mientras el backend no publique la migración, los roles llegan por nombre con el esquema anterior. Por eso cada
+ * nombre viejo se traduce a su rol nuevo: «Administrador» → administrador, «Personal autorizado» → facilitador,
+ * «Personal de espacios» → gestor_espacios. «Responsable de préstamos» y «Usuario» desaparecen: no dan rol.
  */
-const AREAS_BY_BACKEND_ROLE: Record<string, Area[]> = {
-  Facilitador: ['asesorias'],
-  'Personal autorizado': ['capacitaciones'],
-  'Personal de espacios': ['espacios'],
-  'Responsable de préstamos': ['tablets'],
+export type BackendRoleCode = 'administrador' | 'facilitador' | 'gestor_espacios'
+
+const CODE_BY_NAME: Record<string, BackendRoleCode> = {
+  administrador: 'administrador',
+  Administrador: 'administrador',
+  'Administración de la biblioteca': 'administrador',
+  facilitador: 'facilitador',
+  Facilitador: 'facilitador',
+  'Personal autorizado': 'facilitador',
+  gestor_espacios: 'gestor_espacios',
+  'Gestor de espacios': 'gestor_espacios',
+  'Personal de espacios': 'gestor_espacios',
 }
 
-export function fromBackendRoles(names: string[], isSuperuser = false): { role: Role; areas: Area[] } {
-  if (isSuperuser || names.includes('Administrador')) return { role: 'administrador', areas: [] }
-  const areas = [...new Set(names.flatMap((n) => AREAS_BY_BACKEND_ROLE[n] ?? []))]
-  return areas.length ? { role: 'facilitador', areas } : { role: 'estudiante', areas: [] }
+/** Código de un rol del backend, venga como `code` o como nombre (nuevo o anterior). */
+export const roleCodeOf = (role: string | { code?: string | null; name: string }): BackendRoleCode | undefined =>
+  typeof role === 'string' ? CODE_BY_NAME[role] : CODE_BY_NAME[role.code ?? ''] ?? CODE_BY_NAME[role.name]
+
+/** Permiso del backend que habilita cada área de gestión (se usa cuando se conocen los permisos de la sesión). */
+const PERMISSION_BY_AREA: Partial<Record<Area, string>> = {
+  capacitaciones: 'trainings.manage_requests',
+  espacios: 'spaces.manage_reservations',
 }
 
-/** Nombres de rol del backend que corresponden a lo que se quiere asignar en el frontend. */
-export function toBackendRoles(role: Role, areas: Area[]): string[] {
-  if (role === 'administrador') return ['Administrador']
-  if (role !== 'facilitador') return []
-  const names = new Set<string>()
-  if (areas.includes('asesorias')) names.add('Facilitador')
-  if (areas.includes('capacitaciones')) names.add('Personal autorizado')
-  if (areas.includes('espacios')) names.add('Personal de espacios')
-  if (areas.includes('tablets')) names.add('Responsable de préstamos')
-  return [...names]
+/**
+ * Rol y áreas del frontend a partir de los roles del backend. Con `permissions` (los de `/me/access/`), cada área
+ * se confirma con su permiso: así un facilitador no ve la bandeja de capacitaciones si el backend aún no le da
+ * `trainings.manage_requests`, y la ve quien tenga ese permiso por otro rol.
+ */
+export function fromBackendRoles(names: string[], isSuperuser = false, permissions?: string[]): { role: Role; areas: Area[] } {
+  const codes = new Set(names.map((n) => roleCodeOf(n)).filter((c): c is BackendRoleCode => !!c))
+  if (isSuperuser || codes.has('administrador')) return { role: 'administrador', areas: [] }
+  let areas = [...new Set([...codes].flatMap((c) => areasByRole[c] ?? []))]
+  if (permissions) {
+    const granted = (Object.keys(PERMISSION_BY_AREA) as Area[]).filter((a) => permissions.includes(PERMISSION_BY_AREA[a]!))
+    areas = [...new Set([...areas.filter((a) => !PERMISSION_BY_AREA[a] || granted.includes(a)), ...granted])]
+  }
+  const role: Role = codes.has('facilitador') ? 'facilitador' : codes.has('gestor_espacios') || areas.includes('espacios') ? 'gestor_espacios' : areas.length ? 'facilitador' : 'estudiante'
+  return { role, areas }
 }
 
-/** Roles que el frontend administra; el rol base "Usuario" nunca se toca. */
-export const MANAGED_BACKEND_ROLES = ['Administrador', 'Facilitador', 'Personal autorizado', 'Personal de espacios', 'Responsable de préstamos']
+/** Código del rol del backend que corresponde a un rol del frontend (el administrador no se asigna desde la app). */
+export function toBackendRole(role: Role): BackendRoleCode | null {
+  return role === 'facilitador' || role === 'gestor_espacios' ? role : null
+}
+
+/**
+ * Roles que el frontend puede quitar al cambiar el rol de un trabajador: los dos asignables y los anteriores que
+ * desaparecen. El administrador y el rol base «Usuario» nunca se tocan.
+ */
+export const REMOVABLE_BACKEND_ROLES = ['facilitador', 'gestor_espacios', 'Facilitador', 'Gestor de espacios', 'Personal autorizado', 'Personal de espacios', 'Responsable de préstamos']
+
+/** `user_type` del backend → nombre que muestra el portal (el listado `/users/` no trae `user_type_display`). */
+const USER_TYPE_LABEL: Record<string, string> = { STUDENT: 'Estudiante', TEACHER: 'Docente', ADMINISTRATIVE: 'Administrativo' }
 
 export interface BackendUser {
   id: string
@@ -59,8 +89,8 @@ export interface BackendUser {
   roles?: string[]
 }
 
-export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperuser = false): User {
-  const { role, areas } = fromBackendRoles(roles, isSuperuser)
+export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperuser = false, permissions?: string[]): User {
+  const { role, areas } = fromBackendRoles(roles, isSuperuser, permissions)
   return {
     id: u.id,
     name: `${u.first_name} ${u.last_name}`.trim() || u.email,
@@ -72,6 +102,8 @@ export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperu
     semester: u.semester || undefined,
     active: u.is_active,
     phone: u.phone || undefined,
-    userType: u.user_type_display,
+    userType: u.user_type_display || (u.user_type ? USER_TYPE_LABEL[u.user_type] : undefined),
+    backendRoles: roles,
+    ...(permissions ? { permissions } : {}),
   }
 }

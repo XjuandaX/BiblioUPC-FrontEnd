@@ -1,12 +1,15 @@
 import type { IUsersService } from '../contracts'
 import { ApiError, http } from './http'
 import type { RegistrationRequest } from '@/types'
-import { MANAGED_BACKEND_ROLES, toBackendRoles, toUser, type BackendUser } from './roleMapping'
+import { REMOVABLE_BACKEND_ROLES, roleCodeOf, toBackendRole, toUser, type BackendUser } from './roleMapping'
 import { notAvailable } from './authService'
 
 interface BackendRole {
   id: number
   name: string
+  /** Identificador fijo del rol (plan de roles, R3). Mientras no exista, el rol se reconoce por su nombre. */
+  code?: string | null
+  permissions?: string[]
 }
 interface BackendUserRole {
   role: BackendRole
@@ -27,21 +30,33 @@ export const usersService: IUsersService = {
     return toUser(await http.patch<BackendUser>(`/users/${userId}/`, { is_active: active }))
   },
 
-  async setRole(userId, role, areas = []) {
-    const wanted = toBackendRoles(role, areas)
+  /**
+   * Deja al usuario con un solo rol del personal (facilitador o gestor de espacios) o sin rol (comunidad).
+   * El administrador no se asigna ni se quita desde la app (lo nombra el comando `set_library_admin`).
+   */
+  async setRole(userId, role) {
+    if (role === 'administrador') throw new ApiError('El administrador de la biblioteca no se asigna desde la app.', 400)
+    const code = toBackendRole(role)
     const [allRoles, current] = await Promise.all([http.all<BackendRole>('/roles/'), http.get<BackendUserRole[]>(`/users/${userId}/roles/`)])
-    const idByName = new Map(allRoles.map((r) => [r.name, r.id]))
-    const have = new Map(current.map((ur) => [ur.role.name, ur.role.id]))
+    if (current.some((ur) => roleCodeOf(ur.role) === 'administrador')) throw new ApiError('El rol del administrador de la biblioteca no se cambia desde la app.', 400)
 
-    const missing = wanted.filter((n) => !idByName.has(n))
-    if (missing.length) throw new ApiError(`El backend no tiene el rol: ${missing.join(', ')}.`, 400)
-
-    // Primero se asignan los nuevos y después se retiran los que sobran (solo roles administrados por el frontend).
-    for (const name of wanted.filter((n) => !have.has(n))) {
-      await http.post(`/users/${userId}/roles/`, { role: idByName.get(name) })
+    const wanted: BackendRole[] = []
+    if (code) {
+      const main = allRoles.find((r) => r.code === code) ?? allRoles.find((r) => roleCodeOf(r) === code && !['Personal autorizado'].includes(r.name))
+      if (!main) throw new ApiError(`El backend no tiene el rol «${code === 'facilitador' ? 'Facilitador' : 'Gestor de espacios'}».`, 400)
+      wanted.push(main)
+      // Esquema anterior: el Facilitador aún no tiene `trainings.manage_requests`; se le suma «Personal autorizado».
+      const legacy = allRoles.find((r) => r.name === 'Personal autorizado')
+      if (code === 'facilitador' && legacy && !main.permissions?.includes('trainings.manage_requests')) wanted.push(legacy)
     }
-    for (const [name, id] of have) {
-      if (MANAGED_BACKEND_ROLES.includes(name) && !wanted.includes(name)) await http.delete(`/users/${userId}/roles/${id}/`)
+    const wantedIds = new Set(wanted.map((r) => r.id))
+    const have = new Set(current.map((ur) => ur.role.id))
+
+    // Primero se asignan los nuevos y después se retiran los que sobran (solo roles del personal o anteriores).
+    for (const r of wanted.filter((x) => !have.has(x.id))) await http.post(`/users/${userId}/roles/`, { role: r.id })
+    for (const { role: r } of current) {
+      const removable = REMOVABLE_BACKEND_ROLES.includes(r.code ?? '') || REMOVABLE_BACKEND_ROLES.includes(r.name)
+      if (removable && !wantedIds.has(r.id)) await http.delete(`/users/${userId}/roles/${r.id}/`)
     }
 
     const refreshed = (await usersService.list()).find((u) => u.id === userId)

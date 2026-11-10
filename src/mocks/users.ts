@@ -10,10 +10,10 @@ export const mockUsers: User[] = [
   { id: 'u-e4', name: 'María Camila Pacheco', email: 'usuario.tres@unicesar.edu.co', role: 'estudiante', program: 'Derecho', active: true, areas: [], userType: 'Estudiante' },
   { id: 'u-e5', name: 'Santiago Rangel Arzuaga', email: 'usuario.cuatro@unicesar.edu.co', role: 'estudiante', program: 'Contaduría Pública', active: false, areas: [], userType: 'Estudiante' },
   // Los facilitadores solo ven las áreas que el administrador les asigna.
-  { id: 'u-fac', name: 'Andrés Quintero', email: 'facilitador.demo@unicesar.edu.co', role: 'facilitador', program: '', active: true, areas: ['asesorias', 'actividades', 'tablets'], userType: 'Administrativo' },
-  { id: 'u-f2', name: 'Marcela Rojas Villero', email: 'facilitador.dos@unicesar.edu.co', role: 'facilitador', program: '', active: true, areas: ['espacios', 'capacitaciones', 'asesorias'], userType: 'Administrativo' },
+  { id: 'u-fac', name: 'Andrés Quintero', email: 'facilitador.demo@unicesar.edu.co', role: 'facilitador', program: '', active: true, areas: ['asesorias', 'capacitaciones'], userType: 'Administrativo' },
+  { id: 'u-f2', name: 'Marcela Rojas Villero', email: 'facilitador.dos@unicesar.edu.co', role: 'facilitador', program: '', active: true, areas: ['asesorias', 'capacitaciones'], userType: 'Administrativo' },
   { id: 'u-f3', name: 'Julián Mejía Cuello', email: 'julian.mejia@unicesar.edu.co', role: 'facilitador', program: '', active: true, areas: ['asesorias', 'capacitaciones'], userType: 'Administrativo' },
-  { id: 'u-f4', name: 'Natalia Barros Daza', email: 'natalia.barros@unicesar.edu.co', role: 'facilitador', program: '', active: true, areas: ['asesorias', 'tablets'], userType: 'Administrativo' },
+  { id: 'u-f4', name: 'Natalia Barros Daza', email: 'natalia.barros@unicesar.edu.co', role: 'gestor_espacios', program: '', active: true, areas: ['espacios'], userType: 'Administrativo' },
   { id: 'u-e6', name: 'Sebastián Maestre Lacouture', email: 'sebastian.maestre@unicesar.edu.co', role: 'estudiante', program: 'Medicina', active: true, areas: [], userType: 'Estudiante' },
   { id: 'u-e7', name: 'Isabella Cuello Zuleta', email: 'isabella.cuello@unicesar.edu.co', role: 'estudiante', program: 'Psicología', active: true, areas: [], userType: 'Estudiante' },
   { id: 'u-e8', name: 'Mateo Fuentes Ariza', email: 'mateo.fuentes@unicesar.edu.co', role: 'estudiante', program: 'Administración de Empresas', active: true, areas: [], userType: 'Estudiante' },
@@ -32,5 +32,6 @@ export const mockRegistrationRequests: RegistrationRequest[] = [
 export const demoUserByRole: Record<string, string> = {
   estudiante: 'u-est',
   facilitador: 'u-fac',
+  gestor_espacios: 'u-f4',
   administrador: 'u-adn',
 }

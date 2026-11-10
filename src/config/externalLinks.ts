@@ -8,6 +8,15 @@ export const externalLinks = {
   koha: 'https://koha.unicesar.edu.co/cgi-bin/koha/opac-main.pl',
 } as const
 
+/** Redes sociales oficiales de la Universidad Popular del Cesar (pie de página). */
+export const socialLinks = [
+  { id: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/unipopularcesar/' },
+  { id: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/unicesaroficial/' },
+  { id: 'youtube', label: 'YouTube', url: 'https://www.youtube.com/channel/UCYxOBqLXk1z33Q8u1iX50Lg?view_as=subscriber' },
+] as const
+
+export type SocialNetwork = (typeof socialLinks)[number]['id']
+
 export type ExternalLinkKey = keyof typeof externalLinks
 
 /**
