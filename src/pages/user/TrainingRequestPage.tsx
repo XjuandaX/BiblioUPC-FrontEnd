@@ -11,7 +11,7 @@ export default function TrainingRequestPage() {
         title="Solicitar una capacitación"
         description="Cuéntanos qué necesitas y el equipo de la Biblioteca revisará tu solicitud."
       />
-      <Card className="max-w-3xl">
+      <Card className="max-w-3xl" data-upecito="formulario">
         <TrainingRequestForm showCancel />
       </Card>
     </>

@@ -1,6 +1,7 @@
 import { Outlet, ScrollRestoration } from 'react-router-dom'
 import { Navbar } from './Navbar'
 import { Footer } from './Footer'
+import { UpecitoGuide } from '@/components/upecito/UpecitoGuide'
 
 /** Layout del portal y del espacio personal (barra superior + pie). */
 export function PublicLayout() {
@@ -14,6 +15,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <Footer />
+      <UpecitoGuide />
       <ScrollRestoration />
     </div>
   )

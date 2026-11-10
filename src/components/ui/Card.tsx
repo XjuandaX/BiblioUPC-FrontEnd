@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { HTMLAttributes, ReactNode } from 'react'
 import { cn } from '@/utils/misc'
 import { Icon } from './Icon'
 import type { Tone } from '@/types'
@@ -11,8 +11,8 @@ export const toneStyles: Record<Tone, { bg: string; text: string; bar: string; b
   brand: { bg: 'bg-brand-50', text: 'text-brand-700', bar: 'border-t-brand-700', border: 'border-brand-500/40' },
 }
 
-export function Card({ children, className, padded = true }: { children: ReactNode; className?: string; padded?: boolean }) {
-  return <section className={cn('rounded-2xl border border-line/70 bg-white shadow-[0_1px_2px_rgba(19,27,46,0.04)]', padded && 'p-5 sm:p-6', className)}>{children}</section>
+export function Card({ children, className, padded = true, ...rest }: { children: ReactNode; className?: string; padded?: boolean } & Omit<HTMLAttributes<HTMLElement>, 'className' | 'children'>) {
+  return <section {...rest} className={cn('rounded-2xl border border-line/70 bg-white shadow-[0_1px_2px_rgba(19,27,46,0.04)]', padded && 'p-5 sm:p-6', className)}>{children}</section>
 }
 
 export function CardHeading({ icon, title, subtitle, action }: { icon?: string; title: string; subtitle?: string; action?: ReactNode }) {

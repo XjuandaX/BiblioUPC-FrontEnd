@@ -71,6 +71,13 @@
 
   --color-done: #4b3a8c; /* realizada / finalizada */
   --color-done-soft: #ece9f7;
+
+  /* Upecito: balanceo suave (solo con motion-safe). */
+  --animate-upecito: upecito-bob 2.8s ease-in-out infinite;
+  @keyframes upecito-bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
 }
 
 @layer base {

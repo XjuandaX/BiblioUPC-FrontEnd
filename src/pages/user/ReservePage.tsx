@@ -90,7 +90,7 @@ export default function ReservePage() {
       />
 
       <div className="space-y-6">
-        <Card>
+        <Card data-upecito="espacio">
           <CardHeading title="1. Espacio" />
           <QueryBoundary query={spaces}>
             {(list) => (
@@ -101,7 +101,7 @@ export default function ReservePage() {
           </QueryBoundary>
         </Card>
 
-        <Card>
+        <Card data-upecito="horario">
           <CardHeading title="2. Fecha y horario" subtitle={space ? `${space.name} · funciona de ${fmtTime(space.openTime)} a ${fmtTime(space.closeTime)}` : undefined} />
           <FormField label="Fecha" className="max-w-xs">
             {(p) => <Input {...p} type="date" min={today()} value={date} onChange={(e) => { setDate(e.target.value); setSlot('') }} />}
@@ -149,7 +149,7 @@ export default function ReservePage() {
           </Card>
         )}
 
-        <Card>
+        <Card data-upecito="detalles">
           <CardHeading title="3. Detalles de la actividad" />
           <form onSubmit={form.handleSubmit((v) => reserve.mutate(v))} className="grid gap-5 sm:grid-cols-2" noValidate>
             <FormField label="Propósito de la actividad" required error={errors.purpose?.message}>
