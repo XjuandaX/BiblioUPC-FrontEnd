@@ -11,13 +11,13 @@ const find = (id: string) => {
 }
 
 export const usersService: IUsersService = {
-  async list() {
+  async list(options) {
     await delay()
-    return clone(db.users)
+    return clone(db.users.filter((u) => !options?.role || u.role === options.role))
   },
   async listPage(query) {
     await delay(200)
-    return clone(paginate(db.users.filter((u) => matches(query.search, u.name, u.email)), query))
+    return clone(paginate(db.users.filter((u) => (!query.role || u.role === query.role) && matches(query.search, u.name, u.email)), query))
   },
   async setActive(userId, active) {
     await delay()

@@ -15,6 +15,10 @@ interface ModalProps {
 /** Diálogo modal basado en <dialog>: foco, tecla Esc y fondo inerte los gestiona el navegador. */
 export function Modal({ open, title, description, onClose, children, footer, size = 'md' }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  // `close()` dispara el evento `close` un instante después. Si este diálogo se cerró porque la página abrió otro
+  // (del detalle a "Registrar entrega"), ese evento tardío no debe llamar a `onClose` y cerrar también el nuevo.
+  const isOpen = useRef(open)
+  isOpen.current = open
 
   useEffect(() => {
     const d = ref.current
@@ -26,7 +30,7 @@ export function Modal({ open, title, description, onClose, children, footer, siz
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={() => isOpen.current && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       className={cn(
         'm-auto w-[calc(100%-2rem)] rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-ink/50 backdrop:backdrop-blur-[2px]',

@@ -18,13 +18,3 @@ export const socialLinks = [
 export type SocialNetwork = (typeof socialLinks)[number]['id']
 
 export type ExternalLinkKey = keyof typeof externalLinks
-
-/**
- * Búsqueda en el OPAC de Koha (ruta estándar `/cgi-bin/koha/opac-search.pl`) en el servidor de `base`
- * (la URL que entrega el backend o, si no la hay, la configurada aquí).
- */
-export const kohaSearchUrl = (query: string, base: string = externalLinks.koha) => {
-  const url = new URL('/cgi-bin/koha/opac-search.pl', base)
-  if (query.trim()) url.searchParams.set('q', query.trim())
-  return url.toString()
-}

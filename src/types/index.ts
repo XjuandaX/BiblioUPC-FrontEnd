@@ -509,6 +509,8 @@ export interface TabletLoan {
   return?: { at: string; by: string; condition: ReturnCondition; accessories: string[]; notes?: string }
   /** Se avisó al usuario y al responsable del vencimiento. */
   overdueNotified?: boolean
+  /** Novedades registradas en el préstamo (bandeja del personal). */
+  incidents?: { type: IncidentTypeCode; typeLabel: string; description: string }[]
 }
 
 /** Tipo de novedad de un préstamo (`incident_type` del backend). */

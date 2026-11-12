@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { useQueries } from '@tanstack/react-query'
 import type { ReturnCondition, TabletLoan } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, DashboardCard } from '@/components/ui/Card'
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Segmented } from '@/components/ui/Segmented'
 import { ListToolbar } from '@/components/ui/ListToolbar'
-import { Pagination, usePagination } from '@/components/ui/Pagination'
+import { Pagination } from '@/components/ui/Pagination'
 import { DataTable } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
@@ -15,11 +16,23 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
+import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
+import type { LoanPageQuery } from '@/services/contracts'
 import { fmtDateTime, fmtShort, fmtTime } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
 type Tab = 'todos' | 'entregar' | 'prestadas' | 'vencidos' | 'historial'
+/** Lo que cada pestaña le pide al servidor. «Vencidos e incidencias» son los préstamos con alguna novedad registrada. */
+const TABS: { value: Tab; label: string; filter: Pick<LoanPageQuery, 'status' | 'hasIncident'> }[] = [
+  { value: 'todos', label: 'Todos', filter: {} },
+  { value: 'entregar', label: 'Por entregar', filter: { status: ['Reservada'] } },
+  { value: 'prestadas', label: 'En préstamo', filter: { status: ['Entregada'] } },
+  { value: 'vencidos', label: 'Vencidos e incidencias', filter: { hasIncident: true } },
+  { value: 'historial', label: 'Historial', filter: { status: ['Devuelta', 'Cancelada'] } },
+]
+const filterOf = (tab: Tab) => TABS.find((t) => t.value === tab)!.filter
+const REFRESH = 60000
 type Dialog = { type: 'entrega' | 'devolucion' | 'detalle'; loan: TabletLoan } | null
 
 const overdueText = (l: TabletLoan) => {
@@ -44,7 +57,15 @@ export default function LoansAdminPage() {
   const [returnCondition, setReturnCondition] = useState<ReturnCondition>('Buen estado')
   const [returned, setReturned] = useState<string[]>([])
 
-  const loans = useQuery({ queryKey: qk.loans(), queryFn: () => services.tablets.listLoans(), refetchInterval: 60000 })
+  // La tabla pagina, busca y filtra en el servidor; los contadores de cada pestaña piden solo el total (una fila).
+  const pg = useServerPage('loans', (q) => services.tablets.listLoansPage({ ...q, ...filterOf(tab) }), text, { filter: tab, refetchInterval: REFRESH })
+  const countOf = (filter: Pick<LoanPageQuery, 'status' | 'hasIncident'>, search?: string) => services.tablets.listLoansPage({ page: 1, pageSize: 1, search, ...filter }).then((p) => p.count)
+  const tabCounts = useQueries({
+    queries: TABS.map((t) => ({ queryKey: [...qk.loans(), 'count', t.value, pg.term], queryFn: () => countOf(t.filter, pg.term || undefined), refetchInterval: REFRESH })),
+  })
+  const count = (t: Tab) => tabCounts[TABS.findIndex((x) => x.value === t)].data
+  const overdueQuery = useQuery({ queryKey: [...qk.loans(), 'count', 'overdue'], queryFn: () => countOf({ status: ['Vencida'] }), refetchInterval: REFRESH })
+  const overdue = overdueQuery.data ?? 0
   const tablets = useQuery({ queryKey: qk.tablets, queryFn: () => services.tablets.list() })
 
   const done = { invalidate: ['loans', 'tablets', 'requests'], onSuccess: () => setDialog(null) }
@@ -79,22 +100,6 @@ export default function LoansAdminPage() {
     setAccessories(tablets.data?.find((t) => t.id === id)?.accessories ?? [])
   }
 
-  const all = loans.data ?? []
-  const groups = useMemo(() => {
-    const q = text.trim().toLowerCase()
-    const match = (l: TabletLoan) => !q || `${l.id} ${l.userName} ${l.tabletCode ?? ''}`.toLowerCase().includes(q)
-    const withIssue = (l: TabletLoan) => l.status === 'Devuelta' && l.return?.condition === 'Con novedad'
-    return {
-      todos: all.filter(match),
-      entregar: all.filter((l) => l.status === 'Reservada' && match(l)),
-      prestadas: all.filter((l) => l.status === 'Entregada' && match(l)),
-      vencidos: all.filter((l) => (l.status === 'Vencida' || withIssue(l)) && match(l)),
-      historial: all.filter((l) => ['Devuelta', 'Cancelada'].includes(l.status) && match(l)),
-    }
-  }, [all, text])
-  const overdue = all.filter((l) => l.status === 'Vencida').length
-  const pg = usePagination(groups[tab], `${tab}|${text}`)
-
   const actions = (l: TabletLoan) => (
     <div className="flex flex-wrap gap-1.5">
       {l.status === 'Reservada' && <Button icon="check" onClick={() => openDialog('entrega', l)}>Registrar entrega</Button>}
@@ -125,8 +130,8 @@ export default function LoansAdminPage() {
       )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <DashboardCard label="Por entregar" value={groups.entregar.length} icon="clock" tone="cyan" />
-        <DashboardCard label="En préstamo" value={groups.prestadas.length} icon="tablet" tone="violet" />
+        <DashboardCard label="Por entregar" value={count('entregar') ?? '—'} icon="clock" tone="cyan" />
+        <DashboardCard label="En préstamo" value={count('prestadas') ?? '—'} icon="tablet" tone="violet" />
         <DashboardCard label="Vencidos" value={overdue} icon="alert-triangle" tone="orange" />
         <DashboardCard label="Disponibles hoy" value={freeTablets.length} icon="check-circle" tone="brand" />
       </div>
@@ -138,24 +143,18 @@ export default function LoansAdminPage() {
             value={tab}
             onChange={setTab}
             className="justify-center"
-            options={[
-              { value: 'todos', label: 'Todos', count: groups.todos.length },
-              { value: 'entregar', label: 'Por entregar', count: groups.entregar.length },
-              { value: 'prestadas', label: 'En préstamo', count: groups.prestadas.length },
-              { value: 'vencidos', label: 'Vencidos e incidencias', count: groups.vencidos.length },
-              { value: 'historial', label: 'Historial', count: groups.historial.length },
-            ]}
+            options={TABS.map((t) => ({ value: t.value, label: t.label, count: count(t.value) }))}
           />
         </ListToolbar>
 
-        <QueryBoundary query={loans}>
+        <QueryBoundary query={pg.query}>
           {() =>
-            groups[tab].length === 0 ? (
+            pg.rows.length === 0 ? (
               <EmptyState icon="tablet" title="Sin resultados" description={tab === 'vencidos' ? 'No hay préstamos vencidos ni novedades.' : 'No hay préstamos en esta vista.'} />
             ) : (<>
               <DataTable
                 caption="Préstamos de tablets"
-                rows={pg.slice}
+                rows={pg.rows}
                 rowKey={(l) => l.id}
                 onRowClick={(l) => openDialog('detalle', l)}
                 columns={[
@@ -167,8 +166,9 @@ export default function LoansAdminPage() {
                     cell: (l) =>
                       tab === 'vencidos' ? (
                         <div className="space-y-1">
-                          {l.status === 'Vencida' && <p className="text-sm font-bold text-red-700">{overdueText(l)}</p>}
-                          {l.return?.condition === 'Con novedad' && <p className="text-sm"><StatusBadge status="Con novedad" tone="amber" /> {l.return.notes}</p>}
+                          {l.status === 'Vencida' ? <p className="text-sm font-bold text-red-700">{overdueText(l)}</p> : <StatusBadge status={l.status} />}
+                          {l.incidents?.filter((i) => l.status !== 'Vencida' || i.type !== 'OVERDUE').map((i, n) => <p key={n} className="text-sm"><span className="font-semibold">{i.typeLabel}.</span> {i.description}</p>)}
+                          {!l.incidents?.length && l.return?.condition === 'Con novedad' && <p className="text-sm"><StatusBadge status="Con novedad" tone="amber" /> {l.return.notes}</p>}
                         </div>
                       ) : tab === 'historial' ? (
                         <div className="space-y-1">

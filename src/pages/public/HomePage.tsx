@@ -1,5 +1,4 @@
-import { useState, type FormEvent } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { QueryBoundary } from '@/components/ui/States'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
@@ -8,53 +7,7 @@ import { externalLinks } from '@/config/externalLinks'
 import { qk, useQuery } from '@/hooks/useData'
 import { useKoha } from '@/hooks/useKoha'
 import { services } from '@/services'
-import { cn } from '@/utils/misc'
 import { fmt, fmtTime, today } from '@/utils/dates'
-
-type SearchMode = 'general' | 'bases' | 'catalogo' | 'repositorio'
-const modes: { key: SearchMode; label: string }[] = [
-  { key: 'general', label: 'Búsqueda general' },
-  { key: 'bases', label: 'Bases de datos' },
-  { key: 'catalogo', label: 'Catálogo bibliográfico' },
-  { key: 'repositorio', label: 'Repositorio digital' },
-]
-
-function HeroSearch() {
-  const [mode, setMode] = useState<SearchMode>('general')
-  const [q, setQ] = useState('')
-  const navigate = useNavigate()
-  const koha = useKoha()
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (mode === 'catalogo') window.location.href = koha.searchUrl(q)
-    else if (mode === 'repositorio') window.location.href = externalLinks.repository
-    else navigate(q.trim() ? `/recursos?q=${encodeURIComponent(q.trim())}` : '/recursos')
-  }
-
-  return (
-    <form onSubmit={submit} className="rounded-2xl border border-line/70 bg-white p-4 shadow-sm" role="search">
-      <div className="mb-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Dónde buscar">
-        {modes.map((m) => (
-          <button key={m.key} type="button" role="radio" aria-checked={mode === m.key} onClick={() => setMode(m.key)} className={cn('rounded-full px-3 py-1 text-xs font-bold', mode === m.key ? 'bg-brand-700 text-white' : 'text-ink-soft hover:bg-tint')}>
-            {m.label}
-          </button>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <label className="flex flex-1 items-center gap-2 rounded-xl bg-tint px-3">
-          <Icon name="search" className="text-ink-soft" />
-          <span className="sr-only">Buscar</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca libros, artículos, tesis, revistas académicas…" className="h-11 w-full bg-transparent text-sm focus:outline-none" />
-        </label>
-        <Button type="submit">Buscar</Button>
-      </div>
-      <p className="mt-2 text-xs text-ink-soft">
-        {mode === 'catalogo' ? (koha.available ? 'Serás dirigido al catálogo Koha (OPAC) de la Universidad.' : koha.message ?? 'El catálogo en línea (OPAC) no está disponible temporalmente.') : mode === 'repositorio' ? 'Serás dirigido al repositorio institucional.' : 'Consejo: puedes buscar por autor, título, ISBN o palabra clave.'}
-      </p>
-    </form>
-  )
-}
 
 const resourceCards = [
   { name: 'Catálogo bibliográfico', tag: 'Catálogo Koha OPAC', desc: 'Consulta el material bibliográfico de la Biblioteca: libros físicos, revistas y más.', cta: 'Consultar catálogo', href: externalLinks.koha, koha: true, icon: 'search', primary: true },
@@ -94,7 +47,6 @@ export default function HomePage() {
             <Button href="#servicios" iconRight="chevron-down">Explorar servicios</Button>
             <Button to="/recursos" variant="outline" icon="library">Ver recursos</Button>
           </div>
-          <div className="mt-8"><HeroSearch /></div>
         </div>
         <img
           src="/hero.jpg"

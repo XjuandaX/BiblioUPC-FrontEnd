@@ -6,6 +6,7 @@ import { clone, delay, nextId } from '@/utils/misc'
 import { parseISO } from 'date-fns'
 import { db, pushRequest, syncRequest } from './db'
 import { notify } from './notify'
+import { matches, paginate } from './paginate'
 
 /** Préstamos que ocupan un equipo: reservados, entregados o vencidos sin devolver. */
 const HOLDING = ['Reservada', 'Entregada', 'Vencida']
@@ -42,6 +43,9 @@ function reviewOverdue() {
     }
   }
 }
+
+/** En la demostración un préstamo tiene novedad si venció o se devolvió con novedad (ver `listIncidents`). */
+const hasIncident = (l: TabletLoan) => l.status === 'Vencida' || !!l.overdueNotified || l.return?.condition === 'Con novedad'
 
 export const tabletsService: ITabletsService = {
   async list() {
@@ -100,6 +104,15 @@ export const tabletsService: ITabletsService = {
         .filter((l) => !filter?.userId || l.userId === filter.userId)
         .sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`)),
     )
+  },
+
+  async listLoansPage(query) {
+    await delay(200)
+    reviewOverdue()
+    const rows = db.loans
+      .filter((l) => (!query.status?.length || query.status.includes(l.status)) && (query.hasIncident === undefined || hasIncident(l) === query.hasIncident) && matches(query.search, l.id, l.userName, l.tabletCode))
+      .sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`))
+    return clone(paginate(rows, query))
   },
 
   async cancelLoan(id) {

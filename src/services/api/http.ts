@@ -209,8 +209,8 @@ export const http = {
   },
 
   /** Una sola página de un listado de DRF: las tablas de 10 paginan y buscan en el servidor. */
-  async page<T>(path: string, q: { page: number; pageSize: number; search?: string }): Promise<{ items: T[]; count: number }> {
-    const res = await http.get<{ count: number; results: T[] }>(path, { query: { page: q.page, page_size: q.pageSize, search: q.search || undefined } })
+  async page<T>(path: string, q: { page: number; pageSize: number; search?: string }, filters?: Options['query']): Promise<{ items: T[]; count: number }> {
+    const res = await http.get<{ count: number; results: T[] }>(path, { query: { ...filters, page: q.page, page_size: q.pageSize, search: q.search || undefined } })
     return { items: res.results, count: res.count }
   },
 
