@@ -36,7 +36,7 @@ interface BackendLoan {
   requester_email?: string
   delivery?: BackendRecord | null
   return_record?: BackendRecord | null
-  incidents?: { incident_type: string }[]
+  incidents?: { incident_type: IncidentTypeCode; incident_type_display: string; description: string }[]
 }
 
 const STATUS_FROM_BACKEND: Record<BackendTablet['operational_status'], TabletStatus> = {
@@ -61,6 +61,9 @@ const LOAN_STATUS: Record<string, LoanStatus> = {
   CANCELLED: 'Cancelada',
   REJECTED: 'Cancelada',
 }
+
+/** Estados del backend que corresponden a los del portal (`status=PENDING,APPROVED`). */
+const backendStatuses = (status: LoanStatus[]) => Object.keys(LOAN_STATUS).filter((code) => status.includes(LOAN_STATUS[code]))
 
 const CONDITION_LABEL = { GOOD: 'Buen estado', MINOR_ISSUES: 'Con novedades menores', DAMAGED: 'Dañada' }
 const conditionToBackend = (text: string) => (/da[ñn]/i.test(text) ? 'DAMAGED' : /buen/i.test(text) && !/novedad/i.test(text) ? 'GOOD' : 'MINOR_ISSUES')
@@ -98,6 +101,7 @@ const toLoan = (l: BackendLoan): TabletLoan => ({
       }
     : undefined,
   overdueNotified: l.incidents?.some((i) => i.incident_type === 'OVERDUE'),
+  incidents: l.incidents?.map((i) => ({ type: i.incident_type, typeLabel: i.incident_type_display, description: i.description })),
 })
 
 const loanPk = (id: string) => numId(id)
@@ -129,8 +133,9 @@ const toIncident = (i: BackendIncident): TabletIncident => ({
 
 export const tabletsService: ITabletsService = {
   async list() {
-    const [tablets, loans] = await Promise.all([http.all<BackendTablet>('/tablets/manage/'), http.all<BackendLoan>('/tablets/manage/loans/')])
-    const lent = new Set(loans.filter((l) => (l.status === 'IN_PROGRESS' || l.status === 'OVERDUE') && l.tablet).map((l) => l.tablet as string))
+    // "Prestada" se deduce de los préstamos entregados sin devolver: solo se piden esos.
+    const [tablets, loans] = await Promise.all([http.all<BackendTablet>('/tablets/manage/'), http.all<BackendLoan>('/tablets/manage/loans/', { status: 'IN_PROGRESS,OVERDUE' })])
+    const lent = new Set(loans.filter((l) => l.tablet).map((l) => l.tablet as string))
     return tablets.map((t) => toTablet(t, lent))
   },
 
@@ -166,6 +171,14 @@ export const tabletsService: ITabletsService = {
     const mine = !!filter?.userId
     const list = await http.all<BackendLoan>(mine ? '/tablets/loans/' : '/tablets/manage/loans/')
     return list.map(toLoan).sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`))
+  },
+
+  async listLoansPage({ status, hasIncident, ...query }) {
+    const { items, count } = await http.page<BackendLoan>('/tablets/manage/loans/', query, {
+      status: status?.length ? backendStatuses(status).join(',') : undefined,
+      has_incident: hasIncident === undefined ? undefined : String(hasIncident),
+    })
+    return { items: items.map(toLoan), count }
   },
 
   async cancelLoan(id, reason) {

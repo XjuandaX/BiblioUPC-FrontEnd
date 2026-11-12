@@ -16,13 +16,13 @@ interface BackendUserRole {
 }
 
 export const usersService: IUsersService = {
-  async list() {
-    const users = await http.all<BackendUser>('/users/')
+  async list(options) {
+    const users = await http.all<BackendUser>('/users/', { role: options?.role })
     return users.map((u) => toUser(u))
   },
 
-  async listPage(query) {
-    const { items, count } = await http.page<BackendUser>('/users/', query)
+  async listPage({ role, ...query }) {
+    const { items, count } = await http.page<BackendUser>('/users/', query, { role })
     return { items: items.map((u) => toUser(u)), count }
   },
 

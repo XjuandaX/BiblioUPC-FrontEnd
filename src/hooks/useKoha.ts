@@ -1,4 +1,4 @@
-import { externalLinks, kohaSearchUrl } from '@/config/externalLinks'
+import { externalLinks } from '@/config/externalLinks'
 import { services } from '@/services'
 import { qk, useQuery } from './useData'
 
@@ -11,7 +11,6 @@ export function useKoha() {
   const url = query.data?.url || externalLinks.koha
   return {
     url,
-    searchUrl: (q: string) => kohaSearchUrl(q, url),
     checking: query.isLoading || query.isFetching,
     /** false solo cuando el backend confirma que el catálogo no responde. */
     available: query.data?.available ?? true,

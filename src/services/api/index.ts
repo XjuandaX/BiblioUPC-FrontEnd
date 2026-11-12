@@ -3,7 +3,7 @@ import { mockImplementation } from '../mock'
 import { advisoryService } from './advisoryService'
 import { authService } from './authService'
 import { contentService } from './contentService'
-import { withAdvisoryFallback, withTabletsFallback, withUsersFallback } from './fallback'
+import { withAdvisoryFallback, withTabletsFallback } from './fallback'
 import { notificationsService } from './notificationsService'
 import { requestsService } from './requestsService'
 import { settingsService } from './settingsService'
@@ -22,7 +22,7 @@ import { usersService } from './usersService'
 export const apiImplementation: Services = {
   ...mockImplementation,
   auth: authService,
-  users: withUsersFallback(usersService),
+  users: usersService,
   content: contentService,
   training: trainingService,
   settings: settingsService,

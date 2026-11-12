@@ -26,7 +26,6 @@ export const upecitoTours: Record<string, Tour> = {
     id: 'inicio',
     steps: [
       { text: '¡Hola! Soy Upecito, la mascota de la UPC. Te ayudo a moverte por BiblioUPC, el portal de la Biblioteca.', expression: 'feliz', pose: 'saludo' },
-      { text: 'Con el buscador de arriba encuentras libros, artículos, tesis y revistas. Primero elige dónde buscar y luego escribe lo que necesitas.', expression: 'pensando', pose: 'senala' },
       { text: 'Más abajo están los servicios, los recursos y las próximas actividades. Toca cualquiera para ver los detalles.', expression: 'feliz' },
       { audience: 'visitante', text: 'Para reservar espacios, pedir tablets o agendar asesorías, inicia sesión con tu cuenta institucional.', expression: 'pensando' },
       { audience: 'usuario', text: 'Tus solicitudes, reservas y notificaciones están en Mi espacio, en el menú de arriba.', expression: 'pensando' },
@@ -46,7 +45,7 @@ export const upecitoTours: Record<string, Tour> = {
     steps: [
       { text: 'Aquí reunimos los recursos académicos de la Universidad en un solo lugar.', expression: 'feliz', pose: 'saludo' },
       { text: 'En el catálogo Koha buscas los libros de la Biblioteca. En el Repositorio Institucional están los trabajos de grado y la producción académica de la UPC.', expression: 'pensando', pose: 'senala' },
-      { text: 'Más abajo están las bases de datos. Usa su buscador para encontrar una por nombre.', expression: 'guino' },
+      { text: 'Más abajo están las bases de datos y los demás recursos de la Biblioteca, agrupados por categoría.', expression: 'guino' },
     ],
   },
   '/actividades': {

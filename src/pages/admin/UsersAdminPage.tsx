@@ -44,7 +44,8 @@ export default function UsersAdminPage() {
 
 /**
  * Listado de usuarios (de a 10), cambio de rol de los trabajadores y activación de cuentas (HU-07).
- * El servidor pagina y busca; el backend no filtra por rol, así que ese filtro y las tarjetas usan la lista completa.
+ * El servidor pagina, busca y filtra por rol (`?role=<code>`). «Sin rol» no es un rol del backend: ese filtro
+ * y las tarjetas de conteo usan la lista completa.
  */
 function UsersSection() {
   const { user: me } = useAuth()
@@ -54,9 +55,9 @@ function UsersSection() {
   const [position, setPosition] = useState<StaffPosition>('ninguno')
   const [toToggle, setToToggle] = useState<User | null>(null)
 
-  const query = useQuery({ queryKey: [...qk.users, 'registered'], queryFn: () => services.users.list({ registeredOnly: true }) })
-  const byServer = roleFilter === 'todos'
-  const server = useServerPage('users', (q) => services.users.listPage(q), text, byServer)
+  const query = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
+  const byServer = roleFilter !== 'ninguno'
+  const server = useServerPage('users', (q) => services.users.listPage({ ...q, role: roleFilter === 'todos' || roleFilter === 'ninguno' ? undefined : roleFilter }), text, { enabled: byServer, filter: roleFilter })
   const setActive = useAction((u: User) => services.users.setActive(u.id, !u.active), {
     success: (u) => (u.active ? 'Cuenta activada.' : 'Cuenta desactivada.'),
     invalidate: ['users'],
@@ -68,11 +69,11 @@ function UsersSection() {
     return services.users.setRole(v.id, p.role, p.areas)
   }, { success: 'Rol actualizado.', invalidate: ['users'], onSuccess: () => setSelected(null) })
 
-  const byRole = useMemo(
-    () => (query.data ?? []).filter((u) => positionOf(u) === roleFilter && (!text || `${u.name} ${u.email}`.toLowerCase().includes(text.toLowerCase()))),
-    [query.data, text, roleFilter],
+  const withoutRole = useMemo(
+    () => (query.data ?? []).filter((u) => positionOf(u) === 'ninguno' && (!text || `${u.name} ${u.email}`.toLowerCase().includes(text.toLowerCase()))),
+    [query.data, text],
   )
-  const local = usePagination(byRole, `${text}|${roleFilter}`)
+  const local = usePagination(withoutRole, `${text}|${roleFilter}`)
   const all = query.data ?? []
   const pg = byServer ? server : { ...local, rows: local.slice }
   const open = (u: User) => { setSelected(u); setPosition(positionOf(u)) }

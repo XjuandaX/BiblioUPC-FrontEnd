@@ -46,6 +46,7 @@ import type {
   TabletLoan,
   TabletIncident,
   IncidentTypeCode,
+  LoanStatus,
   ReturnCondition,
   TrainingLine,
   TrainingRequest,
@@ -77,11 +78,14 @@ export interface Page<T> {
   count: number
 }
 
+/** Roles del personal: el servidor filtra los usuarios por ellos (`GET /users/?role=<code>`). */
+export type StaffRole = Extract<Role, 'administrador' | 'facilitador' | 'gestor_espacios'>
+
 export interface IUsersService {
-  /** `registeredOnly`: solo las cuentas reales, sin los usuarios de muestra que completan los selectores. */
-  list(options?: { registeredOnly?: boolean }): Promise<User[]>
-  /** HU-07: búsqueda en el servidor por correo, identificación, nombres o apellidos. */
-  listPage(query: PageQuery): Promise<Page<User>>
+  /** Todos los usuarios o, con `role`, solo quienes tienen ese rol del personal. */
+  list(options?: { role?: StaffRole }): Promise<User[]>
+  /** HU-07: búsqueda en el servidor por correo, identificación, nombres o apellidos, y filtro por rol. */
+  listPage(query: PageQuery & { role?: StaffRole }): Promise<Page<User>>
   /** HU-07: activa o desactiva una cuenta. La cuenta desactivada no puede iniciar sesión. */
   setActive(userId: string, active: boolean): Promise<User>
   /** Solicitudes de cuenta de docentes y administrativos. */
@@ -94,7 +98,7 @@ export interface IUsersService {
 
 export interface IContentService {
   listServices(): Promise<ServiceInfo[]>
-  /** Recursos académicos publicados (HU-03); el filtro por texto lo hace la página. */
+  /** Recursos académicos publicados (HU-03), con su categoría. */
   listResources(): Promise<ResourceResult[]>
   /** Gestión de recursos académicos (permiso `portal.manage_resources`). */
   listResourceCategories(): Promise<ResourceCategory[]>
@@ -232,6 +236,13 @@ export interface INotificationsService {
   markAllRead(userId: string): Promise<void>
 }
 
+export interface LoanPageQuery extends PageQuery {
+  /** Estados que se incluyen (todos si se omite). */
+  status?: LoanStatus[]
+  /** true = solo préstamos con novedades (vencimiento, daño, accesorio faltante, devolución tardía…). */
+  hasIncident?: boolean
+}
+
 export interface ITabletsService {
   list(): Promise<Tablet[]>
   save(tablet: Partial<Tablet> & Pick<Tablet, 'code'>): Promise<Tablet>
@@ -241,6 +252,8 @@ export interface ITabletsService {
   requestLoan(userId: string, payload: { date: string; start: string; end: string }): Promise<TabletLoan>
   /** Lista los préstamos y, al consultarlos, revisa cuáles están vencidos y avisa (HU-24). */
   listLoans(filter?: { userId?: string }): Promise<TabletLoan[]>
+  /** HU-23: bandeja del personal; el servidor pagina, busca (radicado, usuario o código de tablet) y filtra. */
+  listLoansPage(query: LoanPageQuery): Promise<Page<TabletLoan>>
   /** El solicitante cancela su préstamo antes de la franja. */
   cancelLoan(id: string, reason?: string): Promise<TabletLoan>
   /** El personal cancela un préstamo reservado (motivo obligatorio). */

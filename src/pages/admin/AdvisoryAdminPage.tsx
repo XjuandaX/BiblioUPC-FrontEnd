@@ -49,8 +49,9 @@ export default function AdvisoryAdminPage() {
   const [week, setWeek] = useState(mondayOf(today()))
 
   const topics = useQuery({ queryKey: qk.topics(false), queryFn: () => services.advisory.listTopics() })
-  const users = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
-  const facilitators = users.data?.filter((u) => u.role === 'facilitador' && u.areas.includes('asesorias')) ?? []
+  // El backend solo acepta como facilitador de una jornada a quien tiene ese rol: el servidor entrega esa lista.
+  const users = useQuery({ queryKey: [...qk.users, 'facilitador'], queryFn: () => services.users.list({ role: 'facilitador' }) })
+  const facilitators = users.data ?? []
   useEffect(() => { if (!previewId && topics.data?.length) setPreviewId(topics.data[0].id) }, [topics.data, previewId])
 
   // Calendario combinado: franjas de TODOS los temas activos en la semana mostrada.

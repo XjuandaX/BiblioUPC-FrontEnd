@@ -326,7 +326,7 @@ services                                          services/index.ts
 
 - **Contratos** (`services/contracts/index.ts`): 11 interfaces agrupadas en `Services` — auth, users, content, requests, training, advisory, spaces, notifications, tablets, statistics y settings. Las páginas solo conocen estas interfaces; por eso **no cambian** al pasar de mock a API.
 - **Modo mixto** (`services/api/index.ts`): parte de la implementación mock y reemplaza los 10 servicios que el backend ya expone. Notificaciones y actividades siguen con datos de ejemplo.
-- **Datos de muestra en gestión** (`services/api/fallback.ts`): mientras el backend no tenga usuarios, temas de asesoría o tablets, esas listas se completan en memoria. Cuando llegan datos reales, no interviene.
+- **Datos de muestra en gestión** (`services/api/fallback.ts`): mientras el backend no tenga temas de asesoría, tablets o préstamos, esas listas se completan en memoria (los usuarios siempre son los reales). Cuando llegan datos reales, no interviene.
 - **Cliente HTTP** (`services/api/http.ts`): guarda los tokens JWT (`biblioteca.tokens` en `localStorage`), renueva el token, traduce los errores a mensajes en español con nombres de campo amigables (`ApiError`) y maneja la paginación.
 - **Tipos** (`types/index.ts`): todos los modelos (`User`, `ServiceRequest`, `TrainingRequest`, `Appointment`, `Space`, `Reservation`, `Tablet`, `TabletLoan`, `ContentItem`, `StatsReport`, `GeneralSettings`, `AppNotification`…) y las uniones de estado (`RequestStatus`, `LoanStatus`, `TabletStatus`…).
 
