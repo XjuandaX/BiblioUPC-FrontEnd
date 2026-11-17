@@ -76,7 +76,6 @@ export const managementNav: NavGroup[] = [
   {
     title: 'Administración',
     items: [
-      { label: 'Contenidos', to: '/admin/contenidos', icon: 'file-text', roles: adminRoles },
       { label: 'Recursos académicos', to: '/admin/recursos', icon: 'database', roles: adminRoles },
       { label: 'Usuarios y permisos', to: '/admin/usuarios', icon: 'users', roles: adminRoles },
       { label: 'Líneas de formación', to: '/admin/lineas-formacion', icon: 'book-open', roles: adminRoles },
