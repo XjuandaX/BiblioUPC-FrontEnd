@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { ManagementLayout } from '@/components/layout/ManagementLayout'
 import { ProtectedRoute } from './ProtectedRoute'
@@ -38,7 +38,6 @@ import LoansAdminPage from '@/pages/library/LoansAdminPage'
 import TabletIncidentsPage from '@/pages/library/TabletIncidentsPage'
 import TabletRequestPage from '@/pages/user/TabletRequestPage'
 
-import ContentsAdminPage from '@/pages/admin/ContentsAdminPage'
 import ResourcesAdminPage from '@/pages/admin/ResourcesAdminPage'
 import UsersAdminPage from '@/pages/admin/UsersAdminPage'
 import TrainingLinesAdminPage from '@/pages/admin/TrainingLinesAdminPage'
@@ -128,7 +127,7 @@ export const router = createBrowserRouter([
           {
             element: <ProtectedRoute roles={adminRoles} />,
             children: [
-              { path: 'admin/contenidos', element: <ContentsAdminPage /> },
+              { path: 'admin/contenidos', element: <Navigate to="/admin/recursos" replace /> },
               { path: 'admin/recursos', element: <ResourcesAdminPage /> },
               { path: 'admin/usuarios', element: <UsersAdminPage /> },
               { path: 'admin/lineas-formacion', element: <TrainingLinesAdminPage /> },

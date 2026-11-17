@@ -4,20 +4,10 @@ import { externalLinks, socialLinks, type SocialNetwork } from '@/config/externa
 
 const columns = [
   {
-    title: 'Servicios',
-    links: [
-      { label: 'Capacitaciones', to: '/capacitaciones' },
-      { label: 'Asesorías especializadas', to: '/asesorias' },
-      { label: 'Reserva de espacios', to: '/espacios' },
-      { label: 'Préstamo de tablets', to: '/tablets' },
-    ],
-  },
-  {
     title: 'Recursos digitales',
     links: [
       { label: 'Catálogo en línea (OPAC)', href: externalLinks.koha },
       { label: 'Repositorio institucional', href: externalLinks.repository },
-      { label: 'Guía de autoarchivo', to: '/autoarchivo' },
       { label: 'Bases de datos y recursos', to: '/recursos' },
     ],
   },
@@ -80,16 +70,20 @@ export function SocialLinks({ className }: { className?: string }) {
 
 export function Footer() {
   return (
-    <footer className="mt-16 bg-brand-950 text-brand-100">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4">
+    <footer className="mt-12 bg-brand-950 text-brand-100">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 sm:py-10 md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
-          <div className="flex items-center gap-3 text-xl font-extrabold text-white"><span className="rounded-xl bg-white px-3 py-2"><LogoFull className="h-9" /></span> BiblioUPC</div>
-          <p className="mt-4 text-sm text-brand-200">
+          <div className="flex items-center gap-3 text-xl font-extrabold text-white">
+            <span className="rounded-xl bg-white px-3 py-2"><LogoFull className="h-9" /></span> BiblioUPC
+          </div>
+          <p className="mt-3 text-sm text-brand-200">
             Un solo lugar para acceder a los servicios de la Biblioteca de la Universidad Popular del Cesar.
           </p>
-          <p className="mt-4 text-xs text-brand-200/70">Datos de contacto: por definir con la Biblioteca.</p>
-          <div className="mt-5">
-            <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-brand-200">Síguenos</p>
+          <p className="mt-3 text-xs text-brand-200/90">
+            Sede Sabanas Diagonal 21 No. 29-56 Valledupar -Cesar- Colombia
+          </p>
+          <div className="mt-4">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-brand-200">Síguenos</p>
             <SocialLinks />
           </div>
         </div>
@@ -110,9 +104,9 @@ export function Footer() {
           </nav>
         ))}
       </div>
-      <div className="border-t border-white/10 px-4 py-5 text-center text-sm text-brand-200/90">
+      <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-brand-200/90">
         <p className="font-bold text-white">Universidad Popular del Cesar</p>
-        <p className="mt-1 text-xs text-brand-200">© 2026</p>
+        <p className="mt-1 text-brand-200">Sede Sabanas Diagonal 21 No. 29-56 Valledupar -Cesar- Colombia · © 2026</p>
       </div>
     </footer>
   )
