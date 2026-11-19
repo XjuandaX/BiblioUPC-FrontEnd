@@ -103,7 +103,7 @@ export default function SpacesAdminPage() {
             <FormField label="Descripción" required error={errors.description} hint={`${description.length}/${SPACE_DESCRIPTION_MAX} caracteres (mínimo ${SPACE_DESCRIPTION_MIN})`} className="sm:col-span-2">
               {(p) => <Textarea {...p} rows={3} maxLength={SPACE_DESCRIPTION_MAX} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} invalid={p['aria-invalid']} />}
             </FormField>
-            <FormField label="Capacidad máxima" required error={errors.capacity} hint="Personas">{(p) => <Input {...p} type="number" min={1} step={1} value={draft.capacity} onChange={(e) => setDraft({ ...draft, capacity: Number(e.target.value) })} invalid={p['aria-invalid']} />}</FormField>
+            <FormField label="Capacidad de referencia" required error={errors.capacity} hint="Personas. Es informativa: no limita las reservas.">{(p) => <Input {...p} type="number" min={1} step={1} value={draft.capacity} onChange={(e) => setDraft({ ...draft, capacity: Number(e.target.value) })} invalid={p['aria-invalid']} />}</FormField>
             <FormField label="Estado">{(p) => <Select {...p} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as SpaceStatus })}>{statuses.map((s) => <option key={s}>{s}</option>)}</Select>}</FormField>
             <FormField label="Apertura">{(p) => <Input {...p} type="time" value={draft.openTime} onChange={(e) => setDraft({ ...draft, openTime: e.target.value })} />}</FormField>
             <FormField label="Cierre" error={errors.hours}>{(p) => <Input {...p} type="time" value={draft.closeTime} onChange={(e) => setDraft({ ...draft, closeTime: e.target.value })} invalid={p['aria-invalid']} />}</FormField>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { EmailTemplate, GeneralSettings } from '@/types'
+import type { EmailTemplate, GeneralSettings, ServiceLimits } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -30,10 +30,25 @@ function validate(s: GeneralSettings) {
   s.openingHours.forEach((h) => {
     if (!h.closed && h.close <= h.open) errors.push(`${dayNames[h.day]}: la hora de cierre debe ser posterior a la de apertura.`)
   })
-  if (s.minHoursToRequest < 0) errors.push('El tiempo mínimo no puede ser negativo.')
+  if (!Number.isInteger(s.minNoticeDays) || s.minNoticeDays < 0) errors.push('La anticipación mínima debe ser un número entero de días, igual o mayor que 0.')
+  limitFields.forEach((f) => {
+    if (!Number.isInteger(s.limits[f.key]) || s.limits[f.key] < 1) errors.push(`${f.label}: debe ser un número entero mayor que 0.`)
+  })
+  if (s.limits.tabletLoanHours > s.limits.tabletMaxLoanHours) errors.push('La duración por defecto de un préstamo de tablet no puede superar la máxima.')
   if (!Number.isInteger(s.minHoursToCancel) || s.minHoursToCancel < 0) errors.push('El tiempo mínimo para cancelar debe ser un número entero de horas, igual o mayor que 0.')
   return [...new Set(errors)]
 }
+
+/** Valores que la administración puede cambiar (parámetros del backend). */
+const limitFields: { key: keyof ServiceLimits; label: string; unit: string; hint?: string }[] = [
+  { key: 'advisoryDurationMinutes', label: 'Duración de una asesoría', unit: 'minutos', hint: 'Si al aprobar no se indica la hora de fin.' },
+  { key: 'advisoryMaxGroup', label: 'Personas por asesoría', unit: 'personas', hint: 'Para grupos más grandes se pide una capacitación.' },
+  { key: 'tabletLoanHours', label: 'Préstamo de tablet por defecto', unit: 'horas' },
+  { key: 'tabletMaxLoanHours', label: 'Préstamo de tablet máximo', unit: 'horas' },
+  { key: 'tabletMaxDaysAhead', label: 'Anticipación máxima para una tablet', unit: 'días' },
+  { key: 'tabletPickupMinutes', label: 'Tiempo para recoger la tablet', unit: 'minutos', hint: 'Después el préstamo se cancela solo y se avisa por correo.' },
+  { key: 'attendanceQrHours', label: 'Vigencia del QR de asistencia', unit: 'horas', hint: 'Desde la hora de inicio de la sesión.' },
+]
 
 function Editor({ initial }: { initial: GeneralSettings }) {
   const [draft, setDraft] = useState(initial)
@@ -98,14 +113,25 @@ function Editor({ initial }: { initial: GeneralSettings }) {
       </div>
 
       <Card>
-        <CardHeading icon="bell" title="Tiempo mínimo" subtitle="Antelación exigida para solicitar un servicio y para cancelar una asesoría" />
+        <CardHeading icon="bell" title="Plazos" subtitle="Antelación para solicitar y para cancelar o reprogramar lo ya aprobado" />
         <div className="grid items-start gap-4 sm:grid-cols-2">
-          <FormField label="Anticipación mínima para solicitar (horas)" hint="Ej.: 24 = no se puede solicitar con menos de un día de antelación.">
-            {(f) => <Input {...f} type="number" min={0} value={draft.minHoursToRequest} onChange={(e) => set({ minHoursToRequest: Number(e.target.value) })} />}
+          <FormField label="Anticipación mínima para solicitar (días)" hint="Aplica a espacios, asesorías y capacitaciones. No aplica al personal que reserva un espacio a nombre de otra persona.">
+            {(f) => <Input {...f} type="number" min={0} step={1} value={draft.minNoticeDays} onChange={(e) => set({ minNoticeDays: Number(e.target.value) })} />}
           </FormField>
-          <FormField label="Tiempo mínimo para cancelar o reprogramar una asesoría (horas)" hint="Solo aplica a asesorías. Las reservas de espacios y los préstamos de tablets se pueden cancelar hasta la hora de inicio.">
+          <FormField label="Plazo para cancelar o reprogramar lo aprobado (horas antes)" hint="Espacios, asesorías y capacitaciones aprobadas. Lo pendiente se cancela en cualquier momento.">
             {(f) => <Input {...f} type="number" min={0} step={1} value={draft.minHoursToCancel} onChange={(e) => set({ minHoursToCancel: Number(e.target.value) })} />}
           </FormField>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeading icon="settings" title="Límites de los servicios" subtitle="Asesorías, préstamo de tablets y asistencia con QR" />
+        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {limitFields.map((l) => (
+            <FormField key={l.key} label={`${l.label} (${l.unit})`} hint={l.hint}>
+              {(f) => <Input {...f} type="number" min={1} step={1} value={draft.limits[l.key]} onChange={(e) => set({ limits: { ...draft.limits, [l.key]: Number(e.target.value) } })} />}
+            </FormField>
+          ))}
         </div>
       </Card>
 

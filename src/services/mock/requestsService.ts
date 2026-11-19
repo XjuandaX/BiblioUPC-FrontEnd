@@ -32,13 +32,13 @@ export const requestsService: IRequestsService = {
       proposal: training?.status === 'En revisión' && training.proposedDate ? { date: training.proposedDate, time: training.proposedTime ?? training.time } : undefined,
     }
   },
-  async cancel(id) {
+  async cancel(id, reason) {
     await delay()
     const r = db.requests.find((x) => x.id === id)
     if (!r) throw new Error('Solicitud no encontrada')
     // Asesorías y préstamos de tablets tienen sus propias reglas de cancelación.
     if (db.appointments.some((x) => x.id === id)) {
-      await advisoryService.cancelAppointment(id)
+      await advisoryService.cancelMine(id, reason)
       return clone(db.requests.find((x) => x.id === id)!)
     }
     if (db.loans.some((x) => x.id === id)) {

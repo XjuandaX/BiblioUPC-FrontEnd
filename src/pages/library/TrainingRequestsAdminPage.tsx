@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { RequestTimeline } from '@/components/domain/RequestTimeline'
+import { AttendanceQrModal } from '@/components/domain/AttendanceQrModal'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { daysFromToday, fmtDateTime, fmtShort, fmtTime } from '@/utils/dates'
@@ -34,6 +35,8 @@ const FILTERS: { value: RequestStatus; label: string }[] = [
 export default function TrainingRequestsAdminPage() {
   const [filter, setFilter] = useState<RequestStatus | 'Todas'>('Todas')
   const [dialog, setDialog] = useState<Dialog>(null)
+  /** `request_id` de la capacitación cuyo QR de asistencia se muestra (el radicado CP-<n> ya es ese número). */
+  const [qr, setQr] = useState<{ id: number; title: string } | null>(null)
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
   const [assigneeId, setAssigneeId] = useState('')
@@ -80,6 +83,7 @@ export default function TrainingRequestsAdminPage() {
             {(st === 'Pendiente' || st === 'En revisión') && <Button variant="dangerSoft" onClick={() => setDialog({ type: 'rechazar', req })}>Rechazar</Button>}
             {st === 'Pendiente' && <Button variant="soft" onClick={() => { setDate(req.date > daysFromToday(0) ? req.date : daysFromToday(1)); setTime(req.time); setDialog({ type: 'fecha', req }) }}>Proponer fecha</Button>}
             {(st === 'Pendiente' || st === 'Aprobada') && <Button variant="soft" onClick={() => { setAssigneeId(req.assigneeId ?? ''); setDialog({ type: 'asignar', req }) }}>{req.assignee ? 'Cambiar responsable' : 'Asignar responsable'}</Button>}
+            {(st === 'Aprobada' || st === 'Completada') && <Button variant="soft" icon="qr-code" onClick={() => { setDialog(null); setQr({ id: Number(req.id.replace(/\D+/g, '')), title: `${req.lineName} · ${req.requesterName}` }) }}>QR de asistencia</Button>}
             {st === 'Aprobada' && <Button variant="outline" onClick={() => { setResult(''); setParticipants(String(req.participants)); setDialog({ type: 'realizada', req }) }}>Registrar resultado</Button>}
             {(st === 'Pendiente' || st === 'En revisión' || st === 'Aprobada') && <Button variant="ghost" onClick={() => setDialog({ type: 'cancelar', req })}>Cancelar solicitud</Button>}
           </>
@@ -149,6 +153,7 @@ export default function TrainingRequestsAdminPage() {
           <FormField label="Resultado" required hint="Temas vistos, observaciones, compromisos…">{(p) => <Textarea {...p} value={result} onChange={(e) => setResult(e.target.value)} />}</FormField>
         </div>
       </Modal>
+      <AttendanceQrModal requestId={qr?.id ?? null} title={qr?.title} onClose={() => setQr(null)} />
     </>
   )
 }

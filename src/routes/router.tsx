@@ -25,6 +25,7 @@ import MyReservationsPage from '@/pages/user/MyReservationsPage'
 import NotificationsPage from '@/pages/user/NotificationsPage'
 import TrainingRequestPage from '@/pages/user/TrainingRequestPage'
 import ReservePage from '@/pages/user/ReservePage'
+import AttendancePage from '@/pages/user/AttendancePage'
 
 import FacilitatorDashboardPage from '@/pages/facilitator/FacilitatorDashboardPage'
 import FacilitatorAgendaPage from '@/pages/facilitator/FacilitatorAgendaPage'
@@ -85,6 +86,8 @@ export const router = createBrowserRouter([
               { path: 'tablet', element: <TabletRequestPage /> },
             ],
           },
+          // El QR de asistencia lleva aquí (?token=…): con la sesión iniciada, la asistencia se registra sola.
+          { path: 'asistencia', element: <AttendancePage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

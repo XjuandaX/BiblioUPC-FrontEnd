@@ -56,3 +56,16 @@ export const dayBlock = (id: DayBlockId) => DAY_BLOCKS.find((b) => b.id === id)!
 export const hasBlock = (dow: number, b: DayBlock) => officeBlocks(dow).some(([s]) => s === b.start)
 /** Horas de inicio (franjas de 1 h) que forman un bloque. */
 export const blockHours = (b: DayBlock) => ALL_ADVISORY_TIMES.filter((t) => t >= b.start && t < b.end)
+
+/**
+ * Horas que se pueden pedir para una asesoría (cada 30 minutos) en un día de la semana: la sesión de 1 hora debe
+ * terminar dentro del horario de oficina. Sin día elegido se usan las de lunes a viernes. El backend valida además
+ * la anticipación, los festivos y el horario vigente, y responde con el motivo si la hora no sirve.
+ */
+export const advisoryRequestTimes = (dow?: number): string[] =>
+  officeBlocks(dow === undefined || dow < 0 ? 1 : dow).flatMap(([s, e]) => {
+    const out: string[] = []
+    const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+    for (let m = toMin(s); m + 60 <= toMin(e); m += 30) out.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
+    return out
+  })

@@ -20,10 +20,10 @@ const readPhoto = (id: string) => {
   }
 }
 
-/** Perfil + roles del usuario autenticado. */
-async function fetchUser(): Promise<User> {
-  const [profile, access] = await Promise.all([http.get<BackendUser>('/me/'), http.get<Access>('/me/access/')])
-  const user = toUser(profile, access.roles, access.is_superuser, access.permissions)
+/** Perfil + roles del usuario autenticado. `profile` evita volver a pedir `/me/` cuando ya se tiene. */
+async function fetchUser(profile?: BackendUser): Promise<User> {
+  const [me, access] = await Promise.all([profile ?? http.get<BackendUser>('/me/'), http.get<Access>('/me/access/')])
+  const user = toUser(me, access.roles, access.is_superuser, access.permissions)
   // La API aún no guarda foto de perfil: se conserva en este navegador.
   const full = { ...user, photo: readPhoto(user.id) }
   // Los módulos que aún usan datos de ejemplo (espacios, asesorías…) necesitan conocer al usuario de la sesión.
@@ -85,34 +85,32 @@ export const authService: IAuthService = {
   },
 
   /**
-   * Registro de cuentas. El backend aún no tiene este endpoint: la propuesta (ver el documento de correcciones)
-   * es `POST /auth/register/` en multipart (por el carné), que deja toda cuenta pendiente hasta que el
-   * administrador la acepte.
+   * Registro de la comunidad (`POST /register/`, sin sesión). Solo se acepta el dominio @unicesar.edu.co; la cuenta
+   * queda activa y sin rol, y se registra la aceptación de la política de datos. Después se inicia sesión.
    */
   async register(p) {
-    const form = new FormData()
-    const fields: Record<string, string> = {
-      first_name: p.firstName.trim(),
-      last_name: p.lastName.trim(),
-      email: p.email.trim().toLowerCase(),
-      password: p.password,
-      user_type: USER_TYPE_TO_BACKEND[p.userType],
-      phone: p.phone.trim(),
-      terms_accepted: String(p.termsAccepted),
-      ...(p.userType === 'Estudiante' ? { department: p.faculty ?? '', program: p.program ?? '', semester: p.semester ?? '' } : {}),
-    }
-    Object.entries(fields).forEach(([k, v]) => form.append(k, v))
-    if (p.studentCard) {
-      const blob = await (await fetch(p.studentCard)).blob()
-      form.append('student_card', blob, `carne.${blob.type.split('/')[1] || 'jpg'}`)
-    }
-    try {
-      const res = await http.post<{ status?: string }>('/auth/register/', form, { auth: false })
-      return { pending: res.status ? res.status !== 'ACTIVE' : true }
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 404 || e.status === 405)) throw notAvailable('El registro de cuentas')
-      throw e
-    }
+    const student = p.userType === 'Estudiante'
+    await http.post(
+      '/register/',
+      {
+        email: p.email.trim().toLowerCase(),
+        password: p.password,
+        institutional_id: p.institutionalId.trim(),
+        first_name: p.firstName.trim(),
+        last_name: p.lastName.trim(),
+        user_type: USER_TYPE_TO_BACKEND[p.userType],
+        phone: normalizePhone(p.phone),
+        department: p.faculty ?? '',
+        ...(student ? { program: p.program ?? '', semester: p.semester ?? '' } : {}),
+        accept_privacy: p.privacyAccepted,
+      },
+      { auth: false },
+    )
+  },
+
+  /** Cuentas anteriores al registro o cambio de versión de la política (`privacy_acceptance_required`). */
+  async acceptPrivacy() {
+    return fetchUser(await http.post<BackendUser>('/me/privacy-acceptance/'))
   },
 }
 

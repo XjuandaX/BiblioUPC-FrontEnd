@@ -17,6 +17,7 @@ import { Link } from 'react-router-dom'
 import { fmt, fmtDateTime, fmtTime, today } from '@/utils/dates'
 import { faculties, facultyNames, semesters } from '@/config/academics'
 import { isAdministrative, phoneSchema } from '@/utils/validation'
+import { canReserveSpaces } from '@/utils/misc'
 
 /** Facultad y programa son obligatorios para los estudiantes; el personal puede dejarlos vacíos. */
 const schemaFor = (required: boolean) =>
@@ -166,8 +167,8 @@ export default function AccountPage() {
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Button to="/mi-espacio/capacitacion/nueva" variant="soft" icon="graduation-cap" full>Solicitar capacitación</Button>
-          <Button to="/asesorias" variant="soft" icon="headset" full>Agendar asesoría</Button>
-          <Button to="/mi-espacio/reservar" variant="soft" icon="door-open" full>Reservar espacio</Button>
+          <Button to="/asesorias" variant="soft" icon="headset" full>Solicitar asesoría</Button>
+          {canReserveSpaces(user) ? <Button to="/mi-espacio/reservar" variant="soft" icon="door-open" full>Reservar espacio</Button> : <Button to="/mi-espacio/tablet" variant="soft" icon="tablet" full>Pedir una tablet</Button>}
         </div>
       </div>
     </div>

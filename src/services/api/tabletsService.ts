@@ -1,5 +1,5 @@
-import type { ITabletsService } from '../contracts'
-import type { IncidentTypeCode, LoanStatus, ReturnCondition, Tablet, TabletIncident, TabletLoan, TabletStatus } from '@/types'
+import { NoTabletsAvailable, type ITabletsService } from '../contracts'
+import type { IncidentTypeCode, LoanStatus, ReturnCondition, Tablet, TabletIncident, TabletLoan, TabletNextSlot, TabletStatus } from '@/types'
 import { ApiError, http } from './http'
 import { fromList, hhmm, numId, toList } from './shared'
 
@@ -155,16 +155,24 @@ export const tabletsService: ITabletsService = {
     return toTablet(await http.patch<BackendTablet>(`/tablets/manage/${loanPk(id)}/`, { operational_status: target }), new Set())
   },
 
-  async availability(date, start) {
-    const res = await http.get<{ slots: { start: string; end: string; available: number }[] }>('/tablets/availability/', { query: { date } })
-    const slot = res.slots.find((s) => hhmm(s.start) === start)
-    const total = Math.max(0, ...res.slots.map((s) => s.available))
-    return { total, available: slot?.available ?? 0 }
+  async availability(date, hours) {
+    const res = await http.get<{ slots: { start: string; end: string; available: number }[] }>('/tablets/availability/', { query: { date, hours } })
+    return res.slots.map((s) => ({ start: hhmm(s.start), end: hhmm(s.end), available: s.available }))
   },
 
   async requestLoan(_userId, payload) {
-    // El backend asigna la tablet y fija la hora de devolución con la franja.
-    return toLoan(await http.post<BackendLoan>('/tablets/loans/', { date: payload.date, start_time: payload.start, accept_terms: true }))
+    // La tablet concreta se asigna al entregarla (la respuesta trae `tablet: null`); el backend fija la hora de devolución.
+    try {
+      return toLoan(await http.post<BackendLoan>('/tablets/loans/', { date: payload.date, start_time: payload.start, hours: payload.hours, accept_terms: true }))
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        const next = ((e.data as { next_slots?: { date: string; start: string; end: string; available: number }[] } | undefined)?.next_slots ?? []).map(
+          (s): TabletNextSlot => ({ date: s.date, start: hhmm(s.start), end: hhmm(s.end), available: s.available }),
+        )
+        throw new NoTabletsAvailable(e.message, next)
+      }
+      throw e
+    }
   },
 
   async listLoans(filter) {
@@ -191,6 +199,7 @@ export const tabletsService: ITabletsService = {
 
   async registerDelivery(id, data) {
     const res = await http.post<BackendLoan>(`/tablets/manage/loans/${loanPk(id)}/deliver/`, {
+      tablet: data.tabletCode.trim(),
       device_condition: conditionToBackend(data.condition),
       accessories: fromList(data.accessories),
       observations: data.notes ?? '',

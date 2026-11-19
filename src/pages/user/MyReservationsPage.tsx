@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtShort, fmtTime } from '@/utils/dates'
+import { canReserveSpaces } from '@/utils/misc'
 
 export default function MyReservationsPage() {
   const { user } = useAuth()
@@ -25,8 +26,8 @@ export default function MyReservationsPage() {
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-soft">Tus reservas de espacios y su estado.</p>
-        <Button to="/mi-espacio/reservar" icon="plus">Reservar espacio</Button>
+        <p className="text-sm text-ink-soft">{canReserveSpaces(user) ? 'Tus reservas de espacios y su estado. Una reserva pendiente se cancela antes del inicio; una aprobada, hasta el plazo mínimo antes.' : 'Los espacios los reservan docentes y administrativos. Aquí verías tus reservas.'}</p>
+        {canReserveSpaces(user) && <Button to="/mi-espacio/reservar" icon="plus">Reservar espacio</Button>}
       </div>
       <Card padded={false} className="p-2 sm:p-4">
         <QueryBoundary query={query} isEmpty={(d) => d.length === 0} empty={<EmptyState icon="door-open" title="Aún no tienes reservas" description="Consulta la disponibilidad y reserva un espacio." action={<Button to="/espacios">Ver espacios</Button>} />}>

@@ -14,7 +14,7 @@ import { faculties, facultyOf } from '@/config/academics'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtShort } from '@/utils/dates'
-import { defaultStatsFilters, monthLabel, periodRange, type StatsPeriod } from '@/utils/stats'
+import { defaultStatsFilters, monthLabel, periodRange, semesterLabel, type StatsPeriod } from '@/utils/stats'
 
 const programs = [...new Set(Object.values(faculties).flat())].sort((a, b) => a.localeCompare(b, 'es'))
 const STATUSES: [string, string][] = [
@@ -74,7 +74,7 @@ export default function StatisticsPage() {
           }
         : undefined
   const set = <K extends keyof StatsFilters>(k: K, v: StatsFilters[K]) => setFilters((f) => ({ ...f, [k]: v }))
-  const exporter = useAction((format: 'xlsx' | 'csv') => services.statistics.exportReport(filters, format), { success: (f) => `Archivo ${f.filename} descargado.`, onSuccess: save })
+  const exporter = useAction((format: 'xlsx' | 'csv' | 'pdf') => services.statistics.exportReport(filters, format), { success: (f) => `Archivo ${f.filename} descargado.`, onSuccess: save })
 
   const changePeriod = (p: StatsPeriod) => {
     setPeriod(p)
@@ -91,6 +91,7 @@ export default function StatisticsPage() {
           <>
             <Button variant="soft" icon="download" disabled={!hasData || exporter.isPending} loading={exporter.isPending && exporter.variables === 'xlsx'} onClick={() => exporter.mutate('xlsx')}>Excel</Button>
             <Button variant="soft" icon="download" disabled={!hasData || exporter.isPending} loading={exporter.isPending && exporter.variables === 'csv'} onClick={() => exporter.mutate('csv')}>CSV</Button>
+            <Button variant="soft" icon="download" disabled={!hasData || exporter.isPending} loading={exporter.isPending && exporter.variables === 'pdf'} onClick={() => exporter.mutate('pdf')}>PDF</Button>
             <Button variant="ghost" icon="file-text" onClick={() => window.print()}>Imprimir</Button>
           </>
         }
@@ -228,6 +229,7 @@ function Report({ r, showServices, cross, loadingCross }: { r: StatsReport; show
         [
           ['Servicio', r.byService],
           ['Mes', r.byMonth.map((p) => ({ ...p, label: monthLabel(p.label) }))],
+          ['Semestre', (r.bySemester ?? []).map((p) => ({ ...p, label: semesterLabel(p.label) }))],
           ['Estado', r.byStatus],
           ['Tipo de usuario', r.byUserType],
           ['Modalidad', r.byModality],
@@ -274,6 +276,11 @@ function Report({ r, showServices, cross, loadingCross }: { r: StatsReport; show
           <CardHeading title="Usos por mes" subtitle="Según la fecha del servicio" />
           <EvolutionChart byMonth={r.byMonth} />
         </Card>
+      )}
+
+      {/* Semestres: AAAA-1 (enero a junio) y AAAA-2 (julio a diciembre) */}
+      {!!r.bySemester?.length && (
+        <SeriesCard title="Usos por semestre" subtitle="Semestre 1: enero a junio · semestre 2: julio a diciembre" data={r.bySemester.map((p) => ({ ...p, label: semesterLabel(p.label) }))} total={r.total} />
       )}
 
       {/* Facultades */}

@@ -281,10 +281,11 @@ export const contentService: IContentService = {
 
   /** HU-02: el backend verifica en el momento si el OPAC responde (`KOHA_OPAC_URL` de su `.env`). */
   async getKohaStatus() {
-    const r = await http.get<{ available: boolean; url: string | null; message: string | null }>('/portal/koha-opac/', { auth: false })
+    const r = await http.get<{ available: boolean; url: string | null; staff_url?: string | null; message: string | null }>('/portal/koha-opac/', { auth: false })
     return {
       available: r.available,
       url: r.url,
+      staffUrl: r.staff_url ?? null,
       message: r.message ?? (r.url ? undefined : 'El catálogo en línea (OPAC) aún no está configurado en el sistema.'),
     }
   },

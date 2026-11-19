@@ -3,7 +3,8 @@ import { mockImplementation } from '../mock'
 import { advisoryService } from './advisoryService'
 import { authService } from './authService'
 import { contentService } from './contentService'
-import { withAdvisoryFallback, withTabletsFallback } from './fallback'
+import { attendanceService } from './attendanceService'
+import { withTabletsFallback } from './fallback'
 import { notificationsService } from './notificationsService'
 import { requestsService } from './requestsService'
 import { settingsService } from './settingsService'
@@ -27,7 +28,9 @@ export const apiImplementation: Services = {
   training: trainingService,
   settings: settingsService,
   requests: requestsService,
-  advisory: withAdvisoryFallback(advisoryService),
+  // Asesorías sin datos de muestra: el backend trae temas de demostración (fixtures/advisories_demo.json).
+  advisory: advisoryService,
+  attendance: attendanceService,
   spaces: spacesService,
   tablets: withTabletsFallback(tabletsService),
   statistics: statisticsService,

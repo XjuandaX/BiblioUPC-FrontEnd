@@ -27,7 +27,7 @@ export const upecitoTours: Record<string, Tour> = {
     steps: [
       { text: '¡Hola! Soy Upecito, la mascota de la UPC. Te ayudo a moverte por BiblioUPC, el portal de la Biblioteca.', expression: 'feliz', pose: 'saludo' },
       { text: 'Más abajo están los servicios, los recursos y las próximas actividades. Toca cualquiera para ver los detalles.', expression: 'feliz' },
-      { audience: 'visitante', text: 'Para reservar espacios, pedir tablets o agendar asesorías, inicia sesión con tu cuenta institucional.', expression: 'pensando' },
+      { audience: 'visitante', text: 'Para reservar espacios, pedir tablets o solicitar asesorías, inicia sesión con tu cuenta institucional.', expression: 'pensando' },
       { audience: 'usuario', text: 'Tus solicitudes, reservas y notificaciones están en Mi espacio, en el menú de arriba.', expression: 'pensando' },
       { text: 'Si tienes dudas, búscame en esta esquina: en cada página te explico lo que puedes hacer.', expression: 'guino' },
     ],
@@ -76,10 +76,10 @@ export const upecitoTours: Record<string, Tour> = {
   '/asesorias': {
     id: 'asesorias',
     steps: [
-      { text: 'Aquí agendas una asesoría personalizada con el equipo de la Biblioteca para tu investigación o tus búsquedas.', expression: 'feliz', pose: 'saludo' },
-      { text: 'Son tres pasos: elige la temática, escoge un bloque libre en el calendario (puedes verlo por semana o por mes) y completa los detalles de la cita.', expression: 'pensando', pose: 'senala' },
-      { audience: 'visitante', text: 'Puedes revisar la disponibilidad sin cuenta, pero para confirmar la cita debes iniciar sesión.', expression: 'guino' },
-      { audience: 'usuario', text: 'Cuando agendes, la cita aparece en Mis solicitudes y te aviso en la campana de notificaciones.', expression: 'guino' },
+      { text: 'Aquí solicitas una asesoría personalizada con el equipo de la Biblioteca para tu investigación o tus búsquedas.', expression: 'feliz', pose: 'saludo' },
+      { text: 'Elige la temática, propón la fecha y la hora que prefieres y cuéntanos qué necesitas. La Biblioteca confirma la fecha definitiva al aprobar tu solicitud.', expression: 'pensando', pose: 'senala' },
+      { audience: 'visitante', text: 'Puedes ver los temas sin cuenta, pero para enviar la solicitud debes iniciar sesión.', expression: 'guino' },
+      { audience: 'usuario', text: 'Tu solicitud queda pendiente en Mis solicitudes. Cuando la aprueben con fecha, te aviso en la campana de notificaciones.', expression: 'guino' },
     ],
   },
   '/espacios': {
@@ -87,7 +87,7 @@ export const upecitoTours: Record<string, Tour> = {
     steps: [
       { text: 'Aquí reservas espacios para estudiar en grupo, trabajar en equipo o hacer eventos académicos.', expression: 'feliz', pose: 'saludo' },
       { text: 'Selecciona un espacio y revisa su disponibilidad en el calendario, por semana o por mes. Luego toca «Continuar con la reserva».', expression: 'pensando', pose: 'senala' },
-      { audience: 'visitante', text: 'Para reservar necesitas iniciar sesión con tu cuenta institucional.', expression: 'guino' },
+      { audience: 'visitante', text: 'Los espacios los reservan docentes y administrativos, con su cuenta institucional.', expression: 'guino' },
     ],
   },
   '/tablets': {
@@ -130,17 +130,17 @@ export const upecitoTours: Record<string, Tour> = {
   '/mi-espacio/reservar': {
     id: 'reservar-espacio',
     steps: [
-      { target: 'espacio', text: 'Te acompaño en tu reserva. Primero elige el espacio: cada tarjeta muestra su capacidad y lo que incluye.', expression: 'feliz', pose: 'saludo' },
-      { target: 'horario', text: 'Escoge la fecha y luego una franja verde. Las oscuras ya están reservadas y las grises no están disponibles.', expression: 'pensando', pose: 'senala' },
+      { target: 'espacio', text: 'Te acompaño en tu reserva. Primero elige el espacio: cada tarjeta muestra su ubicación y su capacidad de referencia.', expression: 'feliz', pose: 'saludo' },
+      { target: 'horario', text: 'Escoge la fecha (con algunos días de anticipación) y luego una franja verde. Las oscuras ya están reservadas y las grises no están disponibles.', expression: 'pensando', pose: 'senala' },
       { target: 'detalles', text: 'Cuenta el propósito y cuántas personas asistirán. Cuando la Biblioteca revise tu solicitud, te aviso en la campana de notificaciones.', expression: 'guino' },
     ],
   },
   '/mi-espacio/tablet': {
     id: 'solicitar-tablet',
     steps: [
-      { target: 'fecha', text: 'Elige la fecha y una franja. Te muestro cuántas tablets quedan libres en cada una.', expression: 'feliz', pose: 'saludo' },
+      { target: 'fecha', text: 'Elige la fecha, cuántas horas la necesitas y la hora de inicio. Te muestro cuántas tablets quedan libres a cada hora.', expression: 'feliz', pose: 'saludo' },
       { target: 'condiciones', text: 'Lee las condiciones: la tablet se usa dentro del campus y se devuelve el mismo día.', expression: 'pensando', pose: 'senala' },
-      { target: 'confirmar', text: 'Acepta las condiciones y reserva. Luego retírala en el mostrador con tu carné.', expression: 'guino' },
+      { target: 'confirmar', text: 'Acepta las condiciones y reserva. La tablet se asigna cuando la recoges en el mostrador con tu carné.', expression: 'guino' },
     ],
   },
   '/mi-espacio/capacitacion/nueva': {

@@ -1,5 +1,5 @@
 import type { ISettingsService } from '../contracts'
-import type { AcademicPeriod, EmailEvent, EmailService, EmailTemplate, GeneralSettings, Holiday, OpeningHour } from '@/types'
+import type { AcademicPeriod, EmailEvent, EmailService, EmailTemplate, GeneralSettings, Holiday, OpeningHour, ServiceLimits } from '@/types'
 import { http } from './http'
 
 interface BPeriod { id: number; name: string; start_date: string; end_date: string; is_active: boolean }
@@ -10,11 +10,25 @@ interface BTemplate { id: number; name: string; event_type: EmailEvent; request_
 
 const toTemplate = (t: BTemplate): EmailTemplate => ({ id: String(t.id), name: t.name, event: t.event_type, service: t.request_type ?? '', subject: t.subject, body: t.body, active: t.is_active })
 
-const MIN_NOTICE_CODE = 'training-min-notice-days'
+/** Anticipación común para espacios, asesorías y capacitaciones (reemplaza a `training-min-notice-days`). */
+const MIN_NOTICE_CODE = 'min-notice-days'
 const REPOSITORY_CODE = 'repository-url'
 const CANCEL_HOURS_CODE = 'cancel-min-hours'
-/** Mismo valor que usa el backend si el parámetro no existe (`ADVISORY_CANCEL_HOURS`). */
-const DEFAULT_CANCEL_HOURS = 2
+/** Valores que usa el backend si el parámetro no existe. */
+const DEFAULT_NOTICE_DAYS = 3
+const DEFAULT_CANCEL_HOURS = 24
+
+/** Límites administrables: código del parámetro, valor por defecto del backend y descripción para crearlo. */
+const LIMITS: Record<keyof ServiceLimits, { code: string; fallback: number; description: string }> = {
+  advisoryDurationMinutes: { code: 'advisory-duration-minutes', fallback: 60, description: 'Duración en minutos de una asesoría aprobada sin hora de fin.' },
+  advisoryMaxGroup: { code: 'advisory-max-group', fallback: 5, description: 'Personas por asesoría; para grupos más grandes se pide una capacitación.' },
+  tabletLoanHours: { code: 'tablet-loan-hours', fallback: 3, description: 'Duración por defecto de un préstamo de tablet, en horas.' },
+  tabletMaxLoanHours: { code: 'tablet-max-loan-hours', fallback: 4, description: 'Duración máxima de un préstamo de tablet, en horas.' },
+  tabletMaxDaysAhead: { code: 'tablet-max-days-ahead', fallback: 7, description: 'Días máximos de anticipación para pedir una tablet.' },
+  tabletPickupMinutes: { code: 'tablet-pickup-minutes', fallback: 60, description: 'Minutos para recoger la tablet antes de que el préstamo se cancele solo.' },
+  attendanceQrHours: { code: 'attendance-qr-hours', fallback: 4, description: 'Horas de vigencia del QR de asistencia desde el inicio de la sesión.' },
+}
+const LIMIT_KEYS = Object.keys(LIMITS) as (keyof ServiceLimits)[]
 const isRemote = (id: string) => /^\d+$/.test(id)
 const hhmm = (t: string) => t.slice(0, 5)
 
@@ -31,6 +45,15 @@ interface Remote {
   repositoryUrl: string | null
   /** null = el parámetro no existe en el backend. */
   cancelHours: number | null
+  /** Todos los parámetros por código (para los límites). */
+  parameters: Map<string, string>
+}
+
+/** Crea el parámetro si no existe o cambia su valor. */
+async function upsertParameter(remote: Map<string, string>, code: string, value: string, description: string) {
+  if (remote.get(code) === value) return
+  if (!remote.has(code)) await http.post('/config/parameters/', { code, value, data_type: 'INTEGER', description })
+  else await http.patch(`/config/parameters/${code}/`, { value })
 }
 
 async function fetchRemote(): Promise<Remote> {
@@ -43,7 +66,15 @@ async function fetchRemote(): Promise<Remote> {
   const param = parameters.find((p) => p.code === MIN_NOTICE_CODE)
   const repository = parameters.find((p) => p.code === REPOSITORY_CODE)
   const cancelHours = parameters.find((p) => p.code === CANCEL_HOURS_CODE)
-  return { periods, holidays, schedules, minNoticeDays: param ? Number(param.value) : null, repositoryUrl: repository ? repository.value : null, cancelHours: cancelHours ? Number(cancelHours.value) : null }
+  return {
+    periods,
+    holidays,
+    schedules,
+    minNoticeDays: param ? Number(param.value) : null,
+    repositoryUrl: repository ? repository.value : null,
+    cancelHours: cancelHours ? Number(cancelHours.value) : null,
+    parameters: new Map(parameters.map((p) => [p.code, p.value])),
+  }
 }
 
 /** Un horario por día: abre con la primera franja activa y cierra con la última. */
@@ -65,9 +96,10 @@ function toSettings(r: Remote): GeneralSettings {
     periods: r.periods.map<AcademicPeriod>((p) => ({ id: String(p.id), name: p.name, start: p.start_date, end: p.end_date, current: p.is_active })),
     holidays: r.holidays.map<Holiday>((h) => ({ id: String(h.id), date: h.date, name: h.name })),
     openingHours: openingHoursOf(r.schedules),
-    minHoursToRequest: (r.minNoticeDays ?? 1) * 24,
+    minNoticeDays: r.minNoticeDays ?? DEFAULT_NOTICE_DAYS,
     repositoryUrl: r.repositoryUrl ?? '',
     minHoursToCancel: r.cancelHours ?? DEFAULT_CANCEL_HOURS,
+    limits: Object.fromEntries(LIMIT_KEYS.map((k) => [k, Number(r.parameters.get(LIMITS[k].code) ?? LIMITS[k].fallback)])) as unknown as ServiceLimits,
   }
 }
 
@@ -105,14 +137,10 @@ export const settingsService: ISettingsService = {
       if (!h.closed) await http.post('/config/schedules/', { day_of_week: toBackendDay(h.day), opening_time: h.open, closing_time: h.close, is_active: true })
     }
 
-    // --- Anticipación mínima (el backend la maneja en días)
-    const days = Math.max(0, Math.ceil(next.minHoursToRequest / 24))
+    // --- Anticipación mínima en días (espacios, asesorías y capacitaciones)
+    const days = Math.max(0, Math.round(next.minNoticeDays))
     if (days !== remote.minNoticeDays) {
-      if (remote.minNoticeDays === null) {
-        await http.post('/config/parameters/', { code: MIN_NOTICE_CODE, value: String(days), data_type: 'INTEGER', description: 'Días mínimos de anticipación para solicitar una capacitación.' })
-      } else {
-        await http.patch(`/config/parameters/${MIN_NOTICE_CODE}/`, { value: String(days) })
-      }
+      await upsertParameter(remote.parameters, MIN_NOTICE_CODE, String(days), 'Días mínimos de anticipación para solicitar una reserva de espacio, una asesoría o una capacitación.')
     }
 
     // --- URL del Repositorio Institucional (HU-11)
@@ -125,13 +153,16 @@ export const settingsService: ISettingsService = {
       }
     }
 
-    // --- Tiempo mínimo para cancelar o reprogramar una asesoría (HU-28)
+    // --- Horas antes del servicio para cancelar o reprogramar lo ya aprobado (HU-28)
     if (next.minHoursToCancel !== remote.cancelHours) {
-      const value = String(next.minHoursToCancel)
-      if (remote.cancelHours === null) {
-        await http.post('/config/parameters/', { code: CANCEL_HOURS_CODE, value, data_type: 'INTEGER', description: 'Horas antes de una asesoría hasta las que el usuario puede cancelarla o reprogramarla.' })
-      } else {
-        await http.patch(`/config/parameters/${CANCEL_HOURS_CODE}/`, { value })
+      await upsertParameter(remote.parameters, CANCEL_HOURS_CODE, String(next.minHoursToCancel), 'Horas antes del servicio hasta las que el usuario puede cancelar o reprogramar una reserva de espacio, una asesoría o una capacitación.')
+    }
+
+    // --- Límites de asesorías, tablets y QR de asistencia
+    for (const k of LIMIT_KEYS) {
+      const value = String(Math.max(1, Math.round(next.limits[k])))
+      if (value !== String(Number(remote.parameters.get(LIMITS[k].code) ?? LIMITS[k].fallback))) {
+        await upsertParameter(remote.parameters, LIMITS[k].code, value, LIMITS[k].description)
       }
     }
 
