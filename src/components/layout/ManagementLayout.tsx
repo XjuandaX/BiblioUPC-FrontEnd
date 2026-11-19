@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/Icon'
 import { LogoFull } from './Logo'
 import { RoleSwitcher } from './RoleSwitcher'
 import { NotificationBell } from '@/components/domain/NotificationBell'
+import { useKoha } from '@/hooks/useKoha'
 
 /** Ítem del sidebar con submenú desplegable. Se abre solo si alguna de sus rutas está activa. */
 function SidebarGroup({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
@@ -47,6 +48,7 @@ export function ManagementLayout() {
   const { user, role, signOut } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const koha = useKoha()
 
   const groups = managementNav
     .map((g) => ({
@@ -88,6 +90,11 @@ export function ManagementLayout() {
             </ul>
           </div>
         ))}
+        {koha.staffUrl && (
+          <a href={koha.staffUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-soft hover:bg-tint">
+            <Icon name="library" /> Koha (personal) <Icon name="external-link" size={14} className="ml-auto" />
+          </a>
+        )}
         <NavLink to="/" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-soft hover:bg-tint">
           <Icon name="home" /> Ver portal público
         </NavLink>

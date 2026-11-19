@@ -1,89 +1,67 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { parseISO } from 'date-fns'
 import type { Appointment } from '@/types'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
-import { FormField, Textarea } from '@/components/ui/FormField'
-import { LoadingState } from '@/components/ui/States'
-import { Legend, WeekGrid, WeekNav } from '@/components/calendar/WeekGrid'
-import { qk, useAction, useQuery } from '@/hooks/useData'
+import { FormField, Input, Select } from '@/components/ui/FormField'
+import { useAction } from '@/hooks/useData'
 import { services } from '@/services'
-import { ALL_ADVISORY_TIMES, WEEK_DAYS } from '@/config/schedule'
-import { addDaysISO, fmt, fmtTime, mondayOf, today } from '@/utils/dates'
+import { advisoryRequestTimes } from '@/config/schedule'
+import { addDaysISO, fmt, fmtTime, today } from '@/utils/dates'
 
 interface Props {
   appointment: Appointment | null
   onClose: () => void
-  /** HU-15: lo hace el personal desde la agenda (pide un motivo opcional y avisa al solicitante). */
-  asStaff?: boolean
-  onDone?: () => void
+  /** Recibe la NUEVA solicitud: reprogramar cancela la actual y crea otra Pendiente. */
+  onDone?: (created: Appointment) => void
 }
 
-/** HU-14: reprogramar una asesoría eligiendo otra franja disponible del mismo tema. */
-export function RescheduleModal({ appointment, onClose, asStaff, onDone }: Props) {
-  const [week, setWeek] = useState(mondayOf(today()))
-  const [slot, setSlot] = useState<{ date: string; time: string } | null>(null)
-  const [reason, setReason] = useState('')
-  const topicId = appointment?.topicId
+/**
+ * HU-14: reprogramar una asesoría. Se propone otra fecha y hora deseadas; la solicitud actual se cancela y se crea
+ * una nueva que la Biblioteca debe aprobar otra vez. Aplica el mismo plazo que la cancelación.
+ */
+export function RescheduleModal({ appointment, onClose, onDone }: Props) {
+  const [date, setDate] = useState('')
+  const [time, setTime] = useState('')
+  useEffect(() => { setDate(''); setTime('') }, [appointment?.id])
 
-  useEffect(() => setSlot(null), [appointment?.id, week])
-  useEffect(() => {
-    setReason('')
-    if (appointment) setWeek(mondayOf(appointment.date < today() ? today() : appointment.date))
-  }, [appointment?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const slots = useQuery({ queryKey: qk.slots(topicId ?? '', week), queryFn: () => services.advisory.getSlots(topicId!, week), enabled: !!topicId })
-  const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDaysISO(week, i)), [week])
-
-  const save = useAction((s: { date: string; time: string }) => (asStaff ? services.advisory.rescheduleAsStaff(appointment!.id, s, reason.trim()) : services.advisory.reschedule(appointment!.id, s)), {
-    success: asStaff ? 'Fecha y hora cambiadas. Se avisó al solicitante.' : 'Asesoría reprogramada. Te enviamos la confirmación.',
-    invalidate: ['appointments', 'agenda', 'requests', 'slots', 'month'],
-    onSuccess: () => { onClose(); onDone?.() },
+  const sunday = !!date && parseISO(date).getDay() === 0
+  const times = advisoryRequestTimes(date ? parseISO(date).getDay() : undefined)
+  const save = useAction((t: { date: string; time: string }) => services.advisory.reschedule(appointment!.id, t), {
+    success: (n) => `Solicitud reprogramada. Tu nuevo radicado es ${n.id}.`,
+    invalidate: ['appointments', 'requests', 'advisoryInbox'],
+    onSuccess: (n) => { onClose(); onDone?.(n) },
   })
+
+  const current = appointment && (appointment.date ? `${fmt(appointment.date, "EEEE d 'de' MMMM")}, ${fmtTime(appointment.time)}` : `deseada ${fmt(appointment.desiredDate, "EEEE d 'de' MMMM")}, ${fmtTime(appointment.desiredTime)}`)
 
   return (
     <Modal
       open={!!appointment}
-      size="lg"
-      title={asStaff ? 'Cambiar fecha y hora' : 'Reprogramar asesoría'}
-      description={appointment ? `${appointment.topicName} · actualmente ${fmt(appointment.date, "EEEE d 'de' MMMM")}, ${fmtTime(appointment.time)}` : undefined}
+      title="Reprogramar asesoría"
+      description={appointment ? `${appointment.topicName} · ${current}` : undefined}
       onClose={onClose}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Volver</Button>
-          <Button icon="check" disabled={!slot} loading={save.isPending} onClick={() => slot && save.mutate(slot)}>Confirmar nuevo horario</Button>
+          <Button icon="check" disabled={!date || !time || sunday} loading={save.isPending} onClick={() => save.mutate({ date, time })}>Enviar nueva fecha</Button>
         </>
       }
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-soft">{asStaff ? 'Elige una franja libre del mismo tema. El solicitante recibirá el aviso del cambio.' : 'Elige una franja disponible. Solo puedes reprogramar hasta el tiempo mínimo antes de la sesión.'}</p>
-        <WeekNav label={`${fmt(week, 'd')} al ${fmt(addDaysISO(week, WEEK_DAYS - 1), "d 'de' MMM")}`} onPrev={() => setWeek(addDaysISO(week, -7))} onNext={() => setWeek(addDaysISO(week, 7))} prevDisabled={week <= mondayOf(today())} />
-      </div>
-      <Legend only={['available', 'occupied', 'closed', 'selected']} />
-      <div className="mt-4">
-        {slots.isLoading ? (
-          <LoadingState label="Consultando franjas…" />
-        ) : (
-          <WeekGrid
-            days={days}
-            rows={ALL_ADVISORY_TIMES.map((t) => ({ key: t, label: fmtTime(t) }))}
-            getCell={(d, t) => {
-              const s = slots.data?.find((x) => x.date === d && x.time === t)
-              if (slot?.date === d && slot.time === t) return { variant: 'selected', label: t }
-              if (s?.state === 'Disponible') return { variant: 'available', label: t }
-              if (s?.state === 'Ocupado') return { variant: 'occupied', label: 'Ocupado' }
-              return { variant: 'closed', label: '—' }
-            }}
-            onSelect={(d, t) => setSlot({ date: d, time: t })}
-          />
-        )}
-      </div>
-      {slot && <p className="mt-4 rounded-xl bg-brand-50 p-3 text-sm font-semibold">Nuevo horario: {fmt(slot.date, "EEEE d 'de' MMMM")}, {fmtTime(slot.time)}</p>}
-      {asStaff && (
-        <FormField label="Motivo del cambio (opcional)" className="mt-4" hint="Se incluye en el aviso al solicitante.">
-          {(p) => <Textarea {...p} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej.: el facilitador tiene una capacitación a esa hora." />}
+      <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Tu solicitud actual se cancela y se crea una nueva, con otro radicado, que la Biblioteca debe aprobar de nuevo. Una asesoría aprobada solo se reprograma hasta el plazo mínimo antes de la sesión.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Nueva fecha deseada" required error={sunday ? 'Los domingos la Biblioteca no atiende.' : undefined}>
+          {(p) => <Input {...p} type="date" min={addDaysISO(today(), 1)} value={date} onChange={(e) => { setDate(e.target.value); setTime('') }} />}
         </FormField>
-      )}
-      {asStaff && !topicId && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">No se pudo identificar el tema de la cita para consultar sus franjas.</p>}
+        <FormField label="Nueva hora deseada" required>
+          {(p) => (
+            <Select {...p} value={time} disabled={sunday} onChange={(e) => setTime(e.target.value)}>
+              <option value="">Selecciona…</option>
+              {times.map((t) => <option key={t} value={t}>{fmtTime(t)}</option>)}
+            </Select>
+          )}
+        </FormField>
+      </div>
     </Modal>
   )
 }

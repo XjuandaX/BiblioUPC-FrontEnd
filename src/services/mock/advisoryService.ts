@@ -1,55 +1,49 @@
-import { eachDayOfInterval, endOfMonth, parseISO, startOfMonth } from 'date-fns'
 import type { IAdvisoryService } from '../contracts'
-import type { AdvisorySlot, AdvisoryTopic, CellState } from '@/types'
-import { addDaysISO, fmt, fmtTime, toISODate, today } from '@/utils/dates'
+import type { AdvisoryTopic, Appointment } from '@/types'
+import type { MockAppointment } from '@/mocks/advisories'
+import { addDaysISO, fmt, fmtTime, today } from '@/utils/dates'
 import { clone, delay, nextId } from '@/utils/misc'
-import { ALL_ADVISORY_TIMES, WEEK_DAYS, advisoryStartTimes } from '@/config/schedule'
-import { db, pushRequest, syncRequest } from './db'
+import { db, pushRequest, requestStatusOf, sessionUserId, syncRequest } from './db'
 import { notify } from './notify'
 import { matches, paginate } from './paginate'
 
-const taken = (facilitatorId: string, date: string, time: string) =>
-  db.appointments.filter((a) => a.facilitatorId === facilitatorId && a.date === date && a.time === time && a.status !== 'Cancelada' && a.status !== 'Rechazada').length
-
-/** ¿El tema atiende esta franja? Debe estar en horario de oficina, vigente, activo y no bloqueada por el administrador. */
-function offered(topic: AdvisoryTopic, date: string, time: string) {
-  const dow = parseISO(date).getDay()
-  return (
-    topic.active &&
-    date >= today() &&
-    date >= topic.validFrom &&
-    date <= topic.validTo &&
-    !topic.exceptions.includes(date) &&
-    advisoryStartTimes(dow).includes(time) &&
-    !topic.blockedSlots.includes(`${dow}-${time}`)
-  )
-}
-
-function slotState(topic: AdvisoryTopic, date: string, time: string): AdvisorySlot['state'] {
-  if (!offered(topic, date, time)) return 'No disponible'
-  return taken(topic.facilitatorId, date, time) >= topic.capacity ? 'Ocupado' : 'Disponible'
-}
+/** Las reglas del backend con sus valores por defecto (en modo demostración no se leen los parámetros). */
+const MIN_NOTICE_DAYS = 3
+const MAX_GROUP = 5
 
 const getTopic = (id: string) => {
   const t = db.topics.find((x) => x.id === id)
-  if (!t) throw new Error('Tema no encontrado')
+  if (!t) throw new Error('El tema no existe o no está disponible.')
   return t
 }
-
 const getAppointment = (id: string) => {
   const a = db.appointments.find((x) => x.id === id)
-  if (!a) throw new Error('Cita no encontrada')
+  if (!a) throw new Error('Solicitud no encontrada.')
   return a
 }
+/** Sin los datos internos de la demostración (quién la pidió y quién la atiende). */
+const out = ({ requesterId: _r, facilitatorId: _f, ...a }: MockAppointment): Appointment => clone(a)
+const whenOf = (a: Appointment) => (a.date ? `${fmt(a.date, "d 'de' MMMM")}, ${fmtTime(a.time)}` : `${fmt(a.desiredDate, "d 'de' MMMM")}, ${fmtTime(a.desiredTime)} (deseada)`)
 
-/** Cancelar o reprogramar exige un tiempo mínimo antes de la sesión (Parámetros generales). */
-function assertNotice(a: { date: string; time: string }, verb: 'cancelar' | 'reprogramar') {
-  const hours = (new Date(`${a.date}T${a.time}`).getTime() - Date.now()) / 3600_000
-  const min = db.settings.minHoursToCancel
-  if (hours < min) throw new Error(`Solo puedes ${verb} hasta ${min} hora(s) antes de la sesión.`)
+function checkDesiredDate(date: string, time: string) {
+  if (date < addDaysISO(today(), MIN_NOTICE_DAYS)) throw new Error(`La asesoría se pide con al menos ${MIN_NOTICE_DAYS} días de anticipación.`)
+  const day = new Date(`${date}T00:00`).getDay()
+  if (day === 0) throw new Error('Elige un día hábil: la Biblioteca no atiende los domingos.')
+  if (time < '08:00' || time > '17:00' || (day === 6 && time > '11:00')) throw new Error('La hora debe estar dentro del horario de atención de la Biblioteca.')
 }
 
-const whenOf = (a: { date: string; time: string }) => `${fmt(a.date, "d 'de' MMMM")}, ${fmtTime(a.time)}`
+/** Aprobada: solo hasta 24 horas antes. Pendiente: en cualquier momento. */
+function checkCancelDeadline(a: Appointment, verb: string) {
+  if (a.status !== 'Aprobada') return
+  const hours = (new Date(`${a.date}T${a.time}`).getTime() - Date.now()) / 3_600_000
+  if (hours < db.settings.minHoursToCancel) throw new Error(`Una asesoría aprobada solo se puede ${verb} hasta ${db.settings.minHoursToCancel} horas antes.`)
+}
+
+const setStatus = (a: MockAppointment, status: Appointment['status'], reason?: string) => {
+  a.status = status
+  if (reason) a.reason = reason
+  syncRequest(a.id, requestStatusOf(status), reason)
+}
 
 export const advisoryService: IAdvisoryService = {
   async listTopics(onlyActive) {
@@ -66,167 +60,186 @@ export const advisoryService: IAdvisoryService = {
       Object.assign(getTopic(topic.id), topic)
       return clone(getTopic(topic.id))
     }
-    const created: AdvisoryTopic = {
-      id: nextId('t'),
-      description: '',
-      icon: 'headset',
-      facilitatorId: 'u-fac',
-      facilitatorName: 'Andrés Quintero',
-      blockedSlots: [],
-      capacity: 1,
-      modalities: ['Virtual'],
-      validFrom: today(),
-      validTo: addDaysISO(today(), 90),
-      exceptions: [],
-      active: true,
-      ...topic,
-    }
+    const created: AdvisoryTopic = { id: nextId('t'), description: '', icon: 'headset', active: true, ...topic }
     db.topics.push(created)
     return clone(created)
   },
-  async getSlots(topicId, weekStart) {
-    await delay(250)
-    const topic = getTopic(topicId)
-    const slots: AdvisorySlot[] = []
-    for (let i = 0; i < WEEK_DAYS; i++) {
-      const date = addDaysISO(weekStart, i)
-      for (const time of ALL_ADVISORY_TIMES) {
-        slots.push({ date, time, state: slotState(topic, date, time) })
-      }
-    }
-    return slots
-  },
-  async getMonth(topicId, month) {
-    await delay(250)
-    const topic = getTopic(topicId)
-    const first = parseISO(`${month}-01`)
-    const result: Record<string, CellState> = {}
-    for (const d of eachDayOfInterval({ start: startOfMonth(first), end: endOfMonth(first) })) {
-      const date = toISODate(d)
-      const states = advisoryStartTimes(d.getDay()).map((t) => slotState(topic, date, t))
-      result[date] = states.includes('Disponible') ? 'Disponible' : states.includes('Ocupado') ? 'Reservado' : 'Cerrado'
-    }
-    return result
-  },
-  async book(userId, payload) {
-    await delay(700)
+
+  async request(p) {
+    await delay(600)
+    const userId = sessionUserId()
     const user = db.users.find((u) => u.id === userId)
-    const topic = getTopic(payload.topicId)
-    if (!user) throw new Error('Datos inválidos')
-    if (slotState(topic, payload.date, payload.time) !== 'Disponible') {
-      throw new Error('Esa franja ya no está disponible. Elige otra.')
-    }
-    const appt = {
+    if (!user) throw new Error('Inicia sesión para solicitar una asesoría.')
+    const topic = getTopic(p.topicId)
+    if (p.groupSize > MAX_GROUP) throw new Error(`Una asesoría es para máximo ${MAX_GROUP} personas; para grupos más grandes solicita una capacitación.`)
+    if (p.members.filter((m) => m.trim()).length !== p.groupSize - 1) throw new Error(`Escribe el nombre de cada uno de los otros ${p.groupSize - 1} integrante(s).`)
+    checkDesiredDate(p.desiredDate, p.desiredTime)
+    const now = new Date().toISOString()
+    const a: MockAppointment = {
       id: nextId('AS'),
+      requestId: Math.floor(Math.random() * 1e6),
+      requesterId: user.id,
       topicId: topic.id,
       topicName: topic.name,
-      facilitatorId: topic.facilitatorId,
-      date: payload.date,
-      time: payload.time,
-      modality: payload.modality,
-      requesterId: user.id,
-      requesterName: user.name,
-      requesterProgram: `${payload.program} (${payload.faculty})`,
-      requesterEmail: user.email,
-      need: payload.need,
-      status: 'Agendada' as const,
-    }
-    db.appointments.unshift(appt)
-    const now = new Date().toISOString()
-    pushRequest({
-      id: appt.id,
-      userId,
-      kind: 'asesoria',
-      title: `Asesoría: ${topic.name}`,
-      status: 'Aprobada',
+      status: 'Pendiente',
+      modality: p.modality,
+      need: p.need.trim(),
+      desiredDate: p.desiredDate,
+      desiredTime: p.desiredTime,
+      date: '',
+      time: '',
+      endTime: '',
+      educationLevel: p.educationLevel,
+      faculty: p.faculty,
+      program: p.program || user.program,
+      semester: p.semester || user.semester,
+      subject: p.subject,
+      groupSize: p.groupSize,
+      members: p.members.map((m) => m.trim().toUpperCase()).filter(Boolean),
+      contactPhone: p.contactPhone,
+      requester: { name: user.name, email: user.email, userType: user.userType ?? '', phone: p.contactPhone || user.phone || '' },
       createdAt: now,
-      updatedAt: now,
-      scheduledFor: payload.date,
-      detail: `${payload.modality} · ${payload.time} · ${payload.need}`,
-    })
-    return clone(appt)
+    }
+    db.appointments.unshift(a)
+    pushRequest({ id: a.id, userId: user.id, kind: 'asesoria', title: `Asesoría: ${topic.name}`, status: 'Pendiente', createdAt: now, updatedAt: now, detail: `${p.modality} · ${p.need}` })
+    notify(user.id, 'creada', { servicio: `Asesoría: ${topic.name}`, fecha: whenOf(a) })
+    return out(a)
   },
-  async listAppointments(filter) {
+
+  async listMine() {
     await delay()
-    return clone(
-      db.appointments
-        .filter((a) => (!filter?.facilitatorId || a.facilitatorId === filter.facilitatorId) && (!filter?.userId || a.requesterId === filter.userId))
-        .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)),
-    )
+    const userId = sessionUserId()
+    return db.appointments.filter((a) => a.requesterId === userId).map(out)
   },
-  async listAgenda(from, to, facilitatorId) {
-    await delay(250)
-    return clone(
-      db.appointments
-        .filter((a) => a.date >= from && a.date <= to && (!facilitatorId || a.facilitatorId === facilitatorId))
-        .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)),
-    )
-  },
-  async rescheduleAsStaff(id, target, reason) {
-    await delay(500)
-    const a = getAppointment(id)
-    if (a.status !== 'Agendada') throw new Error('Solo se puede cambiar la fecha de una cita agendada.')
-    if (a.date === target.date && a.time === target.time) throw new Error('Elige una franja distinta a la actual.')
-    if (slotState(getTopic(a.topicId), target.date, target.time) !== 'Disponible') throw new Error('Esa franja ya no está disponible. Elige otra.')
-    a.date = target.date
-    a.time = target.time
-    a.reason = reason?.trim() || undefined
-    const req = db.requests.find((r) => r.id === id)
-    if (req) req.scheduledFor = target.date
-    syncRequest(id, 'Aprobada', 'Fecha cambiada por el personal de la Biblioteca.')
-    notify(a.requesterId, 'modificada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: reason?.trim() || 'La Biblioteca cambió la fecha y hora de tu cita.' })
-    return clone(a)
-  },
-  async rejectAppointment(id, reason) {
+
+  async cancelMine(id, reason) {
     await delay(400)
     const a = getAppointment(id)
-    if (a.status !== 'Agendada') throw new Error('Esta cita ya no se puede rechazar.')
-    a.status = 'Rechazada'
-    a.reason = reason
-    syncRequest(id, 'Rechazada', reason)
-    notify(a.requesterId, 'rechazada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: reason })
-    return clone(a)
+    if (a.status !== 'Pendiente' && a.status !== 'Aprobada') throw new Error('Esta solicitud ya no se puede cancelar.')
+    checkCancelDeadline(a, 'cancelar')
+    setStatus(a, 'Cancelada', reason?.trim() || 'Cancelada por el usuario.')
+    notify(a.requesterId, 'cancelada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: a.reason })
+    return out(a)
   },
-  async markNoShow(id, note) {
-    await delay()
-    const a = getAppointment(id)
-    a.status = 'Inasistencia'
-    a.result = note?.trim() || 'El solicitante no se presentó a la cita.'
-    syncRequest(id, 'Completada', 'Inasistencia registrada por el facilitador.')
-    return clone(a)
-  },
-  async cancelAppointment(id) {
-    await delay(400)
-    const a = getAppointment(id)
-    if (a.status !== 'Agendada') throw new Error('Esta cita ya no se puede cancelar.')
-    assertNotice(a, 'cancelar')
-    a.status = 'Cancelada'
-    syncRequest(id, 'Cancelada', 'Cancelada por el usuario.')
-    notify(a.requesterId, 'cancelada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: 'Cancelada por el usuario' })
-    return clone(a)
-  },
+
   async reschedule(id, target) {
     await delay(500)
     const a = getAppointment(id)
-    if (a.status !== 'Agendada') throw new Error('Esta cita ya no se puede reprogramar.')
-    assertNotice(a, 'reprogramar')
-    if (a.date === target.date && a.time === target.time) throw new Error('Elige una franja distinta a la actual.')
-    if (slotState(getTopic(a.topicId), target.date, target.time) !== 'Disponible') throw new Error('Esa franja ya no está disponible. Elige otra.')
-    a.date = target.date
-    a.time = target.time
-    const req = db.requests.find((r) => r.id === id)
-    if (req) req.scheduledFor = target.date
-    syncRequest(id, 'Aprobada')
-    notify(a.requesterId, 'modificada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: 'Reprogramada por el usuario' })
-    return clone(a)
+    if (a.status !== 'Pendiente' && a.status !== 'Aprobada') throw new Error('Esta solicitud ya no se puede reprogramar.')
+    checkCancelDeadline(a, 'reprogramar')
+    checkDesiredDate(target.date, target.time)
+    setStatus(a, 'Cancelada', 'Reprogramada por el usuario.')
+    const now = new Date().toISOString()
+    const copy: MockAppointment = {
+      ...clone(a),
+      id: nextId('AS'),
+      requestId: Math.floor(Math.random() * 1e6),
+      status: 'Pendiente',
+      desiredDate: target.date,
+      desiredTime: target.time,
+      date: '',
+      time: '',
+      endTime: '',
+      facilitatorId: undefined,
+      facilitatorName: undefined,
+      virtualLink: undefined,
+      reason: undefined,
+      rescheduledFrom: a.id,
+      createdAt: now,
+    }
+    db.appointments.unshift(copy)
+    pushRequest({ id: copy.id, userId: a.requesterId, kind: 'asesoria', title: `Asesoría: ${a.topicName}`, status: 'Pendiente', createdAt: now, updatedAt: now, detail: `Reprogramación de ${a.id}` })
+    return out(copy)
   },
-  async recordResult(id, result) {
-    await delay()
-    const a = db.appointments.find((x) => x.id === id)
-    if (!a) throw new Error('Cita no encontrada')
-    a.result = result
-    a.status = 'Completada'
-    syncRequest(id, 'Completada')
-    return clone(a)
+
+  async listInbox({ status, topicId, from, to, ...query }) {
+    await delay(250)
+    const list = db.appointments.filter((a) => {
+      const day = a.date || a.desiredDate
+      return (
+        (!status || a.status === status || (status === 'Completada' && a.status === 'Inasistencia')) &&
+        (!topicId || a.topicId === topicId) &&
+        (!from || day >= from) &&
+        (!to || day <= to) &&
+        matches(query.search, a.requester?.name, a.requester?.email, a.topicName)
+      )
+    })
+    const page = paginate(list, query)
+    return { items: page.items.map(out), count: page.count }
+  },
+
+  async getManaged(id) {
+    await delay(150)
+    const a = getAppointment(id)
+    return {
+      ...out(a),
+      history: [
+        { at: a.createdAt ?? new Date().toISOString(), status: 'Pendiente', reason: a.rescheduledFrom ? `Reprogramación de ${a.rescheduledFrom}.` : 'Solicitud creada.' },
+        ...(a.status !== 'Pendiente' ? [{ at: new Date().toISOString(), status: a.status, reason: a.reason }] : []),
+      ],
+    }
+  },
+
+  async approve(id, ap) {
+    await delay(500)
+    const a = getAppointment(id)
+    if (a.status !== 'Pendiente') throw new Error('Solo se aprueba una solicitud pendiente.')
+    if (ap.date < today()) throw new Error('La fecha asignada debe ser futura.')
+    if (a.modality === 'Virtual' && !ap.virtualLink?.trim()) throw new Error('Enlace de la sesión virtual: obligatorio si la asesoría es virtual.')
+    const facilitator = db.users.find((u) => u.id === (ap.facilitatorId || sessionUserId()))
+    const end = ap.end || `${String(Number(ap.start.slice(0, 2)) + 1).padStart(2, '0')}:${ap.start.slice(3, 5)}`
+    const busy = db.appointments.some((x) => x.id !== a.id && x.status === 'Aprobada' && x.facilitatorId === facilitator?.id && x.date === ap.date && x.time < end && ap.start < x.endTime)
+    if (busy) throw new Error('El facilitador ya tiene otra asesoría aprobada a esa hora.')
+    Object.assign(a, { date: ap.date, time: ap.start, endTime: end, facilitatorId: facilitator?.id, facilitatorName: facilitator?.name, virtualLink: ap.virtualLink?.trim() || undefined })
+    setStatus(a, 'Aprobada', ap.reason?.trim() || undefined)
+    const req = db.requests.find((r) => r.id === a.id)
+    if (req) req.scheduledFor = ap.date
+    notify(a.requesterId, 'aprobada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a) })
+    return out(a)
+  },
+
+  async reject(id, reason) {
+    await delay(400)
+    const a = getAppointment(id)
+    if (a.status !== 'Pendiente') throw new Error('Solo se rechaza una solicitud pendiente.')
+    setStatus(a, 'Rechazada', reason)
+    notify(a.requesterId, 'rechazada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: reason })
+    return out(a)
+  },
+
+  async cancelAsStaff(id, reason) {
+    await delay(400)
+    const a = getAppointment(id)
+    if (a.status !== 'Pendiente' && a.status !== 'Aprobada') throw new Error('Esta solicitud ya no se puede cancelar.')
+    setStatus(a, 'Cancelada', reason)
+    notify(a.requesterId, 'cancelada', { servicio: `Asesoría: ${a.topicName}`, fecha: whenOf(a), motivo: reason })
+    return out(a)
+  },
+
+  async listAgenda(from, to) {
+    await delay(250)
+    const me = sessionUserId()
+    return db.appointments
+      .filter((a) => a.facilitatorId === me && a.date && a.date >= from && a.date <= to && a.status !== 'Pendiente')
+      .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
+      .map(out)
+  },
+
+  async getAgendaDetail(id) {
+    await delay(150)
+    return out(getAppointment(id))
+  },
+
+  async record(id, data) {
+    await delay(400)
+    const a = getAppointment(id)
+    if (a.status === 'Pendiente' || a.status === 'Cancelada' || a.status === 'Rechazada') throw new Error('Esta asesoría no se puede registrar.')
+    if (new Date(`${a.date}T${a.time}`).getTime() > Date.now()) throw new Error('El resultado se registra desde la hora de inicio.')
+    if (data.attended && !data.qualityRating) throw new Error('Calificación: obligatoria si la persona asistió.')
+    a.attended = data.attended
+    a.qualityRating = data.attended ? data.qualityRating : null
+    a.result = data.result.trim() || undefined
+    setStatus(a, data.attended ? 'Completada' : 'Inasistencia')
+    return out(a)
   },
 }

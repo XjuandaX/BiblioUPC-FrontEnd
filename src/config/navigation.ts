@@ -79,7 +79,8 @@ export const managementNav: NavGroup[] = [
       { label: 'Recursos académicos', to: '/admin/recursos', icon: 'database', roles: adminRoles },
       { label: 'Usuarios y permisos', to: '/admin/usuarios', icon: 'users', roles: adminRoles },
       { label: 'Líneas de formación', to: '/admin/lineas-formacion', icon: 'book-open', roles: adminRoles },
-      { label: 'Asesorías y jornadas', to: '/admin/asesorias', icon: 'headset', roles: adminRoles },
+      // Bandeja de solicitudes de asesoría y temas (permiso `advisories.manage_advisories`).
+      { label: 'Solicitudes de asesoría', to: '/admin/asesorias', icon: 'headset', roles: adminRoles },
       { label: 'Parámetros generales', to: '/admin/parametros', icon: 'settings', roles: adminRoles },
       { label: 'Estadísticas', to: '/admin/estadisticas', icon: 'bar-chart', roles: adminRoles },
     ],

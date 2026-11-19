@@ -25,6 +25,7 @@ const map: Record<string, Tone> = {
   'En curso': 'violet',
   Finalizada: 'violet',
   Agendada: 'blue',
+  'Por atender': 'blue',
   Inasistencia: 'red',
   Reservada: 'blue',
   Entregada: 'violet',

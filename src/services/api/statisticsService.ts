@@ -12,6 +12,8 @@ interface BackendSummary {
   total: number
   by_service: Series
   by_month: Series
+  /** Misma forma que `by_month`, con etiquetas AAAA-1 (enero a junio) y AAAA-2 (julio a diciembre). */
+  by_semester?: Series
   by_user_type: Series
   by_program: Series
   by_status: Series
@@ -52,6 +54,7 @@ export const statisticsService: IStatisticsService = {
       total: r.total,
       byService: points(r.by_service),
       byMonth: points(r.by_month),
+      bySemester: r.by_semester ? points(r.by_semester) : undefined,
       byUserType: points(r.by_user_type),
       byProgram: points(r.by_program),
       byStatus: points(r.by_status),

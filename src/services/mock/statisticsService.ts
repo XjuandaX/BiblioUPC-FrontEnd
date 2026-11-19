@@ -11,8 +11,8 @@ export const statisticsService: IStatisticsService = {
     await delay(300)
     const r = buildMockStats(filters)
     const lines = [['Dimensión', 'Categoría', 'Total'], ...r.byService.map((p) => ['Servicio', p.label, p.value]), ...r.byMonth.map((p) => ['Mes', p.label, p.value]), ...r.byStatus.map((p) => ['Estado', p.label, p.value])]
-    // En modo demostración solo se genera CSV (el Excel lo arma el backend).
+    // En modo demostración solo se genera CSV (el Excel y el PDF los arma el backend).
     const blob = new Blob(['﻿' + lines.map((l) => l.join(';')).join('\n')], { type: 'text/csv;charset=utf-8' })
-    return { blob, filename: `estadisticas_${filters.from}_${filters.to}_demo.${format === 'xlsx' ? 'csv' : format}` }
+    return { blob, filename: `estadisticas_${filters.from}_${filters.to}_demo.csv` }
   },
 }

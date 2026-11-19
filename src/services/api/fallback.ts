@@ -1,4 +1,4 @@
-import type { IAdvisoryService, ITabletsService } from '../contracts'
+import type { ITabletsService } from '../contracts'
 import { mockImplementation as mock } from '../mock'
 
 /**
@@ -8,36 +8,13 @@ import { mockImplementation as mock } from '../mock'
  * Cuando el backend devuelve datos reales, estos envoltorios no intervienen.
  *
  * Los usuarios nunca se completan con muestras: el backend rechaza (400) a quien no exista o no tenga el rol,
- * así que los selectores de personas (facilitador de una jornada, reserva en nombre de un tercero) solo
+ * así que los selectores de personas (facilitador de una asesoría, reserva en nombre de un tercero) solo
  * ofrecen cuentas reales.
  */
 
 const isBackendNumber = (id: string) => /^\d+$/.test(id)
-/** Radicados que entrega el backend: AS-12, TB-7. Los de muestra llevan el año (AS-2026-0412). */
+/** Radicados que entrega el backend: TB-7. Los de muestra llevan el año (TB-2026-0412). */
 const isBackendRef = (prefix: string, id: string) => new RegExp(`^${prefix}-\\d+$`).test(id)
-
-export function withAdvisoryFallback(real: IAdvisoryService): IAdvisoryService {
-  const sample = (topicId: string) => !isBackendNumber(topicId)
-  return {
-    ...real,
-    async listTopics(onlyActive) {
-      const topics = await real.listTopics(onlyActive)
-      return topics.length ? topics : mock.advisory.listTopics(onlyActive)
-    },
-    async listTopicsPage(query) {
-      const page = await real.listTopicsPage(query)
-      return page.count || query.search ? page : mock.advisory.listTopicsPage(query)
-    },
-    saveTopic: (topic) => (topic.id && sample(topic.id) ? mock.advisory.saveTopic(topic) : real.saveTopic(topic)),
-    getSlots: (topicId, week) => (sample(topicId) ? mock.advisory.getSlots(topicId, week) : real.getSlots(topicId, week)),
-    getMonth: (topicId, month) => (sample(topicId) ? mock.advisory.getMonth(topicId, month) : real.getMonth(topicId, month)),
-    book: (userId, payload) => (sample(payload.topicId) ? mock.advisory.book(userId, payload) : real.book(userId, payload)),
-    cancelAppointment: (id) => (isBackendRef('AS', id) ? real.cancelAppointment(id) : mock.advisory.cancelAppointment(id)),
-    reschedule: (id, target) => (isBackendRef('AS', id) ? real.reschedule(id, target) : mock.advisory.reschedule(id, target)),
-    recordResult: (id, result) => (isBackendRef('AS', id) ? real.recordResult(id, result) : mock.advisory.recordResult(id, result)),
-    markNoShow: (id, note) => (isBackendRef('AS', id) ? real.markNoShow(id, note) : mock.advisory.markNoShow(id, note)),
-  }
-}
 
 export function withTabletsFallback(real: ITabletsService): ITabletsService {
   return {

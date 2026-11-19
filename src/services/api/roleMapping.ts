@@ -87,6 +87,10 @@ export interface BackendUser {
   phone?: string
   is_active: boolean
   roles?: string[]
+  /** Solo en `/me/`: política de tratamiento de datos. */
+  privacy_acceptance_required?: boolean
+  privacy_accepted_at?: string | null
+  privacy_version?: string | null
 }
 
 export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperuser = false, permissions?: string[]): User {
@@ -105,5 +109,8 @@ export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperu
     userType: u.user_type_display || (u.user_type ? USER_TYPE_LABEL[u.user_type] : undefined),
     backendRoles: roles,
     ...(permissions ? { permissions } : {}),
+    institutionalId: u.institutional_id || undefined,
+    privacyRequired: u.privacy_acceptance_required ?? false,
+    privacyAcceptedAt: u.privacy_accepted_at ?? undefined,
   }
 }

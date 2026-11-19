@@ -56,6 +56,9 @@ const FIELD_LABELS: Record<string, string> = {
   purpose: 'Propósito',
   objective: 'Objetivo',
   need_description: 'Necesidad',
+  virtual_link: 'Enlace de la sesión virtual',
+  group_size: 'Personas',
+  hours: 'Horas',
 }
 
 const display = (value: string | number) => {
@@ -123,7 +126,7 @@ export const requestsService: IRequestsService = {
     if (id.startsWith('CP-')) {
       await http.post(`/trainings/requests/${numId(id)}/cancel/`, { reason: reason ?? '' })
     } else if (id.startsWith('AS-')) {
-      await advisoryService.cancelAppointment(id)
+      await advisoryService.cancelMine(id, reason)
     } else if (id.startsWith('ES-')) {
       await spacesService.cancelOwn(id, reason)
     } else if (id.startsWith('TB-')) {

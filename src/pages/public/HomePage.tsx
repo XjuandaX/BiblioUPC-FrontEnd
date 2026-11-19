@@ -138,7 +138,7 @@ export default function HomePage() {
           <h2 className="text-lg font-extrabold">¿Necesitas ayuda rápida con tus consultas?</h2>
           <p className="text-sm text-ink-soft">Agenda una asesoría con el equipo de la Biblioteca y resuelve tus dudas de forma personalizada.</p>
         </div>
-        <Button to="/asesorias" icon="headset">Agendar asesoría</Button>
+        <Button to="/asesorias" icon="headset">Solicitar asesoría</Button>
       </section>
     </div>
   )

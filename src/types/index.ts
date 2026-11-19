@@ -32,6 +32,12 @@ export interface User {
   backendRoles?: string[]
   /** Códigos de permiso del backend (`/me/access/`). Solo se conocen para el usuario de la sesión. */
   permissions?: string[]
+  /** Cédula o código institucional (`institutional_id`). */
+  institutionalId?: string
+  /** true = debe aceptar la versión vigente de la política de datos antes de seguir (`privacy_acceptance_required`). */
+  privacyRequired?: boolean
+  /** Fecha en que aceptó la política de datos. */
+  privacyAcceptedAt?: string
 }
 
 export type RequestStatus =
@@ -130,58 +136,119 @@ export type TrainingRequestPayload = Pick<
   'modality' | 'lineId' | 'date' | 'time' | 'objective' | 'group' | 'participants'
 >
 
+/** Tema de asesoría. Ya no tiene jornadas ni franjas: la Biblioteca asigna la fecha al aprobar cada solicitud. */
 export interface AdvisoryTopic {
   id: string
   name: string
   description: string
   icon: string
-  facilitatorId: string
-  facilitatorName: string
-  /** Franjas recurrentes que el administrador bloquea para este tema: "<díaSemana>-<HH:mm>" (1=lunes … 6=sábado). */
-  blockedSlots: string[]
-  capacity: number // cupos por franja
-  modalities: Modality[]
-  validFrom: string
-  validTo: string
-  exceptions: string[] // fechas yyyy-MM-dd sin atención
   active: boolean
 }
 
-export type SlotState = 'Disponible' | 'Ocupado' | 'No disponible'
+/**
+ * Estado de una asesoría. Pendiente → (la Biblioteca aprueba con fecha) Aprobada → Completada o Inasistencia.
+ * Pendiente también puede terminar Rechazada o Cancelada; Aprobada, Cancelada.
+ */
+export type AppointmentStatus = 'Pendiente' | 'Aprobada' | 'Completada' | 'Inasistencia' | 'Cancelada' | 'Rechazada'
 
-export interface AdvisorySlot {
-  date: string
-  time: string
-  state: SlotState
+export type EducationLevel = 'UNDERGRADUATE' | 'POSTGRADUATE' | 'OTHER'
+
+export interface AppointmentRequester {
+  name: string
+  email: string
+  /** "Estudiante", "Docente" o "Administrativo". */
+  userType: string
+  phone: string
 }
 
+/** Solicitud de asesoría (HU-14). La fecha real (`date`, `time`) solo existe cuando la Biblioteca la aprueba. */
 export interface Appointment {
+  /** Radicado del portal: AS-<id>. */
   id: string
+  /** Id de la solicitud en el backend (`request_id`): el de «Mis solicitudes» y el del QR de asistencia. */
+  requestId?: number
   topicId: string
   topicName: string
-  facilitatorId: string
+  status: AppointmentStatus
+  modality: Modality
+  need: string
+  /** Fecha y hora que pidió el usuario. */
+  desiredDate: string
+  desiredTime: string
+  /** Fecha y horas asignadas al aprobar (vacías mientras está pendiente). */
   date: string
   time: string
-  modality: Modality
-  requesterId: string
-  requesterName: string
-  requesterProgram: string
-  requesterEmail: string
-  need: string
-  status: 'Agendada' | 'Completada' | 'Inasistencia' | 'Cancelada' | 'Rechazada'
+  endTime: string
+  facilitatorName?: string
+  virtualLink?: string
+  educationLevel?: EducationLevel
+  faculty?: string
+  program?: string
+  semester?: string
+  subject?: string
+  groupSize: number
+  /** Nombres de los demás integrantes (groupSize - 1). */
+  members: string[]
+  contactPhone?: string
+  /** Radicado de la solicitud que se reprogramó para crear esta. */
+  rescheduledFrom?: string
+  /** Datos del solicitante (bandeja de la Biblioteca y agenda del facilitador). */
+  requester?: AppointmentRequester
+  attended?: boolean | null
+  /** Calificación de la calidad (1 a 5) que registra el facilitador. */
+  qualityRating?: number | null
   result?: string
-  /** Motivo del rechazo o del cambio hecho por el personal. */
+  /** Motivo del rechazo o de la cancelación. */
+  reason?: string
+  createdAt?: string
+  history?: RequestHistoryEntry[]
+}
+
+/** Formulario de solicitud de asesoría. */
+export interface AppointmentPayload {
+  topicId: string
+  modality: Modality
+  need: string
+  desiredDate: string
+  desiredTime: string
+  educationLevel: EducationLevel
+  faculty: string
+  program: string
+  semester: string
+  subject: string
+  /** Personas en total, incluida quien solicita. */
+  groupSize: number
+  members: string[]
+  contactPhone: string
+}
+
+/** La Biblioteca aprueba una asesoría asignándole fecha (y, si quiere, hora de fin, facilitador y enlace). */
+export interface AppointmentApproval {
+  date: string
+  start: string
+  end?: string
+  /** Id del usuario con rol Facilitador; vacío = la atiende quien aprueba. */
+  facilitatorId?: string
+  /** Obligatorio si la asesoría es virtual. */
+  virtualLink?: string
   reason?: string
 }
 
-export interface AppointmentPayload {
-  topicId: string
-  date: string
-  time: string
-  modality: Modality
-  faculty: string
+/** QR de asistencia de una asesoría o capacitación aprobada (`GET /attendance/{request_id}/qr/`). */
+export interface AttendanceQr {
+  requestId: number
+  token: string
+  validFrom: string
+  validUntil: string
+}
+
+/** Asistente que escaneó el QR. */
+export interface AttendanceRecord {
+  requestId: number
+  fullName: string
   program: string
-  need: string
+  semester: string
+  createdAt: string
 }
 
 export type SpaceStatus = 'Activo' | 'Inactivo' | 'En mantenimiento'
@@ -369,6 +436,8 @@ export interface StatsReport {
   total: number
   byService: StatsPoint[]
   byMonth: StatsPoint[] // label = yyyy-MM
+  /** Usos por semestre: AAAA-1 (enero a junio) y AAAA-2 (julio a diciembre). */
+  bySemester?: StatsPoint[]
   byUserType: StatsPoint[]
   byProgram: StatsPoint[]
   byStatus: StatsPoint[]
@@ -405,6 +474,8 @@ export interface RepositoryStatus {
   available: boolean
   url: string | null
   message?: string
+  /** Solo Koha: enlace del módulo del personal (null si no está configurado). */
+  staffUrl?: string | null
 }
 
 export interface AcademicPeriod {
@@ -459,10 +530,32 @@ export interface GeneralSettings {
   periods: AcademicPeriod[]
   holidays: Holiday[]
   openingHours: OpeningHour[]
-  minHoursToRequest: number
+  /** Días de anticipación para pedir un espacio, una asesoría o una capacitación (`min-notice-days`). */
+  minNoticeDays: number
+  /** Horas antes del servicio hasta las que se cancela o reprograma lo ya aprobado (`cancel-min-hours`). */
   minHoursToCancel: number
   /** Dirección de depósito del Repositorio Institucional (HU-11). Vacía = no configurada. */
   repositoryUrl: string
+  /** Límites de asesorías, tablets y asistencia con QR. */
+  limits: ServiceLimits
+}
+
+/** Valores que la administración puede cambiar (parámetros generales del backend). */
+export interface ServiceLimits {
+  /** `advisory-duration-minutes`: duración de una asesoría aprobada sin hora de fin. */
+  advisoryDurationMinutes: number
+  /** `advisory-max-group`: personas por asesoría. */
+  advisoryMaxGroup: number
+  /** `tablet-loan-hours`: duración por defecto de un préstamo de tablet. */
+  tabletLoanHours: number
+  /** `tablet-max-loan-hours`: duración máxima. */
+  tabletMaxLoanHours: number
+  /** `tablet-max-days-ahead`: días máximos de anticipación. */
+  tabletMaxDaysAhead: number
+  /** `tablet-pickup-minutes`: tiempo para recoger la tablet antes de que se cancele sola. */
+  tabletPickupMinutes: number
+  /** `attendance-qr-hours`: vigencia del QR desde el inicio de la sesión. */
+  attendanceQrHours: number
 }
 
 export type NotificationKind = 'creada' | 'aprobada' | 'rechazada' | 'modificada' | 'cancelada' | 'finalizada' | 'fecha' | 'bloqueo' | 'recordatorio' | 'vencido'
@@ -531,18 +624,30 @@ export interface TabletIncident {
   createdAt: string
 }
 
-export interface TabletAvailability {
-  total: number
+/** Hora de inicio posible para un préstamo de la duración elegida (cada 30 minutos), con las tablets libres. */
+export interface TabletSlot {
+  start: string
+  end: string
   available: number
+}
+
+/** Siguiente horario con tablets libres (respuesta 409 al pedir un préstamo). */
+export interface TabletNextSlot extends TabletSlot {
+  date: string
 }
 
 /** Tipo de usuario en la Universidad (el `user_type` del backend). Es distinto del rol en el portal. */
 export type UserTypeName = 'Estudiante' | 'Docente' | 'Administrativo'
 
-/** Datos del formulario de registro: paso 1 para todos y paso 2 (académico) solo para estudiantes. */
+/**
+ * Datos del registro (`POST /register/`): paso 1 para todos y paso 2 (académico) solo para estudiantes.
+ * La cuenta queda activa de inmediato y sin rol.
+ */
 export interface RegistrationPayload {
   firstName: string
   lastName: string
+  /** Cédula o código institucional (`institutional_id`). */
+  institutionalId: string
   userType: UserTypeName
   email: string
   password: string
@@ -550,28 +655,6 @@ export interface RegistrationPayload {
   faculty?: string
   program?: string
   semester?: string
-  /** Imagen del carné estudiantil (data URL; al backend se envía como archivo). Obligatoria para estudiantes. */
-  studentCard?: string
-  /** Aceptó el reglamento general de servicios y préstamos. */
-  termsAccepted: boolean
-}
-
-export type RegistrationStatus = 'Pendiente' | 'Aprobada' | 'Rechazada'
-
-/** Solicitud de cuenta (estudiante, docente o administrativo) que el administrador acepta o rechaza. */
-export interface RegistrationRequest {
-  id: string
-  name: string
-  email: string
-  userType: UserTypeName
-  phone: string
-  createdAt: string
-  status: RegistrationStatus
-  reason?: string
-  /** Datos académicos (solo estudiantes). */
-  faculty?: string
-  program?: string
-  semester?: string
-  /** URL o data URL de la imagen del carné estudiantil. */
-  studentCard?: string
+  /** Aceptó la política de tratamiento de datos personales (`accept_privacy`). */
+  privacyAccepted: boolean
 }

@@ -33,3 +33,11 @@ export const facultyOf = (program: string) => facultyNames.find((f) => faculties
 
 /** Semestres que se pueden elegir en el perfil (el backend acepta 1 a 99 o un periodo "2026-1"). */
 export const semesters = Array.from({ length: 10 }, (_, i) => String(i + 1))
+
+/** Nivel de formación del solicitante de una asesoría (`education_level`). */
+export const educationLevels = [
+  { value: 'UNDERGRADUATE', label: 'Pregrado' },
+  { value: 'POSTGRADUATE', label: 'Posgrado' },
+  { value: 'OTHER', label: 'Otro' },
+] as const
+export const educationLevelLabel = (v?: string) => educationLevels.find((l) => l.value === v)?.label ?? ''

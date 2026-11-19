@@ -23,7 +23,6 @@ interface BackendSpace {
   capacity: number
   photo: string | null
   status?: 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE'
-  requires_approval?: boolean
   schedules?: (BackendSchedule & { is_active?: boolean })[]
   /** Vacíos ("") si no se han definido. Se envía el código; se muestra el `*_display`. */
   kind?: string
@@ -50,7 +49,8 @@ const toSpace = (s: BackendSpace): Space => {
     openTime: opens[0] ?? '08:00',
     closeTime: closes[closes.length - 1] ?? '18:00',
     status: STATUS_FROM_BACKEND[s.status ?? 'ACTIVE'] ?? 'Activo',
-    features: s.requires_approval === false ? ['Reserva con aprobación automática'] : [],
+    // Toda reserva queda Pendiente hasta que la aprueba el gestor de espacios (ya no hay aprobación automática).
+    features: [],
   }
 }
 

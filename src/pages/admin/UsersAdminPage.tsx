@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { UseQueryResult } from '@tanstack/react-query'
-import type { RegistrationRequest, User } from '@/types'
+import type { User } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, DashboardCard } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -21,23 +20,15 @@ import { services } from '@/services'
 import { cn, initials } from '@/utils/misc'
 import { fmtDateTime } from '@/utils/dates'
 
-/** RF07: asignar o retirar roles y atender las solicitudes de cuenta. La verificación real de permisos la hace el backend. */
+/**
+ * RF07: asignar o retirar roles y activar o desactivar cuentas. La verificación real de permisos la hace el backend.
+ * Las cuentas de la comunidad ya no se aprueban: el registro con el correo institucional las deja activas y sin rol.
+ */
 export default function UsersAdminPage() {
-  const [tab, setTab] = useState<'usuarios' | 'solicitudes'>('usuarios')
-  const requests = useQuery({ queryKey: [...qk.users, 'registrations'], queryFn: () => services.users.listRegistrationRequests(), retry: false })
-  const pending = requests.data?.filter((r) => r.status === 'Pendiente').length
-
   return (
     <>
-      <PageHeader title="Usuarios y permisos" description="Asigna el rol de Facilitador o de Gestor de espacios a tus trabajadores y atiende las solicitudes de cuenta. La comunidad no necesita rol." />
-      <Segmented
-        label="Sección"
-        value={tab}
-        onChange={setTab}
-        className="mb-5"
-        options={[{ value: 'usuarios', label: 'Usuarios' }, { value: 'solicitudes', label: 'Solicitudes de cuenta', count: pending }]}
-      />
-      {tab === 'usuarios' ? <UsersSection /> : <RegistrationSection query={requests} />}
+      <PageHeader title="Usuarios y permisos" description="Asigna el rol de Facilitador o de Gestor de espacios a tus trabajadores. La comunidad se registra sola con su correo institucional y no necesita rol." />
+      <UsersSection />
     </>
   )
 }
@@ -154,124 +145,5 @@ function UsersSection() {
         onConfirm={() => toToggle && setActive.mutate(toToggle)}
       />
     </>
-  )
-}
-
-type TypeFilter = 'Todas' | RegistrationRequest['userType']
-
-/** Solicitudes de cuenta (estudiantes con su carné, docentes y administrativos): el administrador las acepta o las rechaza. */
-function RegistrationSection({ query }: { query: UseQueryResult<RegistrationRequest[]> }) {
-  const [type, setType] = useState<TypeFilter>('Todas')
-  const [onlyPending, setOnlyPending] = useState(true)
-  const [rejecting, setRejecting] = useState<RegistrationRequest | null>(null)
-  const [viewing, setViewing] = useState<RegistrationRequest | null>(null)
-  const decide = useAction((v: { id: string; approve: boolean; reason?: string }) => services.users.decideRegistration(v.id, v.approve, v.reason), {
-    success: 'Solicitud atendida.',
-    invalidate: ['users'],
-    onSuccess: () => { setRejecting(null); setViewing(null) },
-  })
-  const all = query.data ?? []
-  const matches = (r: RegistrationRequest, t: TypeFilter) => (t === 'Todas' || r.userType === t) && (!onlyPending || r.status === 'Pendiente')
-  const rows = all.filter((r) => matches(r, type))
-  const pg = usePagination(rows, `${type}|${onlyPending}`)
-
-  if (query.isPending) return <Card><LoadingState /></Card>
-  if (query.isError) {
-    return (
-      <Card>
-        <EmptyState icon="info" title="Solicitudes de cuenta no disponibles" description={query.error instanceof Error ? query.error.message : 'No pudimos cargar las solicitudes.'} action={<Button variant="soft" icon="refresh" onClick={() => query.refetch()}>Reintentar</Button>} />
-      </Card>
-    )
-  }
-
-  return (
-    <Card padded={false} className="p-2 sm:p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-center gap-3 pt-2">
-        <Segmented
-          label="Filtrar por tipo de usuario"
-          value={type}
-          onChange={setType}
-          options={(['Todas', 'Estudiante', 'Docente', 'Administrativo'] as const).map((t) => ({ value: t, label: t === 'Todas' ? 'Todas' : `${t}s`, count: all.filter((r) => matches(r, t)).length }))}
-        />
-        <label className="flex items-center gap-2 text-sm font-semibold text-ink-soft"><input type="checkbox" className="size-4 accent-brand-700" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} />Solo pendientes</label>
-      </div>
-      {!rows.length ? (
-        <EmptyState icon="users" title="No hay solicitudes" description={onlyPending ? 'No hay solicitudes pendientes con ese filtro.' : 'No hay solicitudes con ese filtro.'} />
-      ) : (
-        <>
-          <DataTable
-            caption="Solicitudes de cuenta"
-            rows={pg.slice}
-            rowKey={(r) => r.id}
-            onRowClick={setViewing}
-            columns={[
-              { header: 'Solicitante', cell: (r) => <><p className="font-semibold">{r.name}</p><p className="font-mono text-xs text-ink-soft">{r.email}</p></> },
-              { header: 'Tipo', cell: (r) => <><p>{r.userType}</p>{r.program && <p className="text-xs text-ink-soft">{r.program}{r.semester ? ` · ${r.semester}.º sem.` : ''}</p>}{r.userType === 'Estudiante' && <p className={cn('text-[11px] font-semibold', r.studentCard ? 'text-brand-700' : 'text-amber-700')}>{r.studentCard ? 'Carné adjunto' : 'Sin carné'}</p>}</> },
-              { header: 'Teléfono', cell: (r) => r.phone },
-              { header: 'Fecha', cell: (r) => fmtDateTime(r.createdAt) },
-              { header: 'Estado', cell: (r) => <><StatusBadge status={r.status} />{r.reason && <p className="mt-1 text-xs text-ink-soft">{r.reason}</p>}</> },
-              {
-                header: 'Acciones',
-                hideLabelOnMobile: true,
-                cell: (r) => (
-                  <div className="flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
-                    <Button size="sm" variant="ghost" icon="eye" onClick={() => setViewing(r)}>Ver</Button>
-                    {r.status === 'Pendiente' && <Button size="sm" icon="check" loading={decide.isPending && decide.variables?.id === r.id && decide.variables.approve} onClick={() => decide.mutate({ id: r.id, approve: true })}>Aceptar</Button>}
-                    {r.status === 'Pendiente' && <Button size="sm" variant="dangerSoft" icon="x" onClick={() => setRejecting(r)}>Rechazar</Button>}
-                  </div>
-                ),
-              },
-            ]}
-          />
-          <Pagination page={pg.page} pages={pg.pages} total={pg.total} onChange={pg.setPage} />
-        </>
-      )}
-      <p className="mt-3 px-2 text-xs text-ink-soft">Al aceptar, la persona podrá ingresar con su correo institucional y la contraseña que eligió al registrarse. En los estudiantes, verifica que el carné adjunto coincida con el nombre y el programa.</p>
-      <Modal
-        open={!!viewing}
-        size="lg"
-        title="Solicitud de cuenta"
-        description={viewing ? `${viewing.name} · ${viewing.email}` : undefined}
-        onClose={() => setViewing(null)}
-        footer={<>
-          <Button variant="ghost" onClick={() => setViewing(null)}>Cerrar</Button>
-          {viewing?.status === 'Pendiente' && <Button variant="dangerSoft" icon="x" onClick={() => { setRejecting(viewing); setViewing(null) }}>Rechazar</Button>}
-          {viewing?.status === 'Pendiente' && <Button icon="check" disabled={viewing.userType === 'Estudiante' && !viewing.studentCard} loading={decide.isPending} onClick={() => decide.mutate({ id: viewing.id, approve: true })}>Aceptar</Button>}
-        </>}
-      >
-        {viewing && (
-          <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={viewing.status} /><span className="text-xs text-ink-soft">Enviada el {fmtDateTime(viewing.createdAt)}</span></div>
-            <dl className="grid gap-3 sm:grid-cols-2">
-              {([['Tipo de usuario', viewing.userType], ['Teléfono', viewing.phone], ...(viewing.userType === 'Estudiante' ? [['Facultad', viewing.faculty || '—'], ['Programa', viewing.program || '—'], ['Semestre', viewing.semester ? `${viewing.semester}.º semestre` : '—']] : [])] as [string, string][]).map(([k, v]) => (
-                <div key={k} className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>
-              ))}
-            </dl>
-            {viewing.userType === 'Estudiante' && (
-              <div>
-                <p className="mb-1.5 text-[11px] font-bold uppercase text-ink-soft">Carné estudiantil</p>
-                {viewing.studentCard ? (
-                  <a href={viewing.studentCard} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-line bg-tint">
-                    <img src={viewing.studentCard} alt={`Carné estudiantil de ${viewing.name}`} className="mx-auto max-h-72 object-contain" />
-                  </a>
-                ) : <p className="rounded-xl bg-amber-50 p-3 text-amber-900">La solicitud no trae la imagen del carné: no se puede aceptar hasta verificarlo.</p>}
-              </div>
-            )}
-            {viewing.reason && <div className="rounded-xl bg-red-50 p-3"><p className="text-[11px] font-bold uppercase text-red-700">Motivo del rechazo</p><p className="text-red-900">{viewing.reason}</p></div>}
-          </div>
-        )}
-      </Modal>
-      <ConfirmDialog
-        open={!!rejecting}
-        title="Rechazar solicitud de cuenta"
-        message={rejecting ? `${rejecting.name} (${rejecting.email}) no podrá ingresar a BiblioUPC.` : undefined}
-        reasonLabel="Motivo del rechazo"
-        confirmLabel="Rechazar"
-        tone="danger"
-        loading={decide.isPending}
-        onCancel={() => setRejecting(null)}
-        onConfirm={(reason) => rejecting && decide.mutate({ id: rejecting.id, approve: false, reason })}
-      />
-    </Card>
   )
 }

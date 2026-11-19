@@ -4,7 +4,7 @@
  * (p. ej. aprobar una capacitación) se refleje en todas las pantallas.
  */
 import { clone } from '@/utils/misc'
-import { mockRegistrationRequests, mockUsers } from '@/mocks/users'
+import { demoUserByRole, mockUsers } from '@/mocks/users'
 import { mockRequests } from '@/mocks/requests'
 import { mockTrainingLines, mockTrainingRequests } from '@/mocks/training'
 import { mockAdvisoryTopics, mockAppointments } from '@/mocks/advisories'
@@ -16,12 +16,10 @@ import { mockActivities } from '@/mocks/activities'
 import { mockNotifications } from '@/mocks/notifications'
 import { mockLoans } from '@/mocks/tabletLoans'
 import { mockManagedResources, mockResourceCategories } from '@/mocks/resources'
-import type { RegistrationPayload, RegistrationRequest, RequestStatus, ServiceRequest } from '@/types'
+import type { AppointmentStatus, RequestStatus, ServiceRequest } from '@/types'
 
 export const db = {
   users: clone(mockUsers),
-  /** Solicitudes de cuenta de docentes y administrativos (con los datos del formulario), solo en memoria. */
-  registrationRequests: clone(mockRegistrationRequests) as (RegistrationRequest & { payload?: RegistrationPayload })[],
   requests: clone(mockRequests),
   trainingLines: clone(mockTrainingLines),
   trainingRequests: clone(mockTrainingRequests),
@@ -39,6 +37,35 @@ export const db = {
   loans: clone(mockLoans),
   resourceCategories: clone(mockResourceCategories),
   resources: clone(mockManagedResources),
+}
+
+/** Estado de una asesoría → estado en «Mis solicitudes». */
+export const requestStatusOf = (s: AppointmentStatus): RequestStatus => (s === 'Inasistencia' ? 'Completada' : s)
+
+// Cada asesoría de ejemplo aparece en «Mis solicitudes» de quien la pidió.
+db.requests.push(
+  ...db.appointments.map((a): ServiceRequest => ({
+    id: a.id,
+    userId: a.requesterId,
+    kind: 'asesoria',
+    title: `Asesoría: ${a.topicName}`,
+    status: requestStatusOf(a.status),
+    createdAt: a.createdAt ?? new Date().toISOString(),
+    updatedAt: a.createdAt ?? new Date().toISOString(),
+    scheduledFor: a.date || undefined,
+    detail: `${a.modality} · ${a.need}`,
+    reason: a.reason,
+  })),
+)
+
+/** Usuario de la sesión de demostración (el rol elegido se guarda en el navegador). */
+export function sessionUserId(): string | undefined {
+  try {
+    const role = localStorage.getItem('crai.demoRole')
+    return role ? demoUserByRole[role] : undefined
+  } catch {
+    return undefined
+  }
 }
 
 export function pushRequest(r: ServiceRequest) {

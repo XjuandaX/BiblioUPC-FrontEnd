@@ -5,6 +5,7 @@ import { contentService } from './contentService'
 import { requestsService } from './requestsService'
 import { trainingService } from './trainingService'
 import { advisoryService } from './advisoryService'
+import { attendanceService } from './attendanceService'
 import { spacesService } from './spacesService'
 import { tabletsService } from './tabletsService'
 import { statisticsService } from './statisticsService'
@@ -18,6 +19,7 @@ export const mockImplementation: Services = {
   requests: requestsService,
   training: trainingService,
   advisory: advisoryService,
+  attendance: attendanceService,
   spaces: spacesService,
   tablets: tabletsService,
   statistics: statisticsService,

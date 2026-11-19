@@ -34,8 +34,9 @@ export default function MyRequestsPage() {
   const [rescheduleId, setRescheduleId] = useState<string | null>(null)
 
   const query = useQuery({ queryKey: qk.requests(user?.id), queryFn: () => services.requests.listForUser(user!.id), enabled: !!user })
-  const appointments = useQuery({ queryKey: qk.appointments({ userId: user?.id }), queryFn: () => services.advisory.listAppointments({ userId: user!.id }), enabled: !!user })
-  const appointmentOf = (id: string) => appointments.data?.find((a) => a.id === id && a.status === 'Agendada') ?? null
+  const appointments = useQuery({ queryKey: qk.appointments({ userId: user?.id }), queryFn: () => services.advisory.listMine(), enabled: !!user })
+  // Una asesoría pendiente o aprobada se puede reprogramar (se crea una solicitud nueva).
+  const appointmentOf = (id: string) => appointments.data?.find((a) => a.id === id && (a.status === 'Pendiente' || a.status === 'Aprobada')) ?? null
   const cancel = useAction((v: { id: string; reason?: string }) => services.requests.cancel(v.id, v.reason), {
     success: 'Solicitud cancelada.',
     invalidate: ['requests', 'reservations', 'trainingRequests', 'appointments', 'slots', 'week', 'month', 'loans', 'stats'],
@@ -179,7 +180,7 @@ export default function MyRequestsPage() {
         )}
       </QueryBoundary>
 
-      <RescheduleModal appointment={rescheduleId ? appointmentOf(rescheduleId) : null} onClose={() => setRescheduleId(null)} />
+      <RescheduleModal appointment={rescheduleId ? appointmentOf(rescheduleId) : null} onClose={() => setRescheduleId(null)} onDone={(created) => setSelectedId(created.id)} />
       <ConfirmDialog
         open={!!toCancel}
         title="¿Cancelar esta solicitud?"

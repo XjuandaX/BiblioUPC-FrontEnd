@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { eachDayOfInterval, endOfMonth, getDay, parseISO, startOfMonth } from 'date-fns'
-import type { Appointment } from '@/types'
+import type { Appointment, AppointmentStatus } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -12,111 +12,163 @@ import { Segmented } from '@/components/ui/Segmented'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
 import { Modal } from '@/components/ui/Modal'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormField, Textarea } from '@/components/ui/FormField'
 import { WeekNav } from '@/components/calendar/WeekGrid'
-import { RescheduleModal } from '@/components/domain/RescheduleModal'
-import { useAuth } from '@/context/AuthContext'
-import { qk, useAction, useQuery } from '@/hooks/useData'
+import { AttendanceQrModal } from '@/components/domain/AttendanceQrModal'
+import { useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { ALL_ADVISORY_TIMES, WEEK_DAYS } from '@/config/schedule'
 import { addDaysISO, fmt, fmtTime, mondayOf, toISODate, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
-type Status = Appointment['status']
-const STATUSES: Status[] = ['Agendada', 'Completada', 'Inasistencia', 'Cancelada', 'Rechazada']
+type Status = Extract<AppointmentStatus, 'Aprobada' | 'Completada' | 'Inasistencia' | 'Cancelada'>
+const STATUSES: Status[] = ['Aprobada', 'Completada', 'Inasistencia', 'Cancelada']
 
-/** Colores del calendario por estado de la cita (mismo lenguaje visual que el calendario de agendamiento). */
-const chip: Record<Status, string> = {
-  Agendada: 'bg-emerald-200/80 text-brand-900 hover:bg-emerald-300',
+/** Colores del calendario por estado de la cita. */
+const chip: Record<string, string> = {
+  Aprobada: 'bg-emerald-200/80 text-brand-900 hover:bg-emerald-300',
   Completada: 'bg-sky-100 text-sky-900 hover:bg-sky-200',
   Inasistencia: 'bg-amber-100 text-amber-900 hover:bg-amber-200',
   Cancelada: 'bg-slate-100 text-slate-500 line-through hover:bg-slate-200',
   Rechazada: 'bg-slate-100 text-slate-500 line-through hover:bg-slate-200',
+  Pendiente: 'bg-slate-100 text-slate-500',
 }
-const legend: { label: string; cls: string }[] = [
-  { label: 'Agendada', cls: chip.Agendada },
+const legend = [
+  { label: 'Por atender', cls: chip.Aprobada },
   { label: 'Completada', cls: chip.Completada },
   { label: 'Inasistencia', cls: chip.Inasistencia },
-  { label: 'Cancelada o rechazada', cls: 'bg-slate-100' },
+  { label: 'Cancelada', cls: 'bg-slate-100' },
 ]
+const statusLabel = (s: AppointmentStatus) => (s === 'Aprobada' ? 'Por atender' : s)
 
-const firstName = (name: string) => name.split(' ')[0] || 'Solicitante'
-/** ¿Ya empezó la cita? El resultado solo se registra desde la hora de inicio (HU-15, CA3). */
-const started = (a: Appointment) => new Date(`${a.date}T${a.time}`).getTime() <= Date.now()
+const requesterOf = (a: Appointment) => a.requester?.name || 'Solicitante'
+const firstName = (a: Appointment) => requesterOf(a).split(' ')[0]
+/** ¿Ya empezó la cita? La asistencia solo se registra desde la hora de inicio (HU-15, CA3). */
+const started = (a: Appointment) => !!a.date && new Date(`${a.date}T${a.time}`).getTime() <= Date.now()
+/** Fila del calendario (franjas de 1 hora): una cita de las 9:30 se muestra en la de las 9:00. */
+const hourOf = (time: string) => `${time.slice(0, 2)}:00`
 
-/** Detalle de una cita con las acciones del personal: resultado, inasistencia, cambiar fecha y rechazar. */
-function AppointmentModal({ appt, onClose, onReschedule }: { appt: Appointment | null; onClose: () => void; onReschedule: (a: Appointment) => void }) {
+/** Agenda: lo aprobado y lo ya registrado que atiende el usuario, en las semanas que cubren el periodo. */
+const agendaKey = (from: string, to: string) => ['agenda', from, to] as const
+
+function Stars({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Calificación de la calidad" className="flex gap-1">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} de 5`} onClick={() => onChange(n)} className={cn('grid size-10 place-items-center rounded-lg transition-colors', n <= value ? 'bg-amber-100 text-amber-600' : 'bg-tint text-slate-300 hover:text-amber-400')}>
+          <Icon name="star" size={22} className={n <= value ? 'fill-current' : ''} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Detalle de una cita: solicitante, grupo, necesidad, enlace; registrar (o corregir) la asistencia y mostrar el QR. */
+function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose: () => void }) {
+  const [attended, setAttended] = useState(true)
+  const [rating, setRating] = useState(0)
   const [result, setResult] = useState('')
+  const [editing, setEditing] = useState(false)
   const [touched, setTouched] = useState(false)
-  const [rejecting, setRejecting] = useState(false)
-  const reset = () => { setResult(''); setTouched(false) }
-  const done = { invalidate: ['appointments', 'agenda', 'requests', 'slots'], onSuccess: () => { reset(); setRejecting(false); onClose() } }
-  const save = useAction((r: string) => services.advisory.recordResult(appt!.id, r), { ...done, success: 'Resultado registrado.' })
-  const noShow = useAction(() => services.advisory.markNoShow(appt!.id, result), { ...done, success: 'Inasistencia registrada.' })
-  const reject = useAction((reason: string) => services.advisory.rejectAppointment(appt!.id, reason), { ...done, success: 'Cita rechazada. Se avisó al solicitante.' })
-  const invalid = result.trim().length < 5
-  const scheduled = appt?.status === 'Agendada'
-  const canRecord = !!appt && scheduled && started(appt)
-  const canChange = !!appt && scheduled && !started(appt)
+  const [qr, setQr] = useState<number | null>(null)
+  const detail = useQuery({ queryKey: ['agenda', 'detail', appt?.id], queryFn: () => services.advisory.getAgendaDetail(appt!.id), enabled: !!appt })
+  const a = detail.data ? { ...appt!, ...detail.data, requestId: detail.data.requestId ?? appt?.requestId } : appt
+
+  useEffect(() => {
+    setEditing(false)
+    setTouched(false)
+    setAttended(appt?.attended !== false)
+    setRating(appt?.qualityRating ?? 0)
+    setResult(appt?.result ?? '')
+  }, [appt?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = useAction(() => services.advisory.record(appt!.id, { attended, qualityRating: attended ? rating : undefined, result: result.trim() }), {
+    success: attended ? 'Asistencia registrada.' : 'Inasistencia registrada.',
+    invalidate: ['agenda', 'appointments', 'requests', 'advisoryInbox'],
+    onSuccess: () => { setEditing(false); onClose() },
+  })
+  const missingRating = attended && rating < 1
+  const recorded = a?.status === 'Completada' || a?.status === 'Inasistencia'
+  const canRecord = !!a && started(a) && (a.status === 'Aprobada' || (recorded && editing))
+
+  const fields: [string, string | undefined][] = a
+    ? [
+        ['Solicitante', a.requester?.name],
+        ['Correo', a.requester?.email],
+        ['Programa', a.program],
+        ['Semestre', a.semester],
+        ['Asignatura o proyecto', a.subject],
+        ['Modalidad', a.modality],
+        ['Personas', String(a.groupSize)],
+        ['Integrantes', a.members.join(', ')],
+      ]
+    : []
 
   return (
     <>
       <Modal
-        open={!!appt && !rejecting}
+        open={!!appt && qr === null}
         size="lg"
-        onClose={() => { reset(); onClose() }}
-        title={appt ? `Cita ${appt.id}` : ''}
-        description={appt ? `${appt.topicName} · ${fmt(appt.date, "EEEE d 'de' MMMM")}, ${fmtTime(appt.time)}` : undefined}
+        onClose={onClose}
+        title={a ? `Asesoría ${a.id}` : ''}
+        description={a ? `${a.topicName} · ${fmt(a.date, "EEEE d 'de' MMMM")}, ${fmtTime(a.time)}${a.endTime ? ` – ${fmtTime(a.endTime)}` : ''}` : undefined}
         footer={
           <>
-            <Button variant="ghost" onClick={() => { reset(); onClose() }}>Cerrar</Button>
-            {canChange && <Button variant="dangerSoft" icon="x-circle" onClick={() => setRejecting(true)}>Rechazar</Button>}
-            {canChange && <Button variant="soft" icon="calendar-days" onClick={() => appt && onReschedule(appt)}>Cambiar fecha y hora</Button>}
-            {canRecord && <Button variant="dangerSoft" icon="x-circle" loading={noShow.isPending} onClick={() => noShow.mutate(undefined)}>No asistió</Button>}
-            {canRecord && <Button icon="check" loading={save.isPending} onClick={() => (invalid ? setTouched(true) : save.mutate(result.trim()))}>Registrar resultado</Button>}
+            <Button variant="ghost" onClick={onClose}>Cerrar</Button>
+            {a?.requestId && a.status !== 'Cancelada' && <Button variant="soft" icon="qr-code" onClick={() => setQr(a.requestId!)}>QR de asistencia</Button>}
+            {a && recorded && !editing && started(a) && <Button variant="soft" icon="pencil" onClick={() => setEditing(true)}>Corregir registro</Button>}
+            {canRecord && <Button icon="check" loading={save.isPending} onClick={() => (missingRating ? setTouched(true) : save.mutate(undefined))}>Guardar registro</Button>}
           </>
         }
       >
-        {appt && (
+        {a && (
           <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={appt.status} />{appt.date === today() && <span className="rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase">Hoy</span>}</div>
-            <dl className="grid gap-3 sm:grid-cols-2">
-              {[['Solicitante', appt.requesterName], ['Programa', appt.requesterProgram || '—'], ['Correo', appt.requesterEmail || '—'], ['Modalidad', appt.modality]].map(([k, v]) => (
-                <div key={k} className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">{k}</dt><dd className="break-all font-semibold">{v}</dd></div>
-              ))}
-            </dl>
-            <div><p className="text-[11px] font-bold uppercase text-ink-soft">Necesidad de atención</p><p className="mt-1 border-l-4 border-line pl-3 italic text-ink-soft">{appt.need ? `“${appt.need}”` : 'Sin descripción.'}</p></div>
-            {appt.reason && <div className="rounded-xl bg-amber-50 p-3"><p className="text-[11px] font-bold uppercase text-amber-800">Motivo registrado</p><p className="text-amber-900">{appt.reason}</p></div>}
-            {canRecord ? (
-              <FormField label="Resultado de la atención" required error={touched && invalid ? 'Describe el resultado (mínimo 5 caracteres).' : undefined}>
-                {(p) => <Textarea {...p} value={result} onChange={(e) => setResult(e.target.value)} invalid={p['aria-invalid']} placeholder="Temas tratados, recomendaciones, seguimiento…" />}
-              </FormField>
-            ) : canChange ? (
-              <p className="flex gap-2 rounded-xl bg-tint p-3 text-xs text-ink-soft"><Icon name="info" size={16} className="shrink-0 text-brand-700" /> El resultado o la inasistencia se registran desde la hora de inicio. Antes puedes cambiar la fecha y hora o rechazar la cita; el solicitante recibe el aviso.</p>
-            ) : appt.result && (
-              <div className="rounded-xl bg-brand-50 p-3"><p className="text-[11px] font-bold uppercase text-brand-700">Resultado registrado</p><p>{appt.result}</p></div>
+            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={statusLabel(a.status)} tone={a.status === 'Aprobada' ? 'blue' : undefined} />{a.date === today() && <span className="rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase">Hoy</span>}</div>
+            {a.virtualLink && (
+              <a href={a.virtualLink} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 font-semibold text-brand-800 hover:underline"><Icon name="video" size={18} /> Abrir la sesión virtual<span className="truncate text-xs font-normal text-ink-soft">{a.virtualLink}</span></a>
             )}
+            {detail.isLoading ? <LoadingState label="Cargando el detalle…" /> : (
+              <dl className="grid gap-2 sm:grid-cols-2">
+                {fields.filter(([, v]) => v).map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">{k}</dt><dd className="break-words font-semibold">{v}</dd></div>
+                ))}
+              </dl>
+            )}
+            <div><p className="text-[11px] font-bold uppercase text-ink-soft">Necesidad de atención</p><p className="mt-1 border-l-4 border-line pl-3 italic text-ink-soft">{a.need ? `“${a.need}”` : 'Sin descripción.'}</p></div>
+            {canRecord ? (
+              <div className="space-y-3 rounded-xl border border-line/70 p-4">
+                <Segmented label="Asistencia" value={attended ? 'si' : 'no'} onChange={(v) => setAttended(v === 'si')} options={[{ value: 'si', label: 'Asistió' }, { value: 'no', label: 'No asistió' }]} />
+                {attended && (
+                  <div>
+                    <p className="mb-1.5 text-sm font-semibold">Calificación de la calidad <span className="text-red-600">*</span></p>
+                    <Stars value={rating} onChange={setRating} />
+                    {touched && missingRating && <p role="alert" className="mt-1 text-xs font-medium text-red-600">Califica la sesión de 1 a 5.</p>}
+                  </div>
+                )}
+                <FormField label={attended ? 'Notas de la atención' : 'Observación (opcional)'}>
+                  {(p) => <Textarea {...p} rows={3} value={result} onChange={(e) => setResult(e.target.value)} placeholder={attended ? 'Temas tratados, recomendaciones, seguimiento…' : 'Ej.: no se conectó a la sesión.'} />}
+                </FormField>
+              </div>
+            ) : a.status === 'Aprobada' ? (
+              <p className="flex gap-2 rounded-xl bg-tint p-3 text-xs text-ink-soft"><Icon name="info" size={16} className="shrink-0 text-brand-700" /> La asistencia y la calificación se registran desde la hora de inicio. Al final de la sesión puedes mostrar el QR para que los asistentes registren su asistencia.</p>
+            ) : recorded && (
+              <div className="rounded-xl bg-brand-50 p-3">
+                <p className="text-[11px] font-bold uppercase text-brand-700">{a.status === 'Inasistencia' ? 'Inasistencia registrada' : 'Asistencia registrada'}</p>
+                {a.qualityRating ? <p className="font-semibold">Calificación: {a.qualityRating} de 5</p> : null}
+                {a.result && <p>{a.result}</p>}
+              </div>
+            )}
+            {!a.requestId && a.status !== 'Cancelada' && <p className="text-xs text-ink-soft">El QR de asistencia se genera desde la bandeja de asesorías mientras la agenda no indique el número de la solicitud.</p>}
           </div>
         )}
       </Modal>
-      <ConfirmDialog
-        open={rejecting}
-        title="Rechazar cita"
-        message={appt ? `${appt.requesterName} · ${fmt(appt.date, "EEEE d 'de' MMMM")}, ${fmtTime(appt.time)}. El cupo se libera y el solicitante recibe el motivo por correo.` : undefined}
-        reasonLabel="Motivo del rechazo"
-        confirmLabel="Rechazar cita"
-        tone="danger"
-        loading={reject.isPending}
-        onCancel={() => setRejecting(false)}
-        onConfirm={(reason) => reject.mutate(reason)}
-      />
+      <AttendanceQrModal requestId={qr} title={a ? `${a.topicName} · ${requesterOf(a)}` : undefined} onClose={() => setQr(null)} />
     </>
   )
 }
 
-/** Calendario de la agenda: todas las citas del periodo, por semana (franjas × días) o por mes. */
-function AgendaCalendar({ facilitatorId, onOpen }: { facilitatorId?: string; onOpen: (a: Appointment) => void }) {
+/** Calendario de la agenda por semana (horas × días) o por mes. */
+function AgendaCalendar({ onOpen }: { onOpen: (a: Appointment) => void }) {
   const [view, setView] = useState<'semana' | 'mes'>('semana')
   const [week, setWeek] = useState(mondayOf(today()))
   const [month, setMonth] = useState(today().slice(0, 7))
@@ -124,21 +176,21 @@ function AgendaCalendar({ facilitatorId, onOpen }: { facilitatorId?: string; onO
 
   const monthDays = useMemo(() => eachDayOfInterval({ start: startOfMonth(parseISO(`${month}-01`)), end: endOfMonth(parseISO(`${month}-01`)) }).map(toISODate), [month])
   const [from, to] = view === 'semana' ? [week, addDaysISO(week, WEEK_DAYS - 1)] : [monthDays[0], monthDays[monthDays.length - 1]]
-  const query = useQuery({ queryKey: ['agenda', from, to, facilitatorId ?? 'todas'], queryFn: () => services.advisory.listAgenda(from, to, facilitatorId) })
+  const query = useQuery({ queryKey: agendaKey(from, to), queryFn: () => services.advisory.listAgenda(from, to) })
   const list = query.data ?? []
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDaysISO(week, i)), [week])
-  const at = (d: string, t?: string) => list.filter((a) => a.date === d && (!t || a.time === t))
-  const active = (xs: Appointment[]) => xs.filter((a) => a.status !== 'Cancelada' && a.status !== 'Rechazada')
+  const at = (d: string, t?: string) => list.filter((a) => a.date === d && (!t || hourOf(a.time) === t))
+  const active = (xs: Appointment[]) => xs.filter((a) => a.status !== 'Cancelada')
   const shiftMonth = (n: number) => { const d = parseISO(`${month}-01`); d.setMonth(d.getMonth() + n); setMonth(toISODate(d).slice(0, 7)); setDay(undefined) }
-  const scheduled = active(list).filter((a) => a.status === 'Agendada').length
+  const pending = list.filter((a) => a.status === 'Aprobada').length
 
   return (
     <div className="mb-6">
       <Card>
         <CardHeading
           icon="calendar-days"
-          title="Calendario de citas"
-          subtitle={query.isLoading ? 'Consultando la agenda…' : `${active(list).length} cita(s) en el periodo · ${scheduled} por atender`}
+          title="Calendario de asesorías"
+          subtitle={query.isLoading ? 'Consultando la agenda…' : `${active(list).length} asesoría(s) en el periodo · ${pending} por atender`}
           action={
             <div className="flex flex-wrap items-center gap-2">
               <Segmented label="Tipo de vista" value={view} onChange={(v) => { setView(v); setDay(undefined) }} options={[{ value: 'semana', label: 'Semanal' }, { value: 'mes', label: 'Mensual' }]} />
@@ -165,12 +217,12 @@ function AgendaCalendar({ facilitatorId, onOpen }: { facilitatorId?: string; onO
                 <div key={t} className="contents">
                   <div className="flex items-center text-xs font-semibold text-ink-soft">{fmtTime(t)}</div>
                   {days.map((d) => {
-                    const cell = at(d, t).sort((a, b) => Number(a.status !== 'Agendada') - Number(b.status !== 'Agendada'))
+                    const cell = at(d, t).sort((a, b) => Number(a.status !== 'Aprobada') - Number(b.status !== 'Aprobada'))
                     return (
                       <div key={d} className={cn('flex min-h-14 flex-col gap-1 rounded-lg p-1', cell.length ? 'bg-white ring-1 ring-line/70' : 'bg-slate-50')}>
                         {cell.slice(0, 2).map((a) => (
-                          <button key={a.id} type="button" onClick={() => onOpen(a)} title={`${a.requesterName} · ${a.topicName} · ${a.status}`} className={cn('w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] font-bold transition-colors', chip[a.status])}>
-                            {firstName(a.requesterName)}<span className="block truncate text-[10px] font-medium opacity-80">{a.topicName}</span>
+                          <button key={a.id} type="button" onClick={() => onOpen(a)} title={`${requesterOf(a)} · ${a.topicName} · ${statusLabel(a.status)}`} className={cn('w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] font-bold transition-colors', chip[a.status])}>
+                            {fmtTime(a.time)} · {firstName(a)}<span className="block truncate text-[10px] font-medium opacity-80">{a.topicName}</span>
                           </button>
                         ))}
                         {cell.length > 2 && <button type="button" onClick={() => onOpen(cell[2])} className="text-[10px] font-bold text-brand-700 hover:underline">+{cell.length - 2} más</button>}
@@ -188,7 +240,7 @@ function AgendaCalendar({ facilitatorId, onOpen }: { facilitatorId?: string; onO
               {Array.from({ length: (getDay(parseISO(monthDays[0])) + 6) % 7 }).map((_, i) => <div key={`o${i}`} />)}
               {monthDays.map((d) => {
                 const n = active(at(d)).length
-                const pending = at(d).filter((a) => a.status === 'Agendada').length
+                const toAttend = at(d).filter((a) => a.status === 'Aprobada').length
                 return (
                   <button
                     key={d}
@@ -196,8 +248,8 @@ function AgendaCalendar({ facilitatorId, onOpen }: { facilitatorId?: string; onO
                     disabled={!at(d).length}
                     aria-pressed={day === d}
                     onClick={() => setDay(d)}
-                    aria-label={`${fmt(d, "d 'de' MMMM")}: ${n} cita(s)`}
-                    className={cn('flex aspect-square flex-col items-center justify-center rounded-lg text-sm font-bold transition-colors disabled:cursor-default', day === d ? 'bg-lime text-ink ring-2 ring-brand-700' : pending ? 'bg-emerald-100 text-brand-900 hover:bg-emerald-200' : n ? 'bg-sky-50 text-sky-900 hover:bg-sky-100' : 'bg-slate-50 text-slate-400', d === today() && day !== d && 'ring-1 ring-brand-600')}
+                    aria-label={`${fmt(d, "d 'de' MMMM")}: ${n} asesoría(s)`}
+                    className={cn('flex aspect-square flex-col items-center justify-center rounded-lg text-sm font-bold transition-colors disabled:cursor-default', day === d ? 'bg-lime text-ink ring-2 ring-brand-700' : toAttend ? 'bg-emerald-100 text-brand-900 hover:bg-emerald-200' : n ? 'bg-sky-50 text-sky-900 hover:bg-sky-100' : 'bg-slate-50 text-slate-400', d === today() && day !== d && 'ring-1 ring-brand-600')}
                   >
                     {Number(d.slice(8))}
                     {n > 0 && <span className="mt-0.5 rounded-full bg-white/80 px-1.5 text-[10px] font-bold">{n}</span>}
@@ -207,13 +259,13 @@ function AgendaCalendar({ facilitatorId, onOpen }: { facilitatorId?: string; onO
             </div>
             {day && (
               <div className="mt-5 border-t border-line pt-4">
-                <p className="mb-2 text-sm font-bold first-letter:uppercase">{fmt(day, "EEEE d 'de' MMMM")} — citas del día</p>
+                <p className="mb-2 text-sm font-bold first-letter:uppercase">{fmt(day, "EEEE d 'de' MMMM")} — asesorías del día</p>
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {at(day).sort((a, b) => a.time.localeCompare(b.time)).map((a) => (
                     <li key={a.id}>
                       <button type="button" onClick={() => onOpen(a)} className={cn('flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm font-bold', chip[a.status])}>
-                        <span className="truncate">{fmtTime(a.time)} · {a.requesterName}<span className="block truncate text-xs font-medium opacity-80">{a.topicName}</span></span>
-                        <span className="shrink-0 text-xs font-semibold">{a.status}</span>
+                        <span className="truncate">{fmtTime(a.time)} · {requesterOf(a)}<span className="block truncate text-xs font-medium opacity-80">{a.topicName}</span></span>
+                        <span className="shrink-0 text-xs font-semibold">{statusLabel(a.status)}</span>
                       </button>
                     </li>
                   ))}
@@ -230,23 +282,22 @@ function AgendaCalendar({ facilitatorId, onOpen }: { facilitatorId?: string; onO
   )
 }
 
-type Period = 'todas' | 'hoy' | 'semana' | 'proximas' | 'pasadas'
+type Period = 'proximas' | 'hoy' | 'semana' | 'pasadas' | 'todas'
+/** La lista cubre desde 4 semanas atrás hasta 8 semanas adelante. */
+const LIST_RANGE = { back: 28, ahead: 56 }
 
-/** RF15 / HU-15: agenda de asesorías con calendario del periodo y, debajo, la lista con búsqueda, filtros y paginación. */
+/** RF15 / HU-15: agenda del facilitador con calendario y, debajo, la lista con búsqueda, filtros y paginación. */
 export default function FacilitatorAgendaPage() {
-  const { user, role } = useAuth()
   const [open, setOpen] = useState<Appointment | null>(null)
-  const [moving, setMoving] = useState<Appointment | null>(null)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('todos')
-  const [period, setPeriod] = useState<Period>('todas')
+  const [period, setPeriod] = useState<Period>('proximas')
   const [modality, setModality] = useState('todas')
   const [topic, setTopic] = useState('todos')
 
-  // El facilitador ve sus citas; el administrador, todas.
-  const facilitatorId = role === 'facilitador' ? user?.id : undefined
-  const filter = { agenda: true, facilitatorId }
-  const query = useQuery({ queryKey: qk.appointments(filter), queryFn: () => services.advisory.listAppointments(filter) })
+  const from = addDaysISO(today(), -LIST_RANGE.back)
+  const to = addDaysISO(today(), LIST_RANGE.ahead)
+  const query = useQuery({ queryKey: agendaKey(from, to), queryFn: () => services.advisory.listAgenda(from, to) })
   const topics = useMemo(() => [...new Set((query.data ?? []).map((a) => a.topicName))].sort((a, b) => a.localeCompare(b, 'es')), [query.data])
 
   const rows = useMemo(() => {
@@ -261,7 +312,7 @@ export default function FacilitatorAgendaPage() {
       if (period === 'semana' && (a.date < monday || a.date > sunday)) return false
       if (period === 'proximas' && a.date < today()) return false
       if (period === 'pasadas' && a.date >= today()) return false
-      return !q || `${a.id} ${a.requesterName} ${a.topicName} ${a.requesterProgram} ${a.requesterEmail}`.toLowerCase().includes(q)
+      return !q || `${a.id} ${requesterOf(a)} ${a.topicName}`.toLowerCase().includes(q)
     })
     // Primero las próximas (la más cercana arriba) y luego las pasadas (la más reciente arriba).
     return list.sort((a, b) => {
@@ -278,14 +329,14 @@ export default function FacilitatorAgendaPage() {
 
   return (
     <>
-      <PageHeader title="Agenda de asesorías" description="Consulta en el calendario todas las citas del periodo y haz clic en una para ver al solicitante, registrar el resultado, cambiar la fecha y hora o rechazarla." />
-      <AgendaCalendar facilitatorId={facilitatorId} onOpen={setOpen} />
+      <PageHeader title="Agenda de asesorías" description="Las asesorías aprobadas que atiendes. Haz clic en una para ver al solicitante y su grupo, abrir el enlace de la sesión, mostrar el QR de asistencia o registrar la asistencia con su calificación." />
+      <AgendaCalendar onOpen={setOpen} />
 
       <Card padded={false} className="p-2 sm:p-4">
-        <h2 className="px-2 pt-2 text-lg font-bold">Todas las citas</h2>
-        <ListToolbar search={search} onSearch={setSearch} placeholder="Buscar por solicitante, tema, programa o radicado…">
-          <FilterSelect label="Estado" value={status} onChange={setStatus} options={[{ value: 'todos', label: 'Estado: todos' }, ...STATUSES.map((v) => ({ value: v, label: v }))]} />
-          <FilterSelect label="Periodo" value={period} onChange={(v) => setPeriod(v as Period)} options={[{ value: 'todas', label: 'Periodo: todas' }, { value: 'hoy', label: 'Hoy' }, { value: 'semana', label: 'Esta semana' }, { value: 'proximas', label: 'Próximas' }, { value: 'pasadas', label: 'Pasadas' }]} />
+        <h2 className="px-2 pt-2 text-lg font-bold">Mis asesorías</h2>
+        <ListToolbar search={search} onSearch={setSearch} placeholder="Buscar por solicitante, tema o radicado…">
+          <FilterSelect label="Estado" value={status} onChange={setStatus} options={[{ value: 'todos', label: 'Estado: todos' }, ...STATUSES.map((v) => ({ value: v, label: statusLabel(v) }))]} />
+          <FilterSelect label="Periodo" value={period} onChange={(v) => setPeriod(v as Period)} options={[{ value: 'proximas', label: 'Próximas' }, { value: 'hoy', label: 'Hoy' }, { value: 'semana', label: 'Esta semana' }, { value: 'pasadas', label: 'Pasadas' }, { value: 'todas', label: 'Periodo: todas' }]} />
           <FilterSelect label="Tema" value={topic} onChange={setTopic} options={[{ value: 'todos', label: 'Tema: todos' }, ...topics.map((t) => ({ value: t, label: t }))]} />
           <FilterSelect label="Modalidad" value={modality} onChange={setModality} options={[{ value: 'todas', label: 'Modalidad: todas' }, { value: 'Presencial', label: 'Presencial' }, { value: 'Virtual', label: 'Virtual' }]} />
         </ListToolbar>
@@ -293,20 +344,20 @@ export default function FacilitatorAgendaPage() {
         <QueryBoundary query={query}>
           {() =>
             rows.length === 0 ? (
-              <EmptyState icon="calendar-days" title="Sin citas" description="No hay citas con esos filtros o búsqueda." />
+              <EmptyState icon="calendar-days" title="Sin asesorías" description="No tienes asesorías con esos filtros. Las que la Biblioteca te asigne al aprobar una solicitud aparecerán aquí." />
             ) : (
               <>
                 <DataTable
-                  caption="Citas de asesoría"
+                  caption="Asesorías de la agenda"
                   rows={pager.slice}
                   rowKey={(a) => a.id}
                   onRowClick={setOpen}
                   columns={[
-                    { header: 'Fecha y hora', cell: (a) => <><p className="font-semibold first-letter:uppercase">{fmt(a.date, 'EEE d MMM')}{a.date === today() && <span className="ml-2 rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase">Hoy</span>}</p><p className="text-xs text-ink-soft">{fmtTime(a.time)}</p></> },
-                    { header: 'Solicitante', cell: (a) => <><p className="font-semibold">{a.requesterName}</p><p className="font-mono text-xs text-ink-soft">#{a.id}</p></> },
+                    { header: 'Fecha y hora', cell: (a) => <><p className="font-semibold first-letter:uppercase">{fmt(a.date, 'EEE d MMM')}{a.date === today() && <span className="ml-2 rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase">Hoy</span>}</p><p className="text-xs text-ink-soft">{fmtTime(a.time)}{a.endTime && ` – ${fmtTime(a.endTime)}`}</p></> },
+                    { header: 'Solicitante', cell: (a) => <><p className="font-semibold">{requesterOf(a)}</p><p className="font-mono text-xs text-ink-soft">#{a.id}{a.groupSize > 1 ? ` · ${a.groupSize} personas` : ''}</p></> },
                     { header: 'Tema', cell: (a) => a.topicName },
                     { header: 'Modalidad', cell: (a) => a.modality },
-                    { header: 'Estado', cell: (a) => <StatusBadge status={a.status} /> },
+                    { header: 'Estado', cell: (a) => <StatusBadge status={statusLabel(a.status)} tone={a.status === 'Aprobada' ? 'blue' : undefined} /> },
                   ]}
                 />
                 <Pagination page={pager.page} pages={pager.pages} total={pager.total} onChange={pager.setPage} />
@@ -315,8 +366,7 @@ export default function FacilitatorAgendaPage() {
           }
         </QueryBoundary>
       </Card>
-      <AppointmentModal appt={open} onClose={() => setOpen(null)} onReschedule={(a) => { setOpen(null); setMoving(a) }} />
-      <RescheduleModal asStaff appointment={moving} onClose={() => setMoving(null)} />
+      <AppointmentModal appt={open} onClose={() => setOpen(null)} />
     </>
   )
 }

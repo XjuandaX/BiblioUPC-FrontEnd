@@ -10,7 +10,7 @@ import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { FormField, Input, Select } from '@/components/ui/FormField'
-import { LoadingState, QueryBoundary } from '@/components/ui/States'
+import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
 import { SpaceCard } from '@/components/domain/SpaceCard'
 import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
@@ -18,7 +18,7 @@ import { services } from '@/services'
 import { SPACE_SLOTS, slotKey } from '@/config/schedule'
 import { spacePurposes } from '@/mocks/spaces'
 import { fmt, fmtTime, mondayOf, today } from '@/utils/dates'
-import { cn } from '@/utils/misc'
+import { canReserveSpaces, cn, errorCodeOf } from '@/utils/misc'
 
 /** RF18: espacio → fecha → disponibilidad → horario → datos → confirmación (validando disponibilidad). */
 export default function ReservePage() {
@@ -51,7 +51,8 @@ export default function ReservePage() {
 
   const schema = z.object({
     purpose: z.string().min(1, 'Selecciona el propósito.'),
-    attendees: z.coerce.number<number>({ message: 'Escribe un número.' }).int().min(1, 'Mínimo 1 asistente.').max(space?.capacity ?? 100, `Capacidad máxima: ${space?.capacity ?? 100} personas.`),
+    // La capacidad ya no limita: el número de asistentes es informativo.
+    attendees: z.coerce.number<number>({ message: 'Escribe un número.' }).int().min(1, 'Mínimo 1 asistente.'),
   })
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { purpose: '', attendees: 2 } })
 
@@ -60,8 +61,23 @@ export default function ReservePage() {
       const [start, end] = slot.split('-')
       return services.spaces.createReservation(user!.id, { spaceId, date, start, end, purpose: v.purpose, attendees: v.attendees })
     },
-    { success: 'Solicitud de reserva enviada.', invalidate: ['reservations', 'requests', 'week', 'month'], onSuccess: setDone, onError: () => { setConflict(true); void qc.invalidateQueries({ queryKey: ['week'] }) } },
+    {
+      success: 'Solicitud de reserva enviada.',
+      invalidate: ['reservations', 'requests', 'week', 'month'],
+      onSuccess: setDone,
+      // Solo un choque de horario ofrece alternativas; TOO_SOON, OUT_OF_SCHEDULE, PAST_DATE… muestran el mensaje del backend.
+      onError: (e) => {
+        if (errorCodeOf(e) === 'SCHEDULE_CONFLICT') {
+          setConflict(true)
+          void qc.invalidateQueries({ queryKey: ['week'] })
+        }
+      },
+    },
   )
+
+  if (user && !canReserveSpaces(user)) {
+    return <EmptyState icon="door-open" title="Los espacios los reservan docentes y administrativos" description="Como estudiante puedes consultar la disponibilidad, pero la reserva la hace un docente o un administrativo." action={<Button to="/espacios">Ver disponibilidad</Button>} />
+  }
 
   if (done) {
     return (
@@ -86,7 +102,7 @@ export default function ReservePage() {
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Espacios', to: '/espacios' }, { label: 'Reservar espacio' }]}
         title="Reservar un espacio"
-        description="Elige el espacio, la fecha y una franja disponible. Validamos la disponibilidad antes de confirmar."
+        description="Elige el espacio, la fecha y una franja disponible. La reserva se pide con algunos días de anticipación y queda pendiente hasta que la Biblioteca la apruebe."
       />
 
       <div className="space-y-6">
@@ -160,7 +176,7 @@ export default function ReservePage() {
                 </Select>
               )}
             </FormField>
-            <FormField label="Número de asistentes" required error={errors.attendees?.message} hint={space ? `Máximo ${space.capacity} personas` : undefined}>
+            <FormField label="Número de asistentes" required error={errors.attendees?.message} hint={space ? `Informativo. Capacidad de referencia: ${space.capacity} personas.` : undefined}>
               {(p) => <Input {...p} type="number" {...form.register('attendees')} invalid={p['aria-invalid']} />}
             </FormField>
             <div className="rounded-xl bg-tint p-4 text-sm sm:col-span-2">
