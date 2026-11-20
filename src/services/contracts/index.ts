@@ -24,6 +24,7 @@ import type {
   ContentStatus,
   EmailTemplate,
   GeneralSettings,
+  Holiday,
   RegistrationPayload,
   Reservation,
   ReservationPayload,
@@ -207,8 +208,10 @@ export interface IAdvisoryService {
   listAgenda(from: string, to: string): Promise<Appointment[]>
   /** Detalle de una cita de la agenda (integrantes, necesidad, calificación). */
   getAgendaDetail(id: string): Promise<Appointment>
-  /** Desde la hora de inicio; se puede corregir. Si asistió, la calificación (1 a 5) es obligatoria. */
-  record(id: string, data: { attended: boolean; qualityRating?: number; result: string }): Promise<Appointment>
+  /** Desde la hora de inicio; se puede corregir. El facilitador no califica. */
+  record(id: string, data: { attended: boolean; result: string }): Promise<Appointment>
+  /** Quien la pidió la califica (1 a 5) una sola vez, cuando está Completada y asistió. */
+  rate(id: string, data: { rating: number; comment?: string }): Promise<Appointment>
 }
 
 /** Asistencia con QR en asesorías y capacitaciones. `requestId` es el de la solicitud, no el del módulo. */
@@ -304,6 +307,10 @@ export interface IStatisticsService {
 export interface ISettingsService {
   get(): Promise<GeneralSettings>
   save(settings: GeneralSettings): Promise<GeneralSettings>
+  /** Festivos registrados entre dos fechas, ambas incluidas (lectura pública). */
+  listHolidays(from: string, to: string): Promise<Holiday[]>
+  /** Registra un festivo (permiso `system_config.manage_parameters`); falla si ya hay uno en esa fecha. */
+  addHoliday(holiday: Omit<Holiday, 'id'>): Promise<Holiday>
   /** Plantillas de los correos automáticos (HU-28). */
   listTemplates(): Promise<EmailTemplate[]>
   /** Búsqueda en el servidor por nombre, asunto, cuerpo, evento o servicio. */

@@ -7,6 +7,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import { ToastProvider } from '@/components/ui/Toast'
 import { router } from '@/routes/router'
 import { PrivacyGate } from '@/components/domain/PrivacyGate'
+import { HolidaySync } from '@/components/domain/HolidaySync'
 import '@/styles/index.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -16,6 +17,7 @@ createRoot(document.getElementById('root')!).render(
         <AuthProvider>
           <RouterProvider router={router} />
           <PrivacyGate />
+          <HolidaySync />
         </AuthProvider>
       </ToastProvider>
     </QueryClientProvider>

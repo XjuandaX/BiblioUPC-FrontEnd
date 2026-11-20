@@ -6,8 +6,8 @@ import { MODALITY_FROM_BACKEND, hhmm, numId, toHistory, type BackendHistoryEntry
 
 /**
  * Asesorías (respuestas de la bibliotecóloga, noviembre de 2026). El usuario pide una fecha y hora deseadas y la
- * solicitud queda Pendiente; la Biblioteca la aprueba asignando la fecha real (o la rechaza) y el facilitador registra
- * la asistencia con una calificación. Ya no existen jornadas ni franjas (`/slots/` y `/manage/schedules/`).
+ * solicitud queda Pendiente; la Biblioteca la aprueba asignando la fecha real (o la rechaza), el facilitador registra
+ * la asistencia y quien la pidió la califica después (`rate/`, backend 2.0.1). Ya no existen jornadas ni franjas (`/slots/` y `/manage/schedules/`).
  */
 
 interface BackendTopic {
@@ -50,6 +50,7 @@ interface BackendAppointment {
   requester_email?: string
   attended?: boolean | null
   quality_rating?: number | null
+  quality_comment?: string
   result?: string
   history?: BackendHistoryEntry[]
 }
@@ -109,6 +110,7 @@ export const toAppointment = (a: BackendAppointment): Appointment => {
     requester,
     attended: a.attended,
     qualityRating: a.quality_rating,
+    qualityComment: a.quality_comment || undefined,
     result: a.result || undefined,
     createdAt: a.created_at,
     history: a.history ? toHistory(a.history) : undefined,
@@ -218,12 +220,13 @@ export const advisoryService: IAdvisoryService = {
   },
 
   async record(id, data) {
+    return toAppointment(await http.post<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/record/`, { attended: data.attended, result: data.result }))
+  },
+
+  /** 400: no asistió, ya calificó o nota fuera de rango; 409: aún no está finalizada. */
+  async rate(id, data) {
     return toAppointment(
-      await http.post<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/record/`, {
-        attended: data.attended,
-        ...(data.attended && data.qualityRating ? { quality_rating: data.qualityRating } : {}),
-        result: data.result,
-      }),
+      await http.post<BackendAppointment>(`/advisories/appointments/${numId(id)}/rate/`, { quality_rating: data.rating, ...(data.comment?.trim() ? { comment: data.comment.trim() } : {}) }),
     )
   },
 }

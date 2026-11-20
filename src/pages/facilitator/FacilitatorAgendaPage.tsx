@@ -15,6 +15,7 @@ import { Modal } from '@/components/ui/Modal'
 import { FormField, Textarea } from '@/components/ui/FormField'
 import { WeekNav } from '@/components/calendar/WeekGrid'
 import { AttendanceQrModal } from '@/components/domain/AttendanceQrModal'
+import { StarRating } from '@/components/ui/StarRating'
 import { useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { ALL_ADVISORY_TIMES, WEEK_DAYS } from '@/config/schedule'
@@ -51,43 +52,27 @@ const hourOf = (time: string) => `${time.slice(0, 2)}:00`
 /** Agenda: lo aprobado y lo ya registrado que atiende el usuario, en las semanas que cubren el periodo. */
 const agendaKey = (from: string, to: string) => ['agenda', from, to] as const
 
-function Stars({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  return (
-    <div role="radiogroup" aria-label="Calificación de la calidad" className="flex gap-1">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} de 5`} onClick={() => onChange(n)} className={cn('grid size-10 place-items-center rounded-lg transition-colors', n <= value ? 'bg-amber-100 text-amber-600' : 'bg-tint text-slate-300 hover:text-amber-400')}>
-          <Icon name="star" size={22} className={n <= value ? 'fill-current' : ''} />
-        </button>
-      ))}
-    </div>
-  )
-}
-
 /** Detalle de una cita: solicitante, grupo, necesidad, enlace; registrar (o corregir) la asistencia y mostrar el QR. */
 function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose: () => void }) {
   const [attended, setAttended] = useState(true)
-  const [rating, setRating] = useState(0)
   const [result, setResult] = useState('')
   const [editing, setEditing] = useState(false)
-  const [touched, setTouched] = useState(false)
   const [qr, setQr] = useState<number | null>(null)
   const detail = useQuery({ queryKey: ['agenda', 'detail', appt?.id], queryFn: () => services.advisory.getAgendaDetail(appt!.id), enabled: !!appt })
   const a = detail.data ? { ...appt!, ...detail.data, requestId: detail.data.requestId ?? appt?.requestId } : appt
 
   useEffect(() => {
     setEditing(false)
-    setTouched(false)
     setAttended(appt?.attended !== false)
-    setRating(appt?.qualityRating ?? 0)
     setResult(appt?.result ?? '')
   }, [appt?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const save = useAction(() => services.advisory.record(appt!.id, { attended, qualityRating: attended ? rating : undefined, result: result.trim() }), {
+  // El facilitador solo registra la asistencia y sus notas: la calificación la da quien pidió la asesoría.
+  const save = useAction(() => services.advisory.record(appt!.id, { attended, result: result.trim() }), {
     success: attended ? 'Asistencia registrada.' : 'Inasistencia registrada.',
     invalidate: ['agenda', 'appointments', 'requests', 'advisoryInbox'],
     onSuccess: () => { setEditing(false); onClose() },
   })
-  const missingRating = attended && rating < 1
   const recorded = a?.status === 'Completada' || a?.status === 'Inasistencia'
   const canRecord = !!a && started(a) && (a.status === 'Aprobada' || (recorded && editing))
 
@@ -117,7 +102,7 @@ function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose
             <Button variant="ghost" onClick={onClose}>Cerrar</Button>
             {a?.requestId && a.status !== 'Cancelada' && <Button variant="soft" icon="qr-code" onClick={() => setQr(a.requestId!)}>QR de asistencia</Button>}
             {a && recorded && !editing && started(a) && <Button variant="soft" icon="pencil" onClick={() => setEditing(true)}>Corregir registro</Button>}
-            {canRecord && <Button icon="check" loading={save.isPending} onClick={() => (missingRating ? setTouched(true) : save.mutate(undefined))}>Guardar registro</Button>}
+            {canRecord && <Button icon="check" loading={save.isPending} onClick={() => save.mutate(undefined)}>Guardar registro</Button>}
           </>
         }
       >
@@ -138,27 +123,25 @@ function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose
             {canRecord ? (
               <div className="space-y-3 rounded-xl border border-line/70 p-4">
                 <Segmented label="Asistencia" value={attended ? 'si' : 'no'} onChange={(v) => setAttended(v === 'si')} options={[{ value: 'si', label: 'Asistió' }, { value: 'no', label: 'No asistió' }]} />
-                {attended && (
-                  <div>
-                    <p className="mb-1.5 text-sm font-semibold">Calificación de la calidad <span className="text-red-600">*</span></p>
-                    <Stars value={rating} onChange={setRating} />
-                    {touched && missingRating && <p role="alert" className="mt-1 text-xs font-medium text-red-600">Califica la sesión de 1 a 5.</p>}
-                  </div>
-                )}
+                {attended && <p className="text-xs text-ink-soft">Después de guardar, el usuario podrá calificar la asesoría desde «Mis solicitudes».</p>}
                 <FormField label={attended ? 'Notas de la atención' : 'Observación (opcional)'}>
                   {(p) => <Textarea {...p} rows={3} value={result} onChange={(e) => setResult(e.target.value)} placeholder={attended ? 'Temas tratados, recomendaciones, seguimiento…' : 'Ej.: no se conectó a la sesión.'} />}
                 </FormField>
               </div>
             ) : a.status === 'Aprobada' ? (
-              <p className="flex gap-2 rounded-xl bg-tint p-3 text-xs text-ink-soft"><Icon name="info" size={16} className="shrink-0 text-brand-700" /> La asistencia y la calificación se registran desde la hora de inicio. Al final de la sesión puedes mostrar el QR para que los asistentes registren su asistencia.</p>
+              <p className="flex gap-2 rounded-xl bg-tint p-3 text-xs text-ink-soft"><Icon name="info" size={16} className="shrink-0 text-brand-700" /> La asistencia se registra desde la hora de inicio. Durante la sesión puedes mostrar el QR para que los asistentes registren su asistencia.</p>
             ) : recorded && (
-              <div className="rounded-xl bg-brand-50 p-3">
+              <div className="space-y-1 rounded-xl bg-brand-50 p-3">
                 <p className="text-[11px] font-bold uppercase text-brand-700">{a.status === 'Inasistencia' ? 'Inasistencia registrada' : 'Asistencia registrada'}</p>
-                {a.qualityRating ? <p className="font-semibold">Calificación: {a.qualityRating} de 5</p> : null}
                 {a.result && <p>{a.result}</p>}
+                {a.status === 'Completada' && (a.qualityRating ? (
+                  <div className="border-t border-brand-100 pt-2">
+                    <p className="flex flex-wrap items-center gap-2 font-semibold">Calificación del usuario: <StarRating value={a.qualityRating} label="Calificación del usuario" size="sm" /> {a.qualityRating} de 5</p>
+                    {a.qualityComment && <p className="italic text-ink-soft">“{a.qualityComment}”</p>}
+                  </div>
+                ) : <p className="border-t border-brand-100 pt-2 text-xs text-ink-soft">El usuario aún no ha calificado la asesoría.</p>)}
               </div>
             )}
-            {!a.requestId && a.status !== 'Cancelada' && <p className="text-xs text-ink-soft">El QR de asistencia se genera desde la bandeja de asesorías mientras la agenda no indique el número de la solicitud.</p>}
           </div>
         )}
       </Modal>
@@ -329,7 +312,7 @@ export default function FacilitatorAgendaPage() {
 
   return (
     <>
-      <PageHeader title="Agenda de asesorías" description="Las asesorías aprobadas que atiendes. Haz clic en una para ver al solicitante y su grupo, abrir el enlace de la sesión, mostrar el QR de asistencia o registrar la asistencia con su calificación." />
+      <PageHeader title="Agenda de asesorías" description="Las asesorías aprobadas que atiendes. Haz clic en una para ver al solicitante y su grupo, abrir el enlace de la sesión, mostrar el QR de asistencia o registrar la asistencia. La calificación la da el usuario después de la sesión." />
       <AgendaCalendar onOpen={setOpen} />
 
       <Card padded={false} className="p-2 sm:p-4">

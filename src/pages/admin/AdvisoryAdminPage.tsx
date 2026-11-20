@@ -129,7 +129,7 @@ function RequestModal({ id, onClose }: { id: string | null; onClose: () => void 
         ['Personas', String(a.groupSize)],
         ['Integrantes', a.members.join(', ')],
         ['Reprogramación de', a.rescheduledFrom],
-        ['Calificación', a.qualityRating ? `${a.qualityRating} de 5` : undefined],
+        ['Calificación del usuario', a.qualityRating ? `${a.qualityRating} de 5${a.qualityComment ? ` · “${a.qualityComment}”` : ''}` : undefined],
       ]
     : []
 

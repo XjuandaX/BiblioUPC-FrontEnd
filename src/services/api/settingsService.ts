@@ -169,6 +169,17 @@ export const settingsService: ISettingsService = {
     return toSettings(await fetchRemote())
   },
 
+  // --- Festivos sueltos (sincronización con Nager.Date): `GET` es público, `POST` exige `system_config.manage_parameters`.
+  async listHolidays(from, to) {
+    const rows = await http.all<BHoliday>('/config/holidays/', { from, to }, false)
+    return rows.map<Holiday>((h) => ({ id: String(h.id), date: h.date, name: h.name }))
+  },
+
+  async addHoliday(holiday) {
+    const h = await http.post<BHoliday>('/config/holidays/', { date: holiday.date, name: holiday.name.trim() })
+    return { id: String(h.id), date: h.date, name: h.name }
+  },
+
   // --- Plantillas de correo (HU-28): `/notifications/templates/`, permiso `system_config.manage_parameters`.
   async listTemplates() {
     return (await http.all<BTemplate>('/notifications/templates/')).map(toTemplate)

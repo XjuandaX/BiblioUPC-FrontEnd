@@ -3,13 +3,9 @@ import type { User } from '@/types'
 import { ApiError, http, tokenStore } from './http'
 import { db } from '../mock/db'
 import { toUser, type BackendUser } from './roleMapping'
+import { sessionAccess, type Access } from './session'
 import { normalizePhone } from '@/utils/validation'
 
-interface Access {
-  roles: string[]
-  permissions: string[]
-  is_superuser: boolean
-}
 
 const photoKey = (id: string) => `biblioteca.photo.${id}`
 const readPhoto = (id: string) => {
@@ -22,7 +18,9 @@ const readPhoto = (id: string) => {
 
 /** Perfil + roles del usuario autenticado. `profile` evita volver a pedir `/me/` cuando ya se tiene. */
 async function fetchUser(profile?: BackendUser): Promise<User> {
-  const [me, access] = await Promise.all([profile ?? http.get<BackendUser>('/me/'), http.get<Access>('/me/access/')])
+  const accessRequest = http.get<Access>('/me/access/')
+  sessionAccess.track(accessRequest)
+  const [me, access] = await Promise.all([profile ?? http.get<BackendUser>('/me/'), accessRequest])
   const user = toUser(me, access.roles, access.is_superuser, access.permissions)
   // La API aún no guarda foto de perfil: se conserva en este navegador.
   const full = { ...user, photo: readPhoto(user.id) }
@@ -51,6 +49,7 @@ export const authService: IAuthService = {
       return await fetchUser()
     } catch {
       tokenStore.clear()
+      sessionAccess.clear()
       return null
     }
   },
@@ -62,6 +61,7 @@ export const authService: IAuthService = {
 
   async signOut() {
     tokenStore.clear()
+    sessionAccess.clear()
   },
 
   async updateProfile(userId, patch) {
