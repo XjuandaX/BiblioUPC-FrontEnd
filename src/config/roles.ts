@@ -44,6 +44,10 @@ export const hasArea = (user: Pick<User, 'role' | 'areas'> | null | undefined, a
 export const canManageSpaceCatalog = (user: Pick<User, 'role' | 'permissions'> | null | undefined) =>
   !!user && (user.role === 'administrador' || (user.role === 'gestor_espacios' && (!user.permissions || user.permissions.includes('spaces.manage_spaces'))))
 
+/** Parámetros generales, festivos incluidos (permiso `system_config.manage_parameters`). Sin lista de permisos (demo), el administrador. */
+export const canManageParameters = (user: Pick<User, 'role' | 'permissions'> | null | undefined) =>
+  !!user && (user.permissions ? user.permissions.includes('system_config.manage_parameters') : user.role === 'administrador')
+
 /** Rol de gestión de un usuario, tal como se muestra y se asigna en "Usuarios y permisos" (HU-07). */
 export type StaffPosition = 'ninguno' | 'facilitador' | 'gestor_espacios' | 'administrador'
 export const staffPositions: { id: StaffPosition; label: string; help: string; role: Role; areas: Area[] }[] = [

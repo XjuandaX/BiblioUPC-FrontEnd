@@ -235,11 +235,21 @@ export const advisoryService: IAdvisoryService = {
     const a = getAppointment(id)
     if (a.status === 'Pendiente' || a.status === 'Cancelada' || a.status === 'Rechazada') throw new Error('Esta asesoría no se puede registrar.')
     if (new Date(`${a.date}T${a.time}`).getTime() > Date.now()) throw new Error('El resultado se registra desde la hora de inicio.')
-    if (data.attended && !data.qualityRating) throw new Error('Calificación: obligatoria si la persona asistió.')
     a.attended = data.attended
-    a.qualityRating = data.attended ? data.qualityRating : null
     a.result = data.result.trim() || undefined
     setStatus(a, data.attended ? 'Completada' : 'Inasistencia')
+    return out(a)
+  },
+
+  async rate(id, data) {
+    await delay(300)
+    const a = getAppointment(id)
+    if (a.status !== 'Completada' && a.status !== 'Inasistencia') throw new Error('La asesoría todavía no ha finalizado.')
+    if (!a.attended) throw new Error('Solo se califica una asesoría a la que asististe.')
+    if (a.qualityRating) throw new Error('Ya calificaste esta asesoría.')
+    if (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5) throw new Error('Calificación: debe ser de 1 a 5.')
+    a.qualityRating = data.rating
+    a.qualityComment = data.comment?.trim() || undefined
     return out(a)
   },
 }

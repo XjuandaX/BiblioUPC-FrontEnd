@@ -15,7 +15,8 @@ import { emailEventLabels, emailEvents, emailServiceLabels, emailServices, email
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
-import { fmtShort } from '@/utils/dates'
+import { readHolidaySyncState, syncHolidays, type HolidaySyncState } from '@/services/holidaySync'
+import { fmtDateTime, fmtShort } from '@/utils/dates'
 import { nextId } from '@/utils/misc'
 
 const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -81,12 +82,13 @@ function Editor({ initial }: { initial: GeneralSettings }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeading icon="calendar" title="Días festivos" subtitle="Fechas sin atención" />
+          <HolidaySyncPanel dirty={dirty} />
           <div className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]">
             <Input type="date" aria-label="Fecha del festivo" value={holiday.date} onChange={(e) => setHoliday({ ...holiday, date: e.target.value })} />
             <Input aria-label="Nombre del festivo" placeholder="Nombre" value={holiday.name} onChange={(e) => setHoliday({ ...holiday, name: e.target.value })} />
             <Button variant="soft" icon="plus" disabled={!holiday.date || !holiday.name.trim() || draft.holidays.some((h) => h.date === holiday.date)} onClick={() => { set({ holidays: [...draft.holidays, { id: nextId('h'), ...holiday, name: holiday.name.trim() }].sort((a, b) => a.date.localeCompare(b.date)) }); setHoliday({ date: '', name: '' }) }}>Agregar</Button>
           </div>
-          <ul className="mt-4 divide-y divide-line">
+          <ul className="mt-4 max-h-96 divide-y divide-line overflow-y-auto pr-1">
             {draft.holidays.map((h) => (
               <li key={h.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <span><strong>{fmtShort(h.date)}</strong> · {h.name}</span>
@@ -153,6 +155,40 @@ function Editor({ initial }: { initial: GeneralSettings }) {
       <div className="sticky bottom-4 flex flex-wrap justify-end gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-lg backdrop-blur">
         <Button variant="ghost" disabled={!dirty} onClick={() => setDraft(initial)}>Descartar cambios</Button>
         <Button icon="check" disabled={!dirty || errors.length > 0} loading={save.isPending} onClick={() => save.mutate(draft)}>Guardar parámetros</Button>
+      </div>
+    </div>
+  )
+}
+
+/** Festivos de Colombia traídos de Nager.Date: estado de la última sincronización y botón para forzarla. */
+function HolidaySyncPanel({ dirty }: { dirty: boolean }) {
+  const [state, setState] = useState<HolidaySyncState | null>(() => readHolidaySyncState())
+  const sync = useAction(() => syncHolidays(), {
+    invalidate: ['settings'],
+    success: (r) => {
+      const failed = r.failed.length ? ` ${r.failed.length} no se pudieron registrar: ${r.failed.map((f) => `${fmtShort(f.date)} (${f.reason})`).join('; ')}` : ''
+      return (r.added.length ? `Se agregaron ${r.added.length} festivos.` : 'Los festivos ya estaban al día.') + failed
+    },
+    onSuccess: (r) => setState(r),
+  })
+
+  return (
+    <div className="mb-4 rounded-xl bg-brand-50 p-3 text-xs text-brand-900">
+      <p className="flex gap-2">
+        <Icon name="info" size={16} className="shrink-0" />
+        <span>
+          Los festivos nacionales de Colombia, de hoy a un año, se toman de <a href="https://date.nager.at" target="_blank" rel="noreferrer" className="font-semibold underline">Nager.Date</a> y se registran solos cada vez que pasa un festivo. Los que agregues a mano se conservan; si quitas un festivo nacional, volverá en la próxima sincronización.
+        </span>
+      </p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-6">
+        <span>
+          {state ? (
+            <>Última revisión: <strong>{fmtDateTime(state.checkedAt)}</strong> · próxima: <strong>{fmtShort(state.nextCheck)}</strong>{state.nextHoliday && <> (después de {state.nextHoliday.name})</>}</>
+          ) : (
+            'Aún no se ha sincronizado en este navegador.'
+          )}
+        </span>
+        <Button size="sm" variant="soft" icon="refresh" loading={sync.isPending} disabled={dirty} title={dirty ? 'Guarda o descarta los cambios antes de sincronizar.' : undefined} onClick={() => sync.mutate(undefined)}>Sincronizar ahora</Button>
       </div>
     </div>
   )

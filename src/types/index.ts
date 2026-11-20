@@ -195,8 +195,10 @@ export interface Appointment {
   /** Datos del solicitante (bandeja de la Biblioteca y agenda del facilitador). */
   requester?: AppointmentRequester
   attended?: boolean | null
-  /** Calificación de la calidad (1 a 5) que registra el facilitador. */
+  /** Calificación de la calidad (1 a 5) que da quien pidió la asesoría, una sola vez, después de asistir. */
   qualityRating?: number | null
+  /** Comentario opcional de esa calificación. */
+  qualityComment?: string
   result?: string
   /** Motivo del rechazo o de la cancelación. */
   reason?: string

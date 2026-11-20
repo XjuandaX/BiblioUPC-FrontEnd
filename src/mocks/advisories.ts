@@ -67,7 +67,8 @@ export const mockAppointments: MockAppointment[] = rows.map(([offset, time, stat
     members: i % 3 === 0 ? ['Luis Gómez'] : [],
     requester: { name, email, userType: 'Estudiante', phone: '3001234567' },
     attended: status === 'Completada' ? true : status === 'Inasistencia' ? false : null,
-    qualityRating: status === 'Completada' ? 5 : null,
+    // Unas completadas ya calificadas por el usuario y otras pendientes de calificar.
+    qualityRating: status === 'Completada' && i % 2 ? 5 : null,
     result: status === 'Completada' ? 'Se resolvieron las dudas y se compartieron recursos de apoyo.' : undefined,
     reason: status === 'Rechazada' ? 'Para ese tema conviene solicitar una capacitación grupal.' : status === 'Cancelada' ? 'Cancelada por el usuario.' : undefined,
     createdAt: new Date(Date.now() - (10 - i) * 86_400_000).toISOString(),
