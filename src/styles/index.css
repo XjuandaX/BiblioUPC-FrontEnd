@@ -1,21 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Identidad institucional: Open Sans para el texto (catálogo Koha) y Poppins para los títulos (unicesar.edu.co). */
+  --font-sans: "Open Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Poppins", "Open Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Poppins ya es ancha: el «tracking-tight» de los títulos se suaviza. */
+  --tracking-tight: -0.01em;
 
-  /* Paleta BiblioUPC (manual UPC 2024 + derivados AA), igual a la app móvil. */
-  --color-brand-50: #e8f4e8;  /* primarioSuave */
-  --color-brand-100: #d4e7dd;
-  --color-brand-200: #a9cfbb;
-  --color-brand-500: #42a542; /* verdeUpc: solo decorativo, no texto */
-  --color-brand-600: #107b42; /* verdeOscuroUpc / primario */
-  --color-brand-700: #107b42;
-  --color-brand-800: #0b5a30; /* primarioOscuro */
-  --color-brand-900: #084424;
-  --color-brand-950: #07381e;
+  /* Paleta institucional: verdes de unicesar.edu.co y del catálogo Koha, con derivados AA para texto. */
+  --color-brand-50: #edf6e6;
+  --color-brand-100: #dcecce;
+  --color-brand-200: #b8d99c;
+  --color-brand-500: #67a623; /* verde de botones de unicesar.edu.co: solo decorativo, no texto */
+  --color-brand-600: #3c7f1e; /* primario (AA sobre blanco) */
+  --color-brand-700: #3c7f1e;
+  --color-brand-800: #2e6417; /* hover / primario oscuro */
+  --color-brand-900: #22490f;
+  --color-brand-950: #10350a; /* banda oscura del catálogo Koha */
+
+  /* Gris de la franja superior y del pie de unicesar.edu.co. */
+  --color-upc-gray: #ececea;
+  --color-upc-gray-ink: #4d4d4d;
 
   /* Acentos por servicio: tono / fondo claro (90 % blanco). */
-  --color-lime: #8cce6b;      /* verdeClaroUpc: solo de fondo, con texto ink encima */
+  --color-lime: #7cda24;      /* verde lima de unicesar.edu.co: solo de fondo, con texto ink encima */
   --color-lime-soft: #ebf2eb; /* Espacios */
   --color-lime-ink: #337f33;  /* Espacios: acento legible sobre blanco */
   --color-violet: #a43ac1;    /* Capacitaciones */
@@ -27,11 +35,11 @@
 
   --color-ink: #131b2e;
   --color-ink-soft: #5b6375;
-  --color-line: #e1e7e1;
+  --color-line: #e2e6dd;
   --color-line-strong: #7a867a; /* borde de campos de texto (3:1) */
   --color-surface: #ffffff;
-  --color-canvas: #f5f8f5;
-  --color-tint: #eef2ee;
+  --color-canvas: #f6f7f4;
+  --color-tint: #eef1ea;
 
   /* Estados: las escalas de Tailwind que usan los avisos y StatusBadge, llevadas a la paleta. */
   --color-amber-50: #fff9f1; /* pendiente / avisos */
@@ -83,5 +91,6 @@
 @layer base {
   html { scroll-behavior: smooth; }
   body { @apply bg-canvas text-ink font-sans antialiased; }
+  h1, h2, h3 { font-family: var(--font-display); }
   :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; border-radius: 6px; }
 }

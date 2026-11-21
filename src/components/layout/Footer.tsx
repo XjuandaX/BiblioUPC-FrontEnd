@@ -9,6 +9,7 @@ const columns = [
       { label: 'Catálogo en línea (OPAC)', href: externalLinks.koha },
       { label: 'Repositorio institucional', href: externalLinks.repository },
       { label: 'Bases de datos y recursos', to: '/recursos' },
+      { label: 'Sitio web de la Universidad', href: externalLinks.university },
     ],
   },
   {
@@ -71,6 +72,7 @@ export function SocialLinks({ className }: { className?: string }) {
 export function Footer() {
   return (
     <footer className="mt-12 bg-brand-950 text-brand-100">
+      <div aria-hidden className="h-1.5 bg-gradient-to-r from-brand-700 via-brand-500 to-lime" />
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 sm:py-10 md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-3 text-xl font-extrabold text-white">
@@ -89,7 +91,7 @@ export function Footer() {
         </div>
         {columns.map((c) => (
           <nav key={c.title} aria-label={c.title}>
-            <h2 className="mb-3 text-sm font-bold text-lime">{c.title}</h2>
+            <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-lime">{c.title}</h2>
             <ul className="space-y-2 text-sm">
               {c.links.map((l) => (
                 <li key={l.label}>
@@ -104,7 +106,7 @@ export function Footer() {
           </nav>
         ))}
       </div>
-      <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-brand-200/90">
+      <div className="bg-black/25 px-4 py-4 text-center text-xs text-brand-200/90">
         <p className="font-bold text-white">Universidad Popular del Cesar</p>
         <p className="mt-1 text-brand-200">Sede Sabanas Diagonal 21 No. 29-56 Valledupar -Cesar- Colombia · © 2026</p>
       </div>

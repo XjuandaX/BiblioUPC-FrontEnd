@@ -30,7 +30,7 @@ const STATUSES: [string, string][] = [
 /** Filtro de servicio del portal para cada etiqueta de `by_service` del backend. */
 const SERVICE_KEY: Record<ServiceLabel, StatsFilters['service']> = { Capacitación: 'capacitacion', 'Reserva de espacio': 'espacio', Asesoría: 'asesoria', 'Préstamo de tablet': 'tablet' }
 /** Paleta validada para donas pequeñas (tipo de usuario, modalidad); el gris es siempre "No informado". */
-const PARTS = ['#107b42', '#e0a419', '#4a6fd8']
+const PARTS = ['#3c7f1e', '#e0a419', '#4a6fd8']
 const partColors = (data: StatsPoint[]) => {
   let i = 0
   return data.map((d) => (/no informad/i.test(d.label) ? '#a7b0a7' : PARTS[i++] ?? '#a7b0a7'))

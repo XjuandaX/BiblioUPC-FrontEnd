@@ -61,6 +61,7 @@ export function ManagementLayout() {
 
   const sidebar = (
     <div className="flex h-full flex-col bg-white">
+      <div aria-hidden className="h-1 shrink-0 bg-gradient-to-r from-brand-700 via-brand-500 to-lime" />
       <div className="flex items-center gap-3 px-5 py-5">
         <LogoFull className="h-9" />
         <p className="border-l border-line pl-3 text-sm font-extrabold leading-tight text-brand-700">BiblioUPC<span className="block text-xs font-semibold text-ink-soft">Gestión</span></p>
@@ -121,7 +122,7 @@ export function ManagementLayout() {
       )}
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-t-4 border-t-lime border-b border-b-line bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
           <button type="button" aria-label="Abrir menú" onClick={() => setOpen(true)} className="grid size-10 place-items-center rounded-xl bg-tint lg:hidden">
             <Icon name="menu" />
           </button>

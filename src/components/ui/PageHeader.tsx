@@ -32,7 +32,8 @@ export function PageHeader({ title, description, crumbs, actions, badge }: { tit
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-3xl">
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h1>
-          {description && <p className="mt-2 text-base text-ink-soft">{description}</p>}
+          <span aria-hidden className="mt-3 block h-1 w-16 rounded-full bg-gradient-to-r from-brand-700 to-lime" />
+          {description && <p className="mt-3 text-base text-ink-soft">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>

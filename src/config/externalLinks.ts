@@ -3,6 +3,8 @@
  * Si cambian, se modifican aquí y se actualiza toda la aplicación.
  */
 export const externalLinks = {
+  /** Sitio oficial de la Universidad (franja superior del portal). */
+  university: 'https://www.unicesar.edu.co/',
   repository: 'http://repositorio.unicesar.edu.co/home',
   /** Respaldo: la URL vigente la entrega el backend (`/portal/koha-opac/`, ver `hooks/useKoha.ts`). */
   koha: 'https://koha.unicesar.edu.co/cgi-bin/koha/opac-main.pl',

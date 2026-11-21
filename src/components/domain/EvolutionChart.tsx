@@ -2,7 +2,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import type { StatsPoint } from '@/types'
 import { monthLabel } from '@/utils/stats'
 
-const BRAND = '#107b42'
+const BRAND = '#3c7f1e'
 
 /** Solicitudes por mes (una sola serie: el título de la tarjeta la nombra, sin leyenda). */
 export function EvolutionChart({ byMonth, height = 'h-72' }: { byMonth: StatsPoint[]; height?: string }) {
