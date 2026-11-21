@@ -44,7 +44,7 @@ type Props = Common &
 export function Button(props: Props) {
   const { variant = 'primary', size = 'md', icon, iconRight, loading, full, className, children } = props
   const classes = cn(
-    'inline-flex items-center justify-center rounded-xl font-semibold transition-colors whitespace-nowrap',
+    'inline-flex items-center justify-center rounded-md font-bold transition-colors whitespace-nowrap',
     'disabled:opacity-50 disabled:pointer-events-none',
     variants[variant],
     sizes[size],

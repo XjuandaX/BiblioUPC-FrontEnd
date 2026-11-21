@@ -3,6 +3,7 @@ import { QueryBoundary } from '@/components/ui/States'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { NoServices, ServiceCard } from '@/components/domain/ServiceCard'
+import { LogoMark } from '@/components/layout/Logo'
 import { externalLinks } from '@/config/externalLinks'
 import { qk, useQuery } from '@/hooks/useData'
 import { useKoha } from '@/hooks/useKoha'
@@ -35,31 +36,43 @@ export default function HomePage() {
           ))}
         </ul>
       )}
-      <section className="grid items-center gap-8 lg:grid-cols-[1.4fr_1fr]">
-        <div>
-          <h1 className="text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
-            Tu biblioteca, <span className="text-brand-600">más cerca de ti</span>
-          </h1>
-          <p className="mt-4 max-w-xl text-lg text-ink-soft">
-            Encuentra servicios, recursos y espacios para aprender, investigar y desarrollar tus proyectos con el respaldo de la excelencia académica de la UPC.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button href="#servicios" iconRight="chevron-down">Explorar servicios</Button>
-            <Button to="/recursos" variant="outline" icon="library">Ver recursos</Button>
+      {/* Cabezote institucional, como el del catálogo Koha: banda verde, cubo de la UPC y nombre de la Universidad. */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700 text-white">
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-lime/20 blur-3xl" />
+        <div className="relative grid items-center gap-8 p-6 sm:p-10 lg:grid-cols-[1.4fr_1fr]">
+          <div>
+            <div className="flex items-center gap-4">
+              <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-white p-2 shadow-sm"><LogoMark className="size-12" /></span>
+              <p className="border-l border-white/40 pl-4 leading-tight">
+                <span className="block text-sm text-brand-100">Biblioteca · Servicios y recursos</span>
+                <span className="block font-display text-lg font-bold">Universidad Popular del Cesar</span>
+              </p>
+            </div>
+            <h1 className="mt-6 text-balance text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+              Tu biblioteca, <span className="text-lime">más cerca de ti</span>
+            </h1>
+            <p className="mt-4 max-w-xl text-lg text-brand-50">
+              Encuentra servicios, recursos y espacios para aprender, investigar y desarrollar tus proyectos con el respaldo de la excelencia académica de la UPC.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button href="#servicios" variant="outline" iconRight="chevron-down" className="!border-white">Explorar servicios</Button>
+              <Button to="/recursos" variant="ghost" icon="library" className="border border-white/70 !text-white hover:!bg-white/10">Ver recursos</Button>
+            </div>
           </div>
+          <img
+            src="/hero.jpg"
+            alt="Campus de la Universidad Popular del Cesar con el letrero Yo amo UPC"
+            className="hidden aspect-[4/3] w-full rounded-xl border-4 border-white/90 object-cover shadow-xl lg:block"
+          />
         </div>
-        <img
-          src="/hero.jpg"
-          alt="Campus de la Universidad Popular del Cesar con el letrero Yo amo UPC"
-          className="hidden aspect-[4/3] w-full rounded-2xl object-cover shadow-lg lg:block"
-        />
       </section>
 
-      <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-brand-800 to-brand-600 p-8 text-white sm:p-10">
-        <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">Novedad BiblioUPC</span>
+      {/* Banda oscura del catálogo Koha. */}
+      <section className="overflow-hidden rounded-2xl border-l-8 border-lime bg-brand-950 p-8 text-white sm:p-10">
+        <span className="rounded-md bg-lime px-3 py-1 text-xs font-bold uppercase tracking-wider text-brand-950">Novedad BiblioUPC</span>
         <h2 className="mt-4 max-w-2xl text-2xl font-extrabold sm:text-3xl">Porque tú lo pediste, tenemos nuevos recursos en la Biblioteca</h2>
         <p className="mt-2 max-w-2xl text-brand-100">Encuentra contenidos en múltiples temas con acceso libre para estudiantes y docentes.</p>
-        <Button to="/recursos" variant="accent" className="mt-6 !bg-lime !text-ink" iconRight="arrow-right">¡Accede aquí!</Button>
+        <Button to="/recursos" variant="accent" className="mt-6 !bg-lime !text-brand-950 hover:!bg-white" iconRight="arrow-right">¡Accede aquí!</Button>
       </section>
 
       <section id="servicios" className="scroll-mt-32">
@@ -83,7 +96,7 @@ export default function HomePage() {
         </div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {resourceCards.map((r) => (
-            <article key={r.name} className="flex flex-col rounded-2xl border border-line/70 bg-white p-5">
+            <article key={r.name} className="flex flex-col rounded-2xl border border-line/70 border-b-4 border-b-brand-500 bg-white p-5">
               <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon name={r.icon} /></span>
               <h3 className="mt-4 text-lg font-extrabold">{r.name}</h3>
               <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">{r.tag}</p>

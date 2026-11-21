@@ -8,12 +8,40 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { toneStyles } from '@/components/ui/Card'
+import { externalLinks } from '@/config/externalLinks'
 import { Logo } from './Logo'
 import { NotificationBell } from '@/components/domain/NotificationBell'
 import { RoleSwitcher } from './RoleSwitcher'
 
+/** Menú principal al estilo de unicesar.edu.co: mayúsculas, negrita y verde institucional. */
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  cn('rounded-lg px-3 py-2 text-sm font-semibold transition-colors', isActive ? 'text-brand-700 underline decoration-2 underline-offset-8' : 'text-ink-soft hover:text-brand-700')
+  cn(
+    'px-3 py-2 text-[13px] font-bold uppercase tracking-wide transition-colors',
+    isActive ? 'text-brand-700 underline decoration-lime decoration-[3px] underline-offset-[10px]' : 'text-upc-gray-ink hover:text-brand-700',
+  )
+
+/** Franja gris superior, como la de unicesar.edu.co, con los enlaces institucionales. */
+function InstitutionalBar() {
+  const links = [
+    { label: 'Universidad Popular del Cesar', href: externalLinks.university },
+    { label: 'Catálogo Koha', href: externalLinks.koha },
+    { label: 'Repositorio institucional', href: externalLinks.repository },
+  ]
+  return (
+    <div className="hidden bg-upc-gray text-xs text-upc-gray-ink sm:block">
+      <div className="mx-auto flex max-w-[88rem] items-center justify-between gap-4 px-4 py-1.5 sm:px-5">
+        <p className="font-semibold">Biblioteca · Valledupar, Cesar</p>
+        <ul className="flex items-center divide-x divide-upc-gray-ink/30">
+          {links.map((l) => (
+            <li key={l.label} className="px-3 last:pr-0">
+              <a href={l.href} target="_blank" rel="noopener noreferrer" className="font-semibold transition-colors hover:text-brand-700">{l.label}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
 
 export function Navbar({ showPills = true }: { showPills?: boolean }) {
   const { user, role, signOut } = useAuth()
@@ -21,7 +49,9 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
   const [open, setOpen] = useState(false)
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
+    <>
+    <InstitutionalBar />
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur">
       {/* Tres columnas iguales: logo | menú (centrado) | usuario */}
       <div className="mx-auto grid max-w-[88rem] grid-cols-[1fr_auto] items-center gap-4 px-4 py-3 lg:grid-cols-[1fr_auto_1fr] sm:px-5">
         <div className="justify-self-start"><Logo /></div>
@@ -54,7 +84,7 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
               </button>
             </>
           ) : (
-            <Button to="/login" icon="user" className="h-11 px-5">Iniciar sesión</Button>
+            <Button to="/login" icon="user" className="h-11 px-5 sm:uppercase sm:tracking-wide">Iniciar sesión</Button>
           )}
           <button
             type="button"
@@ -102,6 +132,9 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
           </ul>
         </div>
       )}
+      {/* Línea verde institucional (degradado del cabezote del catálogo Koha). */}
+      <div aria-hidden className="h-1 bg-gradient-to-r from-brand-700 via-brand-500 to-lime" />
     </header>
+    </>
   )
 }

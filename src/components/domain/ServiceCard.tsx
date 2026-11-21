@@ -11,27 +11,28 @@ export const NoServices = () => (
   <EmptyState icon="layout-grid" title="No hay servicios activos" description="En este momento no hay servicios publicados. Vuelve a consultar más tarde." />
 )
 
-const footer = 'mt-5 flex items-center justify-between border-t border-line pt-4 text-xs font-bold uppercase tracking-wider'
+/** Pie al estilo de las tarjetas del catálogo Koha: franja de color de borde a borde. */
+const footer = '-mx-6 -mb-6 mt-5 flex items-center justify-between px-6 py-3.5 text-xs font-bold uppercase tracking-wider transition-colors'
 
 /** Pie de la tarjeta: acceso al servicio, aviso de inactivo, inicio de sesión o atención presencial (HU-01, CA3). */
 function ServiceAccess({ service }: { service: ServiceInfo }) {
   const { user } = useAuth()
   const external = /^https?:/.test(service.to)
-  if (service.available === false) return <p className={cn(footer, 'text-ink-soft')}>Temporalmente no disponible <Icon name="ban" size={16} /></p>
-  if (!service.to) return <p className={cn(footer, 'text-ink-soft')}>Atención presencial en la Biblioteca <Icon name="map-pin" size={16} /></p>
+  if (service.available === false) return <p className={cn(footer, 'bg-tint text-ink-soft')}>Temporalmente no disponible <Icon name="ban" size={16} /></p>
+  if (!service.to) return <p className={cn(footer, 'bg-tint text-ink-soft')}>Atención presencial en la Biblioteca <Icon name="map-pin" size={16} /></p>
   if (service.requiresLogin && !user) {
     return (
-      <Link to="/login" state={{ from: external ? '/servicios' : service.to }} className={cn(footer, 'text-brand-700 hover:text-brand-900')}>
+      <Link to="/login" state={{ from: external ? '/servicios' : service.to }} className={cn(footer, 'bg-brand-700 text-white hover:bg-brand-800')}>
         Inicia sesión para acceder <Icon name="lock" size={16} />
       </Link>
     )
   }
   return external ? (
-    <a href={service.to} target="_blank" rel="noreferrer" className={cn(footer, 'text-brand-700 hover:text-brand-900')}>
+    <a href={service.to} target="_blank" rel="noreferrer" className={cn(footer, 'bg-brand-700 text-white hover:bg-brand-800')}>
       Ver servicio <Icon name="external-link" size={16} />
     </a>
   ) : (
-    <Link to={service.to} className={cn(footer, 'text-brand-700 hover:text-brand-900')}>
+    <Link to={service.to} className={cn(footer, 'bg-brand-700 text-white hover:bg-brand-800')}>
       Ver servicio <Icon name="arrow-right" size={16} />
     </Link>
   )
@@ -46,7 +47,7 @@ export function ServiceCard({ service, detailed }: { service: ServiceInfo; detai
     { label: 'Horario', value: service.schedule },
   ].filter((d) => d.value)
   return (
-    <article className={cn('flex flex-col rounded-2xl border border-line/70 bg-white p-6 shadow-[0_1px_2px_rgba(19,27,46,0.04)] transition-shadow hover:shadow-lg', service.available === false && 'opacity-60')}>
+    <article className={cn('flex flex-col overflow-hidden rounded-2xl border border-line/70 bg-white p-6 shadow-[0_1px_2px_rgba(19,27,46,0.04)] transition-shadow hover:shadow-lg', service.available === false && 'opacity-60')}>
       <span className={cn('grid size-11 place-items-center rounded-xl', t.bg, t.text)}><Icon name={service.icon} size={22} /></span>
       <p className={cn('mt-4 text-[11px] font-bold uppercase tracking-wider', t.text)}>{service.tag}</p>
       <h3 className="mt-1 text-xl font-extrabold">{service.name}</h3>
