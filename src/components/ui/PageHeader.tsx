@@ -24,7 +24,8 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   )
 }
 
-export function PageHeader({ title, description, crumbs, actions, badge }: { title: ReactNode; description?: string; crumbs?: Crumb[]; actions?: ReactNode; badge?: ReactNode }) {
+/** `actionsEnd`: las acciones quedan a la derecha también cuando bajan a su propia línea (por defecto se alinean a la izquierda). */
+export function PageHeader({ title, description, crumbs, actions, badge, actionsEnd }: { title: ReactNode; description?: string; crumbs?: Crumb[]; actions?: ReactNode; badge?: ReactNode; actionsEnd?: boolean }) {
   return (
     <header className="mb-6">
       {crumbs && <Breadcrumbs items={crumbs} />}
@@ -35,7 +36,7 @@ export function PageHeader({ title, description, crumbs, actions, badge }: { tit
           <span aria-hidden className="mt-3 block h-1 w-16 rounded-full bg-gradient-to-r from-brand-700 to-lime" />
           {description && <p className="mt-3 text-base text-ink-soft">{description}</p>}
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {actions && <div className={actionsEnd ? 'ml-auto flex flex-wrap justify-end gap-2' : 'flex flex-wrap gap-2'}>{actions}</div>}
       </div>
     </header>
   )

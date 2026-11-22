@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
+import { differenceInCalendarDays, parseISO } from 'date-fns'
 import type { StatsExport, StatsFilters, StatsPoint, StatsReport } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading, DashboardCard } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
-import { DataTable } from '@/components/ui/DataTable'
-import { Input, Select } from '@/components/ui/FormField'
+import { FormField, Input, Select } from '@/components/ui/FormField'
+import { Icon } from '@/components/ui/Icon'
+import { Modal } from '@/components/ui/Modal'
 import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
 import { EvolutionChart } from '@/components/domain/EvolutionChart'
 import { UpecitoFacts } from '@/components/upecito/UpecitoFacts'
@@ -13,8 +15,9 @@ import { FacultyHeatmap, SERVICES, SeriesCard, ServiceDonut, SmallDonut, Stacked
 import { faculties, facultyOf } from '@/config/academics'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
-import { fmtShort } from '@/utils/dates'
-import { defaultStatsFilters, monthLabel, periodRange, semesterLabel, type StatsPeriod } from '@/utils/stats'
+import { addDaysISO, fmtShort, today } from '@/utils/dates'
+import { cn } from '@/utils/misc'
+import { defaultStatsFilters, monthLabel, periodRange, semesterLabel, STATS_MAX_RANGE_DAYS, STATS_PERIODS, type StatsPeriod } from '@/utils/stats'
 
 const programs = [...new Set(Object.values(faculties).flat())].sort((a, b) => a.localeCompare(b, 'es'))
 const STATUSES: [string, string][] = [
@@ -44,10 +47,11 @@ function save(file: StatsExport) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 
-/** RF26 / HU-26: indicadores, gráficos y filtros sobre el registro estadístico (HU-25), con exportación a Excel y CSV. */
+/** RF26 / HU-26: indicadores, gráficos y filtros sobre el registro estadístico (HU-25), con exportación a Excel y PDF e impresión. */
 export default function StatisticsPage() {
-  const [period, setPeriod] = useState<StatsPeriod>('6m')
-  const [filters, setFilters] = useState<StatsFilters>(() => defaultStatsFilters('6m'))
+  const [period, setPeriod] = useState<StatsPeriod>('semestre')
+  const [filters, setFilters] = useState<StatsFilters>(() => defaultStatsFilters('semestre'))
+  const [customOpen, setCustomOpen] = useState(false)
   const query = useQuery({ queryKey: qk.stats(filters), queryFn: () => services.statistics.getReport(filters) })
   // Cruces servicio × mes y servicio × facultad: si el backend ya los entrega en el resumen se usan tal cual;
   // si no, se pide el mismo resumen filtrado por cada servicio (1 + 4 peticiones) y la facultad sale del programa.
@@ -74,11 +78,18 @@ export default function StatisticsPage() {
           }
         : undefined
   const set = <K extends keyof StatsFilters>(k: K, v: StatsFilters[K]) => setFilters((f) => ({ ...f, [k]: v }))
-  const exporter = useAction((format: 'xlsx' | 'csv' | 'pdf') => services.statistics.exportReport(filters, format), { success: (f) => `Archivo ${f.filename} descargado.`, onSuccess: save })
+  const exporter = useAction((format: 'xlsx' | 'pdf') => services.statistics.exportReport(filters, format), { success: (f) => `Archivo ${f.filename} descargado.`, onSuccess: save })
 
+  // «Personalizado» abre un formulario con el rango; el periodo solo cambia al aplicarlo (cancelar deja el anterior).
   const changePeriod = (p: StatsPeriod) => {
+    if (p === 'custom') return setCustomOpen(true)
     setPeriod(p)
-    if (p !== 'custom') setFilters((f) => ({ ...f, ...periodRange(p) }))
+    setFilters((f) => ({ ...f, ...periodRange(p) }))
+  }
+  const applyCustom = (range: Pick<StatsFilters, 'from' | 'to'>) => {
+    setPeriod('custom')
+    setFilters((f) => ({ ...f, ...range }))
+    setCustomOpen(false)
   }
   const hasData = !!query.data?.total
 
@@ -87,10 +98,10 @@ export default function StatisticsPage() {
       <PageHeader
         title="Estadísticas y reportes"
         description="Uso de los servicios de la Biblioteca según la fecha del servicio. Los datos se registran automáticamente con cada solicitud."
+        actionsEnd
         actions={
           <>
             <Button variant="soft" icon="download" disabled={!hasData || exporter.isPending} loading={exporter.isPending && exporter.variables === 'xlsx'} onClick={() => exporter.mutate('xlsx')}>Excel</Button>
-            <Button variant="soft" icon="download" disabled={!hasData || exporter.isPending} loading={exporter.isPending && exporter.variables === 'csv'} onClick={() => exporter.mutate('csv')}>CSV</Button>
             <Button variant="soft" icon="download" disabled={!hasData || exporter.isPending} loading={exporter.isPending && exporter.variables === 'pdf'} onClick={() => exporter.mutate('pdf')}>PDF</Button>
             <Button variant="ghost" icon="file-text" onClick={() => window.print()}>Imprimir</Button>
           </>
@@ -98,13 +109,13 @@ export default function StatisticsPage() {
       />
 
       <Card className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <Filter label="Periodo">
+        <Filter
+          label="Periodo"
+          aside={period === 'custom' && <button type="button" onClick={() => setCustomOpen(true)} className="text-xs font-semibold text-brand-700 hover:underline">Cambiar fechas</button>}
+        >
           <Select value={period} onChange={(e) => changePeriod(e.target.value as StatsPeriod)}>
-            <option value="30d">Últimos 30 días</option>
-            <option value="90d">Últimos 90 días</option>
-            <option value="6m">Últimos 6 meses</option>
-            <option value="12m">Últimos 12 meses</option>
-            <option value="custom">Personalizado…</option>
+            {STATS_PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            <option value="custom">Personalizado</option>
           </Select>
         </Filter>
         <Filter label="Servicio">
@@ -138,20 +149,15 @@ export default function StatisticsPage() {
             {programs.map((p) => <option key={p}>{p}</option>)}
           </Select>
         </Filter>
-        {period === 'custom' && (
-          <>
-            <Filter label="Desde"><Input type="date" value={filters.from} max={filters.to} onChange={(e) => e.target.value && set('from', e.target.value)} /></Filter>
-            <Filter label="Hasta"><Input type="date" value={filters.to} min={filters.from} onChange={(e) => e.target.value && set('to', e.target.value)} /></Filter>
-          </>
-        )}
       </Card>
+      <CustomPeriodModal open={customOpen} from={filters.from} to={filters.to} onClose={() => setCustomOpen(false)} onApply={applyCustom} />
 
       <QueryBoundary query={query}>
         {(r) =>
           r.total === 0 ? (
             <EmptyState icon="bar-chart" title="Sin datos" description={`${r.message ?? 'No hay resultados para los filtros seleccionados.'} Periodo: ${fmtShort(r.from)} – ${fmtShort(r.to)}.`} />
           ) : (
-            <Report r={r} showServices={all} cross={cross} loadingCross={all && !serverCross && perService.some((q) => q.isLoading)} />
+            <Report r={r} filters={filters} showServices={all} cross={cross} loadingCross={all && !serverCross && perService.some((q) => q.isLoading)} />
           )
         }
       </QueryBoundary>
@@ -159,12 +165,52 @@ export default function StatisticsPage() {
   )
 }
 
-function Filter({ label, children }: { label: string; children: React.ReactNode }) {
+/** `aside`: acción pequeña junto a la etiqueta (fuera del <label> para no anidar controles). */
+function Filter({ label, aside, children }: { label: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <label>
-      <span className="mb-1 block text-xs font-bold uppercase text-ink-soft">{label}</span>
-      {children}
-    </label>
+    <div className="relative">
+      <label>
+        <span className="mb-1 block text-xs font-bold uppercase text-ink-soft">{label}</span>
+        {children}
+      </label>
+      {aside && <div className="absolute right-0 top-0">{aside}</div>}
+    </div>
+  )
+}
+
+/** Periodo personalizado: un formulario aparte con «Desde» y «Hasta» (hasta hoy y como máximo dos años, como el backend). */
+function CustomPeriodModal({ open, from, to, onClose, onApply }: { open: boolean; from: string; to: string; onClose: () => void; onApply: (range: Pick<StatsFilters, 'from' | 'to'>) => void }) {
+  const [draft, setDraft] = useState({ from, to })
+  useEffect(() => { if (open) setDraft({ from, to }) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  const max = today()
+  const error = !draft.from || !draft.to
+    ? 'Elige las dos fechas.'
+    : draft.from > draft.to
+      ? '«Desde» no puede ser posterior a «Hasta».'
+      : draft.from > max
+        ? '«Desde» no puede ser una fecha futura: aún no hay usos que contar.'
+        : differenceInCalendarDays(parseISO(draft.to), parseISO(draft.from)) > STATS_MAX_RANGE_DAYS
+          ? 'El rango de fechas no puede superar dos años.'
+          : undefined
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Periodo personalizado"
+      description="Elige el rango de fechas que quieres revisar."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button icon="check" disabled={!!error} onClick={() => onApply({ from: draft.from, to: draft.to > max ? max : draft.to })}>Aplicar</Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Desde">{(p) => <Input {...p} type="date" value={draft.from} max={draft.to || max} onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))} />}</FormField>
+        <FormField label="Hasta">{(p) => <Input {...p} type="date" value={draft.to} min={draft.from} max={max} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} />}</FormField>
+      </div>
+      {error && draft.from && draft.to && <p role="alert" className="mt-3 text-xs font-medium text-red-600">{error}</p>}
+    </Modal>
   )
 }
 
@@ -197,7 +243,7 @@ function toFacultyMap(departments: StatsPoint[]) {
 /** Facultades de un resumen: `by_department` si el backend lo entrega; si no, se deducen del programa. */
 const facultiesOf = (r: StatsReport) => (r.byDepartment ? toFacultyMap(r.byDepartment) : byFaculty(r.byProgram))
 
-function Report({ r, showServices, cross, loadingCross }: { r: StatsReport; showServices: boolean; cross?: Cross; loadingCross: boolean }) {
+function Report({ r, filters, showServices, cross, loadingCross }: { r: StatsReport; filters: StatsFilters; showServices: boolean; cross?: Cross; loadingCross: boolean }) {
   const count = (label: string) => r.byService.find((p) => p.label === label)?.value ?? 0
   const value = (series: StatsPoint[], re: RegExp) => series.filter((p) => re.test(p.label)).reduce((a, p) => a + p.value, 0)
   const finished = value(r.byStatus, /finalizad/i)
@@ -222,23 +268,6 @@ function Report({ r, showServices, cross, loadingCross }: { r: StatsReport; show
       })
       .sort((a, b) => Number(a.faculty === 'No informada') - Number(b.faculty === 'No informada') || b.total - a.total)
   }, [cross, facultyTotals])
-
-  const rows = useMemo(
-    () =>
-      (
-        [
-          ['Servicio', r.byService],
-          ['Mes', r.byMonth.map((p) => ({ ...p, label: monthLabel(p.label) }))],
-          ['Semestre', (r.bySemester ?? []).map((p) => ({ ...p, label: semesterLabel(p.label) }))],
-          ['Estado', r.byStatus],
-          ['Tipo de usuario', r.byUserType],
-          ['Modalidad', r.byModality],
-          ['Facultad', [...facultyTotals].map(([label, v]) => ({ label, value: v }))],
-          ['Programa', r.byProgram],
-        ] as [string, StatsPoint[]][]
-      ).flatMap(([dimension, series]) => series.map((p) => ({ key: `${dimension}|${p.label}`, dimension, ...p }))),
-    [r, facultyTotals],
-  )
 
   return (
     <div className="space-y-6">
@@ -299,20 +328,7 @@ function Report({ r, showServices, cross, loadingCross }: { r: StatsReport; show
       </div>
       <SeriesCard title="Programas con más usos" subtitle="Los 10 primeros" data={r.byProgram.filter((p) => !/no informad/i.test(p.label)).slice(0, 10)} total={r.total} />
 
-      <Card padded={false} className="p-2 sm:p-4">
-        <h2 className="px-2 pb-2 pt-2 text-lg font-bold">Tabla de datos</h2>
-        <DataTable
-          caption="Usos por dimensión"
-          rows={rows}
-          rowKey={(x) => x.key}
-          columns={[
-            { header: 'Dimensión', cell: (x) => <span className="text-ink-soft">{x.dimension}</span> },
-            { header: 'Categoría', cell: (x) => <span className="font-semibold">{x.label}</span> },
-            { header: 'Usos', cell: (x) => x.value },
-            { header: '% del total', cell: (x) => `${((x.value / r.total) * 100).toFixed(1)} %` },
-          ]}
-        />
-      </Card>
+      <StatsTables r={r} filters={filters} />
     </div>
   )
 }
@@ -325,5 +341,244 @@ function MiniStat({ label, value, detail }: { label: string; value: string; deta
       <p className="mt-1 text-2xl font-extrabold tabular-nums">{value}</p>
       <p className="text-xs text-ink-soft">{detail}</p>
     </div>
+  )
+}
+
+/** Fila de una tabla de datos: `group` = encabezado de grupo con subtotal; `total` = fila de totales. */
+interface TableRow {
+  key: string
+  cells: ReactNode[]
+  kind?: 'group' | 'total'
+}
+
+/** Tabla simple: primera columna como encabezado de fila y las cifras alineadas a la derecha. */
+function StatTable({ caption, headers, rows }: { caption: string; headers: string[]; rows: TableRow[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr className="border-b border-line text-xs uppercase tracking-wide text-ink-soft">
+            {headers.map((h, i) => <th key={h} scope="col" className={cn('whitespace-nowrap px-4 py-3 font-semibold', i > 0 && 'text-right')}>{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key} className={cn('border-b border-line/70 last:border-0', row.kind === 'group' && 'bg-tint/60', row.kind === 'total' && 'border-t-2 border-t-line')}>
+              {row.cells.map((c, i) =>
+                i === 0 ? (
+                  <th key={i} scope="row" className={cn('px-4 py-2.5 text-left', row.kind ? 'font-extrabold' : 'font-semibold')}>{c}</th>
+                ) : (
+                  <td key={i} className={cn('whitespace-nowrap px-4 py-2.5 text-right tabular-nums', row.kind && 'font-bold')}>{c}</td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** Tablas de datos una a la vez, con flechas a los lados del título y desplazamiento horizontal entre ellas. */
+function TablesCarousel({ slides }: { slides: { title: string; subtitle?: string; content: ReactNode }[] }) {
+  const [index, setIndex] = useState(0)
+  const n = slides.length
+  const go = (d: number) => setIndex((i) => (i + d + n) % n)
+  // El alto sigue a la tabla visible (cada una mide distinto) y también se anima.
+  const refs = useRef<(HTMLDivElement | null)[]>([])
+  const [height, setHeight] = useState<number>()
+  useLayoutEffect(() => {
+    const el = refs.current[index]
+    if (!el) return
+    setHeight(el.offsetHeight)
+    const ro = new ResizeObserver(() => setHeight(el.offsetHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [index])
+  const current = slides[index]
+  const arrow = 'grid size-10 shrink-0 place-items-center rounded-full border border-line bg-white text-brand-700 transition hover:bg-tint'
+
+  return (
+    <Card padded={false} className="p-2 sm:p-4">
+      <div className="flex items-center gap-3 px-2 pb-4 pt-2 print:hidden">
+        <button type="button" aria-label="Tabla anterior" onClick={() => go(-1)} className={arrow}><Icon name="chevron-left" /></button>
+        <div className="min-w-0 flex-1 text-center">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Tabla {index + 1} de {n}</p>
+          <h2 className="text-lg font-bold" aria-live="polite">{current.title}</h2>
+          {current.subtitle && <p className="text-xs text-ink-soft">{current.subtitle}</p>}
+          <div className="mt-2 flex justify-center gap-1.5">
+            {slides.map((s, i) => (
+              <button
+                key={s.title}
+                type="button"
+                aria-label={`Ver ${s.title}`}
+                aria-current={i === index}
+                onClick={() => setIndex(i)}
+                className={cn('h-1.5 rounded-full transition-all duration-300', i === index ? 'w-6 bg-brand-700' : 'w-1.5 bg-line hover:bg-ink-soft')}
+              />
+            ))}
+          </div>
+        </div>
+        <button type="button" aria-label="Tabla siguiente" onClick={() => go(1)} className={arrow}><Icon name="chevron-right" /></button>
+      </div>
+      <div className="overflow-hidden transition-[height] duration-500 ease-out motion-reduce:transition-none print:!h-auto" style={{ height }}>
+        <div className="flex items-start transition-transform duration-500 ease-out motion-reduce:transition-none print:block print:!transform-none" style={{ transform: `translateX(-${index * 100}%)` }}>
+          {slides.map((s, i) => (
+            <div key={s.title} ref={(el) => { refs.current[i] = el }} className="w-full shrink-0 print:mb-6" inert={i !== index} aria-hidden={i !== index}>
+              <h3 className="hidden px-4 pb-2 text-base font-bold print:block">{s.title}</h3>
+              {s.content}
+            </div>
+          ))}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+/** Servicios con estados de solicitud propios de la cita (pendiente, aprobada, finalizada…). */
+const STATUS_SERVICES = [
+  { key: 'asesoria', label: 'Asesoría', title: 'Asesorías' },
+  { key: 'capacitacion', label: 'Capacitación', title: 'Capacitaciones' },
+] as const
+/** Tipos de usuario en el orden de la tabla. Egresado aún no existe en el backend (solo STUDENT, TEACHER, ADMINISTRATIVE). */
+const USER_TYPES: { title: string; re: RegExp | null }[] = [
+  { title: 'Estudiantes', re: /estudiante/i },
+  { title: 'Docentes', re: /docente/i },
+  { title: 'Egresados', re: null },
+  { title: 'Administrativos', re: /administrativ/i },
+]
+
+/**
+ * Tablas de datos del reporte: uso de servicios, histórico mensual, estado de asesorías y capacitaciones,
+ * tipo de usuario y facultad/programa. La modalidad solo se muestra como gráfico.
+ */
+function StatsTables({ r, filters }: { r: StatsReport; filters: StatsFilters }) {
+  const n = (v: number) => v.toLocaleString('es-CO')
+  const pct = (v: number) => (r.total ? `${((v / r.total) * 100).toFixed(1)} %` : '—')
+  const all = filters.service === 'todos'
+
+  // Histórico: desde el primer mes con registros. El backend acepta como máximo dos años por consulta.
+  const historyFilters = { ...filters, from: addDaysISO(today(), -(STATS_MAX_RANGE_DAYS - 1)), to: today() }
+  const history = useQuery({ queryKey: qk.stats(historyFilters), queryFn: () => services.statistics.getReport(historyFilters) })
+
+  // Estado por servicio: el mismo resumen filtrado por asesorías y por capacitaciones (comparte caché con los cruces).
+  const statusServices = STATUS_SERVICES.filter((s) => all || filters.service === s.key)
+  const statusQueries = useQueries({
+    queries: STATUS_SERVICES.map((s) => {
+      const f = { ...filters, service: s.key }
+      return { queryKey: qk.stats(f), queryFn: () => services.statistics.getReport(f), enabled: all || filters.service === s.key }
+    }),
+  })
+
+  // 1. Uso de servicios
+  const serviceRows: TableRow[] = [
+    ...(all ? SERVICES.map((s) => ({ label: s.label, title: s.title as string })) : r.byService.map((p) => ({ label: p.label, title: SERVICES.find((s) => s.label === p.label)?.title ?? p.label })))
+      .map(({ label, title }) => {
+        const v = r.byService.find((p) => p.label === label)?.value ?? 0
+        return { key: label, cells: [title, n(v), pct(v)] }
+      }),
+    { key: 'total', kind: 'total', cells: ['Total', n(r.total), '100 %'] },
+  ]
+
+  // 2. Histórico mensual
+  const monthsContent = (() => {
+    if (history.isLoading) return <LoadingState label="Consultando el histórico…" />
+    const h = history.data
+    if (!h) return <EmptyState icon="info" title="No pudimos cargar el histórico" description={history.error instanceof Error ? history.error.message : undefined} />
+    const months = [...h.byMonth].sort((a, b) => a.label.localeCompare(b.label))
+    const first = months.findIndex((m) => m.value > 0)
+    const list = first < 0 ? [] : months.slice(first)
+    if (!list.length) return <EmptyState icon="bar-chart" title="Sin registros" description="Aún no hay usos con estos filtros." />
+    const split = all && !!h.byServiceMonth
+    const of = (label: string, ym: string) => h.byServiceMonth?.[label]?.find((p) => p.label === ym)?.value ?? 0
+    const headers = split ? ['Mes', ...SERVICES.map((s) => s.title), 'Total'] : ['Mes', 'Usos']
+    const rows: TableRow[] = list.map((m) => ({
+      key: m.label,
+      cells: [<span className="capitalize">{monthLabel(m.label)}</span>, ...(split ? SERVICES.map((s) => n(of(s.label, m.label))) : []), n(m.value)],
+    }))
+    const total = list.reduce((a, m) => a + m.value, 0)
+    rows.push({ key: 'total', kind: 'total', cells: ['Total', ...(split ? SERVICES.map((s) => n(list.reduce((a, m) => a + of(s.label, m.label), 0))) : []), n(total)] })
+    return (
+      <>
+        <StatTable caption="Usos por mes" headers={headers} rows={rows} />
+        <p className="px-4 pt-3 text-xs text-ink-soft">Desde {monthLabel(list[0].label)}, el primer mes con registros (el sistema permite consultar hasta dos años atrás). No depende del periodo elegido; sí de los demás filtros.</p>
+      </>
+    )
+  })()
+
+  // 3. Estado de asesorías y capacitaciones
+  const statusContent = (() => {
+    if (!statusServices.length) return <EmptyState icon="info" title="No aplica a este servicio" description="Este cuadro muestra el estado de las asesorías y capacitaciones. Cambia el filtro de servicio para verlo." />
+    const qs = STATUS_SERVICES.map((s, i) => ({ ...s, q: statusQueries[i] })).filter((s) => statusServices.some((x) => x.key === s.key))
+    if (qs.some((s) => s.q.isLoading)) return <LoadingState label="Consultando los estados…" />
+    if (qs.some((s) => !s.q.data)) return <EmptyState icon="info" title="No pudimos cargar los estados" />
+    const valueOf = (s: (typeof qs)[number], status: string) => s.q.data!.byStatus.find((p) => p.label === status)?.value ?? 0
+    const labels = [...new Set(qs.flatMap((s) => s.q.data!.byStatus.map((p) => p.label)))]
+    if (!labels.length) return <EmptyState icon="bar-chart" title="Sin solicitudes" description="No hay asesorías ni capacitaciones en el periodo con estos filtros." />
+    const order = STATUSES.map(([, l]) => l)
+    labels.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
+    const multi = qs.length > 1
+    const rows: TableRow[] = labels.map((l) => {
+      const vs = qs.map((s) => valueOf(s, l))
+      return { key: l, cells: [l, ...vs.map(n), ...(multi ? [n(vs.reduce((a, b) => a + b, 0))] : [])] }
+    })
+    const totals = qs.map((s) => s.q.data!.total)
+    rows.push({ key: 'total', kind: 'total', cells: ['Total', ...totals.map(n), ...(multi ? [n(totals.reduce((a, b) => a + b, 0))] : [])] })
+    return <StatTable caption="Estado de asesorías y capacitaciones" headers={['Estado', ...qs.map((s) => s.title), ...(multi ? ['Total'] : [])]} rows={rows} />
+  })()
+
+  // 4. Tipo de usuario
+  const matched = new Set<string>()
+  const userRows: TableRow[] = USER_TYPES.map(({ title, re }) => {
+    if (!re) return { key: title, cells: [title, '—', '—'] }
+    const pts = r.byUserType.filter((p) => re.test(p.label))
+    pts.forEach((p) => matched.add(p.label))
+    const v = pts.reduce((a, p) => a + p.value, 0)
+    return { key: title, cells: [title, n(v), pct(v)] }
+  })
+  for (const p of r.byUserType.filter((x) => !matched.has(x.label))) userRows.push({ key: p.label, cells: [p.label, n(p.value), pct(p.value)] })
+  userRows.push({ key: 'total', kind: 'total', cells: ['Total', n(r.total), '100 %'] })
+
+  // 5. Facultad y programa: cada programa dentro de su facultad, con el subtotal de la facultad.
+  const facultyRows = useMemo(() => {
+    const groups = new Map<string, StatsPoint[]>()
+    for (const p of r.byProgram) {
+      const f = /no informad/i.test(p.label) ? 'No informada' : facultyOf(p.label) || 'Otra'
+      groups.set(f, [...(groups.get(f) ?? []), p])
+    }
+    const sum = (ps: StatsPoint[]) => ps.reduce((a, p) => a + p.value, 0)
+    const last = (f: string) => Number(f === 'No informada' || f === 'Otra')
+    return [...groups]
+      .sort((a, b) => last(a[0]) - last(b[0]) || sum(b[1]) - sum(a[1]))
+      .flatMap(([f, ps]): TableRow[] => [
+        { key: `f|${f}`, kind: 'group', cells: [f, n(sum(ps)), pct(sum(ps))] },
+        ...(f === 'No informada' ? [] : [...ps].sort((a, b) => b.value - a.value).map((p) => ({ key: `p|${f}|${p.label}`, cells: [<span className="pl-4 font-normal">{p.label}</span>, n(p.value), pct(p.value)] }))),
+      ])
+  }, [r]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <TablesCarousel
+      slides={[
+        { title: 'Uso de servicios', subtitle: 'Usos de cada servicio en el periodo', content: <StatTable caption="Uso de servicios" headers={['Servicio', 'Usos', '% del total']} rows={serviceRows} /> },
+        { title: 'Usos por mes', subtitle: 'Todos los meses desde que se empezaron a usar los servicios', content: monthsContent },
+        { title: 'Estado de asesorías y capacitaciones', subtitle: 'Solicitudes del periodo según su estado', content: statusContent },
+        {
+          title: 'Uso por tipo de usuario',
+          subtitle: 'Estudiantes, docentes, egresados y administrativos',
+          content: (
+            <>
+              <StatTable caption="Uso por tipo de usuario" headers={['Tipo de usuario', 'Usos', '% del total']} rows={userRows} />
+              <p className="px-4 pt-3 text-xs text-ink-soft">Egresados: el sistema aún no registra este tipo de usuario (solo estudiante, docente y administrativo).</p>
+            </>
+          ),
+        },
+        {
+          title: 'Uso por facultad y programa',
+          subtitle: 'Cada programa dentro de su facultad',
+          content: facultyRows.length ? <StatTable caption="Uso por facultad y programa" headers={['Facultad / programa', 'Usos', '% del total']} rows={facultyRows} /> : <EmptyState icon="building" title="Sin programas informados" />,
+        },
+      ]}
+    />
   )
 }

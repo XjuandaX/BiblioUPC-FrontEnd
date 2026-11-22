@@ -14,7 +14,7 @@ import { fmtShort, fmtTime, today } from '@/utils/dates'
 import { defaultStatsFilters } from '@/utils/stats'
 
 // Las estadísticas solo las consulta el administrador (permiso statistics.view_reports).
-const statsFilters = defaultStatsFilters('6m')
+const statsFilters = defaultStatsFilters('semestre')
 
 /** Panel de gestión: muestra únicamente las áreas que el usuario puede administrar. */
 export default function LibraryDashboardPage() {

@@ -4,7 +4,6 @@ import { advisoryService } from './advisoryService'
 import { authService } from './authService'
 import { contentService } from './contentService'
 import { attendanceService } from './attendanceService'
-import { withTabletsFallback } from './fallback'
 import { notificationsService } from './notificationsService'
 import { requestsService } from './requestsService'
 import { settingsService } from './settingsService'
@@ -32,7 +31,8 @@ export const apiImplementation: Services = {
   advisory: advisoryService,
   attendance: attendanceService,
   spaces: spacesService,
-  tablets: withTabletsFallback(tabletsService),
+  // Sin tablets ni préstamos de muestra: con la base vacía la gestión muestra la bandeja vacía (fixtures/tablets_demo.json).
+  tablets: tabletsService,
   statistics: statisticsService,
   notifications: notificationsService,
 }

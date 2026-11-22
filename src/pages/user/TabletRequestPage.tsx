@@ -10,7 +10,7 @@ import { LoadingState } from '@/components/ui/States'
 import { useAuth } from '@/context/AuthContext'
 import { useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
-import { fmt, fmtTime, today } from '@/utils/dates'
+import { addDaysISO, fmt, fmtTime, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
 
 /**
@@ -84,7 +84,7 @@ export default function TabletRequestPage() {
           <Card data-upecito="fecha">
             <CardHeading icon="calendar" title="1. Fecha, duración y hora" />
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Fecha" hint="Para hoy o para los próximos días.">{(p) => <Input {...p} type="date" min={today()} value={date} onChange={(e) => { setDate(e.target.value); setStart(''); setNext(null) }} />}</FormField>
+              <FormField label="Fecha" hint="Para hoy o hasta dentro de 7 días.">{(p) => <Input {...p} type="date" min={today()} max={addDaysISO(today(), 7)} value={date} onChange={(e) => { setDate(e.target.value); setStart(''); setNext(null) }} />}</FormField>
               <FormField label="Duración">
                 {(p) => (
                   <Select {...p} value={hours} onChange={(e) => { setHours(Number(e.target.value)); setStart('') }}>
