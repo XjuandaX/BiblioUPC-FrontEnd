@@ -55,6 +55,10 @@ export default function ActivitiesAdminPage() {
   return (
     <>
       <PageHeader title="Actividades" description="Programa las actividades de la Biblioteca y registra el resumen de las que ya se realizaron." actions={<Button icon="plus" onClick={() => open(blank)}>Nueva actividad</Button>} />
+      {/* El backend aún no tiene el modelo de actividades: lo que se guarda aquí vive en memoria (mock/db.ts). */}
+      <p role="note" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <strong>Módulo en demostración.</strong> Las actividades que crees o edites aquí no se guardan en el servidor y se pierden al recargar la página.
+      </p>
       <Card padded={false} className="p-2 sm:p-4">
         <ListToolbar search={search} onSearch={setSearch} placeholder="Buscar por nombre, lugar o descripción…">
           <FilterSelect label="Estado" value={state} onChange={setState} options={[{ value: 'todas', label: 'Estado: todas' }, { value: 'programada', label: 'Programadas' }, { value: 'realizada', label: 'Realizadas' }]} />

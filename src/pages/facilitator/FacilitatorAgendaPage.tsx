@@ -74,6 +74,15 @@ function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose
     onSuccess: () => { setEditing(false); onClose() },
   })
   const recorded = a?.status === 'Completada' || a?.status === 'Inasistencia'
+  // Antes de la hora de inicio el backend no deja registrar: el botón se muestra deshabilitado y se habilita solo
+  // al llegar la hora (se revisa cada 30 s mientras el detalle está abierto).
+  const [, setTick] = useState(0)
+  const waiting = !!a && a.status === 'Aprobada' && !started(a)
+  useEffect(() => {
+    if (!waiting) return
+    const id = setInterval(() => setTick((n) => n + 1), 30_000)
+    return () => clearInterval(id)
+  }, [waiting])
   const canRecord = !!a && started(a) && (a.status === 'Aprobada' || (recorded && editing))
 
   const fields: [string, string | undefined][] = a
@@ -103,6 +112,7 @@ function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose
             {a?.requestId && a.status !== 'Cancelada' && <Button variant="soft" icon="qr-code" onClick={() => setQr(a.requestId!)}>QR de asistencia</Button>}
             {a && recorded && !editing && started(a) && <Button variant="soft" icon="pencil" onClick={() => setEditing(true)}>Corregir registro</Button>}
             {canRecord && <Button icon="check" loading={save.isPending} onClick={() => save.mutate(undefined)}>Guardar registro</Button>}
+            {waiting && <Button icon="check" disabled title={`Disponible desde las ${fmtTime(a!.time)}`}>Guardar registro</Button>}
           </>
         }
       >
@@ -129,7 +139,7 @@ function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose
                 </FormField>
               </div>
             ) : a.status === 'Aprobada' ? (
-              <p className="flex gap-2 rounded-xl bg-tint p-3 text-xs text-ink-soft"><Icon name="info" size={16} className="shrink-0 text-brand-700" /> La asistencia se registra desde la hora de inicio. Durante la sesión puedes mostrar el QR para que los asistentes registren su asistencia.</p>
+              <p className="flex gap-2 rounded-xl bg-tint p-3 text-xs text-ink-soft"><Icon name="info" size={16} className="shrink-0 text-brand-700" /> «Guardar registro» se habilita a la hora de inicio ({fmtTime(a.time)}): no se puede registrar ni cerrar una asesoría que aún no ha empezado. Durante la sesión puedes mostrar el QR para que los asistentes registren su asistencia.</p>
             ) : recorded && (
               <div className="space-y-1 rounded-xl bg-brand-50 p-3">
                 <p className="text-[11px] font-bold uppercase text-brand-700">{a.status === 'Inasistencia' ? 'Inasistencia registrada' : 'Asistencia registrada'}</p>

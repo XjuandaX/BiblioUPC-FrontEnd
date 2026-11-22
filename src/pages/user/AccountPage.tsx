@@ -65,6 +65,8 @@ export default function AccountPage() {
             <StatusBadge status={user.active ? 'Activo' : 'Inactivo'} />
           </div>
         </div>
+        {/* `/me/` no tiene campo de imagen: la foto se guarda en el localStorage de este navegador. */}
+        <p className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900"><Icon name="info" size={14} className="mt-0.5 shrink-0" />Avatar guardado localmente en este navegador.</p>
         <dl className="mt-5 space-y-3 text-sm">
           <div className="rounded-xl bg-tint p-3"><dt className="flex justify-between text-[11px] font-bold uppercase text-ink-soft">Correo institucional <Icon name="lock" size={12} /></dt><dd className="break-all font-semibold">{user.email}</dd></div>
           <div className="rounded-xl bg-tint p-3"><dt className="flex justify-between text-[11px] font-bold uppercase text-ink-soft">Tipo de usuario <Icon name="lock" size={12} /></dt><dd className="font-semibold">{user.userType || roleLabels[role]}</dd></div>

@@ -22,5 +22,11 @@ export const errorCodeOf = (e: unknown): string | undefined => {
   return data && typeof data === 'object' && 'error_code' in data ? String((data as { error_code: unknown }).error_code) : (e as { code?: string } | null)?.code
 }
 
-/** Los espacios los reservan docentes y administrativos; un estudiante recibe 403 (USER_TYPE_NOT_ALLOWED). */
-export const canReserveSpaces = (user: { userType?: string } | null | undefined) => !!user && user.userType !== 'Estudiante'
+/**
+ * Los espacios los reservan docentes y administrativos. El backend lo decide por el tipo de usuario
+ * (`RESERVING_USER_TYPES = TEACHER, ADMINISTRATIVE`), no por el rol: en el portal el rol `estudiante` agrupa a toda
+ * la comunidad, docentes incluidos. Cualquier otro tipo (estudiante, o una cuenta sin tipo) recibiría 403
+ * (USER_TYPE_NOT_ALLOWED), así que se evalúa una lista de permitidos en vez de excluir solo a «Estudiante».
+ */
+const RESERVING_USER_TYPES = ['Docente', 'Administrativo']
+export const canReserveSpaces = (user: { userType?: string } | null | undefined) => !!user && RESERVING_USER_TYPES.includes(user.userType ?? '')
