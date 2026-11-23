@@ -92,7 +92,6 @@ export default function TabletsPage() {
               <li key={c} className="flex gap-2"><Icon name="check-circle" className="mt-0.5 shrink-0 text-brand-600" size={16} />{c}</li>
             ))}
           </ul>
-          <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Texto de ejemplo: las condiciones reales (tiempos, sanciones) deben ser confirmadas por la Biblioteca.</p>
         </Card>
       </div>
       <div className="mt-6 flex flex-wrap gap-3">

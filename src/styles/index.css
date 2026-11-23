@@ -86,6 +86,13 @@
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-4px); }
   }
+
+  /* Portada del inicio: acercamiento lento y suave de la imagen (solo con motion-safe). */
+  --animate-hero-zoom: hero-zoom 3s ease-out forwards;
+  @keyframes hero-zoom {
+    from { transform: scale(1); }
+    to { transform: scale(1.07); }
+  }
 }
 
 @layer base {

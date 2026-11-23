@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { QueryBoundary } from '@/components/ui/States'
 import { Button } from '@/components/ui/Button'
@@ -9,13 +10,69 @@ import { qk, useQuery } from '@/hooks/useData'
 import { useKoha } from '@/hooks/useKoha'
 import { services } from '@/services'
 import { fmt, fmtTime, today } from '@/utils/dates'
+import { cn } from '@/utils/misc'
 
 const resourceCards = [
   { name: 'Catálogo bibliográfico', tag: 'Catálogo Koha OPAC', desc: 'Consulta el material bibliográfico de la Biblioteca: libros físicos, revistas y más.', cta: 'Consultar catálogo', href: externalLinks.koha, koha: true, icon: 'search', primary: true },
   { name: 'Repositorio institucional', tag: 'Producción académica', desc: 'Accede a trabajos de grado y documentos académicos depositados en el repositorio.', cta: 'Acceder al repositorio', href: externalLinks.repository, icon: 'library', primary: false },
-  { name: 'Bases de datos académicas', tag: 'Recursos suscritos', desc: 'Accede a las bases de datos académicas suscritas por la Universidad.', cta: 'Consultar bases de datos', to: '/recursos', icon: 'database', primary: true },
-  { name: 'Guías y recursos de apoyo', tag: 'Instructivos & normas', desc: 'Busca recursos de apoyo para tus actividades académicas.', cta: 'Ver recursos', to: '/recursos', icon: 'book-open', primary: false },
+  { name: 'Universidad Popular del Cesar', tag: 'Sitio oficial', desc: 'Noticias, programas académicos, admisiones y dependencias de la Universidad.', cta: 'Ir al sitio', href: externalLinks.university, icon: 'globe', primary: true },
+  { name: 'Vortal académico', tag: 'Trámites académicos', desc: 'Consulta tus notas, tu horario y tu matrícula con tu usuario institucional.', cta: 'Ingresar al Vortal', href: externalLinks.vortal, icon: 'graduation-cap', primary: false },
 ]
+
+/** Imágenes de la portada: rotan con un fundido y cada una hace un acercamiento lento (3 s). */
+const heroSlides = [
+  { src: '/hero.jpg', alt: 'Campus de la Universidad Popular del Cesar con el letrero Yo amo UPC', position: 'center' },
+  { src: '/hero-biblioteca.jpg', alt: 'Sala de lectura de la Biblioteca con estudiantes en las mesas y estanterías al fondo', position: 'center 62%' },
+  { src: '/hero-libros.jpg', alt: 'Pila de libros con un libro abierto encima', position: 'center' },
+]
+const SLIDE_MS = 5000
+
+/** Imagen derecha de la portada: el verde de la banda se funde con la foto, que conserva sus colores. */
+function HeroImages() {
+  const [current, setCurrent] = useState(0)
+  const [prev, setPrev] = useState<number | null>(null)
+  const go = (i: number) => { setPrev(current); setCurrent(i) }
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const id = window.setTimeout(() => { setPrev(current); setCurrent((current + 1) % heroSlides.length) }, SLIDE_MS)
+    return () => window.clearTimeout(id)
+  }, [current])
+
+  return (
+    <div className="absolute inset-y-0 right-0 hidden w-[55%] overflow-hidden lg:block">
+      {heroSlides.map((sl, i) => (
+        <img
+          key={sl.src}
+          src={sl.src}
+          alt={i === current ? sl.alt : ''}
+          aria-hidden={i !== current}
+          style={{ objectPosition: sl.position }}
+          className={cn(
+            'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out',
+            i === current ? 'opacity-100' : 'opacity-0',
+            // La que sale conserva el acercamiento mientras se desvanece; la que entra lo empieza de nuevo.
+            (i === current || i === prev) && 'motion-safe:animate-hero-zoom',
+          )}
+        />
+      ))}
+      {/* Degradado: verde sólido en el borde izquierdo que se desvanece; el resto de la foto queda con su color. */}
+      <div aria-hidden className="absolute inset-y-0 left-0 w-2/5 bg-gradient-to-r from-brand-900 via-brand-900/60 to-transparent" />
+      <div className="absolute bottom-4 right-4 flex gap-2" role="group" aria-label="Imágenes de la portada">
+        {heroSlides.map((sl, i) => (
+          <button
+            key={sl.src}
+            type="button"
+            aria-label={`Ver imagen ${i + 1} de ${heroSlides.length}`}
+            aria-current={i === current}
+            onClick={() => go(i)}
+            className={cn('h-2.5 rounded-full shadow transition-all', i === current ? 'w-7 bg-lime' : 'w-2.5 bg-white/80 hover:bg-white')}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export default function HomePage() {
   const servicesQuery = useQuery({ queryKey: qk.services, queryFn: () => services.content.listServices() })
@@ -26,46 +83,44 @@ export default function HomePage() {
 
   return (
     <div className="space-y-14">
-      {avisos.length > 0 && (
-        <ul aria-label="Avisos" className="-mt-2 space-y-2">
-          {avisos.map((a) => (
-            <li key={a.id} className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              <Icon name="alert-triangle" size={18} className="mt-0.5 shrink-0" />
-              <span><strong>{a.title}.</strong> {a.body}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* Cabezote institucional, como el del catálogo Koha: banda verde, cubo de la UPC y nombre de la Universidad. */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700 text-white">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-lime/20 blur-3xl" />
-        <div className="relative grid items-center gap-8 p-6 sm:p-10 lg:grid-cols-[1.4fr_1fr]">
-          <div>
-            <div className="flex items-center gap-4">
-              <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-white p-2 shadow-sm"><LogoMark className="size-12" /></span>
-              <p className="border-l border-white/40 pl-4 leading-tight">
-                <span className="block text-sm text-brand-100">Biblioteca · Servicios y recursos</span>
-                <span className="block font-display text-lg font-bold">Universidad Popular del Cesar</span>
+      <div>
+        {/* Portada institucional de borde a borde: banda verde con el cubo de la UPC y, a la derecha, las fotos de la Biblioteca. */}
+        <section className="relative -mt-8 mx-[calc(50%-50vw)] overflow-hidden bg-gradient-to-r from-brand-900 via-brand-900 to-brand-800 text-white">
+          <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 size-80 rounded-full bg-lime/20 blur-3xl" />
+          <HeroImages />
+          <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:py-20">
+            <div className="max-w-xl lg:max-w-[46%]">
+              <div className="flex items-center gap-4">
+                <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-white p-2 shadow-sm"><LogoMark className="size-12" /></span>
+                <p className="border-l border-white/40 pl-4 leading-tight">
+                  <span className="block text-sm text-brand-100">Biblioteca · Servicios y recursos</span>
+                  <span className="block font-display text-lg font-bold">Universidad Popular del Cesar</span>
+                </p>
+              </div>
+              <h1 className="mt-6 text-balance text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+                Tu biblioteca, <span className="text-lime">más cerca de ti</span>
+              </h1>
+              <p className="mt-4 max-w-xl text-lg text-brand-50">
+                Encuentra servicios, recursos y espacios para aprender, investigar y desarrollar tus proyectos con el respaldo de la excelencia académica de la UPC.
               </p>
-            </div>
-            <h1 className="mt-6 text-balance text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
-              Tu biblioteca, <span className="text-lime">más cerca de ti</span>
-            </h1>
-            <p className="mt-4 max-w-xl text-lg text-brand-50">
-              Encuentra servicios, recursos y espacios para aprender, investigar y desarrollar tus proyectos con el respaldo de la excelencia académica de la UPC.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button href="#servicios" variant="outline" iconRight="chevron-down" className="!border-white">Explorar servicios</Button>
-              <Button to="/recursos" variant="ghost" icon="library" className="border border-white/70 !text-white hover:!bg-white/10">Ver recursos</Button>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button href="#servicios" variant="outline" iconRight="chevron-down" className="!border-white">Explorar servicios</Button>
+                <Button to="/recursos" variant="ghost" icon="library" className="border border-white/70 !text-white hover:!bg-white/10">Ver recursos</Button>
+              </div>
             </div>
           </div>
-          <img
-            src="/hero.jpg"
-            alt="Campus de la Universidad Popular del Cesar con el letrero Yo amo UPC"
-            className="hidden aspect-[4/3] w-full rounded-xl border-4 border-white/90 object-cover shadow-xl lg:block"
-          />
-        </div>
-      </section>
+        </section>
+        {avisos.length > 0 && (
+          <ul aria-label="Avisos" className="mt-6 space-y-2">
+            {avisos.map((a) => (
+              <li key={a.id} className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <Icon name="alert-triangle" size={18} className="mt-0.5 shrink-0" />
+                <span><strong>{a.title}.</strong> {a.body}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {/* Banda oscura del catálogo Koha. */}
       <section className="overflow-hidden rounded-2xl border-l-8 border-lime bg-brand-950 p-8 text-white sm:p-10">
@@ -102,14 +157,30 @@ export default function HomePage() {
               <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">{r.tag}</p>
               <p className="mt-2 flex-1 text-sm text-ink-soft">{r.desc}</p>
               {r.koha && !koha.checking && !koha.available && <p className="mt-2 text-xs font-semibold text-amber-900">No disponible temporalmente.</p>}
-              {r.href ? (
-                <Button href={r.koha ? koha.url : r.href} variant={r.primary ? 'primary' : 'soft'} size="sm" iconRight="external-link" className="mt-4">{r.cta}</Button>
-              ) : (
-                <Button to={r.to!} variant={r.primary ? 'primary' : 'soft'} size="sm" iconRight="arrow-right" className="mt-4">{r.cta}</Button>
-              )}
+              <Button href={r.koha ? koha.url : r.href} variant={r.primary ? 'primary' : 'soft'} size="sm" iconRight="external-link" className="mt-4">{r.cta}</Button>
             </article>
           ))}
         </div>
+      </section>
+
+      <section aria-labelledby="app-android" className="grid items-center gap-8 rounded-2xl border border-line/70 border-l-8 border-l-brand-600 bg-white p-6 sm:p-8 md:grid-cols-[1fr_auto]">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-brand-700">Aplicación móvil</p>
+          <h2 id="app-android" className="text-3xl font-extrabold">Descarga BiblioUPC para Android</h2>
+          <p className="mt-1 max-w-2xl text-ink-soft">Lleva los servicios de la Biblioteca en tu celular. Escanea el código QR con la cámara de tu teléfono Android para descargar el aplicativo.</p>
+          <ol className="mt-4 space-y-2 text-sm text-ink-soft">
+            {['Abre la cámara o el lector de QR de tu celular Android.', 'Escanea el código y abre el enlace de descarga.', 'Instala BiblioUPC e inicia sesión con tu correo institucional.'].map((step, i) => (
+              <li key={step} className="flex items-center gap-3">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span>{step}
+              </li>
+            ))}
+          </ol>
+          <Button href={externalLinks.androidApp} icon="smartphone" iconRight="external-link" className="mt-5">¿Estás en el celular? Descárgala aquí</Button>
+        </div>
+        <figure className="mx-auto text-center">
+          <img src="/qr-app-android.png" alt="Código QR para descargar el aplicativo Android de BiblioUPC" width={176} height={176} className="size-44 rounded-xl border border-line bg-white p-2 shadow-sm" />
+          <figcaption className="mt-2 text-xs font-bold uppercase tracking-wider text-brand-700">Escanea para descargar</figcaption>
+        </figure>
       </section>
 
       <section>
@@ -143,15 +214,6 @@ export default function HomePage() {
             </ul>
           )}
         </QueryBoundary>
-      </section>
-
-      <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-brand-200 bg-brand-50 p-6">
-        <span className="grid size-12 place-items-center rounded-full bg-brand-700 text-white"><Icon name="info" size={22} /></span>
-        <div className="flex-1">
-          <h2 className="text-lg font-extrabold">¿Necesitas ayuda rápida con tus consultas?</h2>
-          <p className="text-sm text-ink-soft">Agenda una asesoría con el equipo de la Biblioteca y resuelve tus dudas de forma personalizada.</p>
-        </div>
-        <Button to="/asesorias" icon="headset">Solicitar asesoría</Button>
       </section>
     </div>
   )

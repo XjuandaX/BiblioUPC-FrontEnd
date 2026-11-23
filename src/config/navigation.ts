@@ -32,7 +32,6 @@ export const servicePills: (NavItem & { tone: 'violet' | 'cyan' | 'lime' | 'oran
   { label: 'Asesorías', to: '/asesorias', icon: 'headset', tone: 'cyan' },
   { label: 'Reserva de espacios', to: '/espacios', icon: 'door-open', tone: 'lime' },
   { label: 'Préstamo de tablets', to: '/tablets', icon: 'tablet', tone: 'orange' },
-  { label: 'Recursos & catálogo', to: '/recursos', icon: 'library', tone: 'brand' },
 ]
 
 /** Sidebar del área de gestión. Cada ítem se muestra según el rol y las áreas asignadas. */

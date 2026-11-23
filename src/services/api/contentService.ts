@@ -38,14 +38,17 @@ const LOOK_BY_CATEGORY: Record<string, { tone: Tone; icon: string }> = {
 // el servicio que lleva a /tablets se etiqueta "Préstamo de tablets" en lugar del nombre de la categoría.
 const tagOf = (s: BackendService, category: { name: string }) => (s.access_url === '/tablets' ? 'Préstamo de tablets' : category.name)
 
+/** Quita las marcas de borrador del backend ("[PENDIENTE: confirmar con la Biblioteca] …"): las fechas y horarios ya están confirmados. */
+const clean = (text?: string | null) => (text ?? '').replace(/\[\s*PENDIENTE[^\]]*\]\s*/gi, '').trim()
+
 const toServiceInfo = (s: BackendService, category: { name: string; slug: string }, detail?: BackendServiceDetail): ServiceInfo => ({
   id: s.slug,
   name: s.name,
   tag: tagOf(s, category),
-  description: s.summary,
-  audience: detail?.target_audience ?? '',
-  howTo: detail?.request_method ?? '',
-  schedule: detail?.schedule ?? '',
+  description: clean(s.summary),
+  audience: clean(detail?.target_audience),
+  howTo: clean(detail?.request_method),
+  schedule: clean(detail?.schedule),
   to: s.access_url,
   available: s.is_available,
   requiresLogin: s.requires_authentication,

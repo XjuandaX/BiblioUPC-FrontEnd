@@ -8,7 +8,7 @@ export const mockServices: ServiceInfo[] = [
     description: 'Solicita espacios de formación para fortalecer tus habilidades académicas, manejo de citas y metodologías de investigación.',
     audience: 'Estudiantes, docentes y administrativos',
     howTo: 'Diligencia el formulario con la línea de formación, fecha y número de participantes.',
-    schedule: 'Según disponibilidad (por confirmar)',
+    schedule: 'Según disponibilidad del personal',
     to: '/capacitaciones',
     tone: 'violet',
     icon: 'graduation-cap',

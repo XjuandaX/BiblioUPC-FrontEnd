@@ -1,15 +1,9 @@
-import type { ResourceResult } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Card } from '@/components/ui/Card'
-import { EmptyState, QueryBoundary } from '@/components/ui/States'
-import { ResourceCard } from '@/components/domain/ResourceCard'
-import { apiMode } from '@/config/env'
 import { externalLinks } from '@/config/externalLinks'
-import { qk, useQuery } from '@/hooks/useData'
 import { useKoha } from '@/hooks/useKoha'
-import { services } from '@/services'
 
 /** HU-02: acceso al OPAC con el estado que informa el backend. */
 function KohaCard() {
@@ -46,22 +40,19 @@ function KohaCard() {
   )
 }
 
-/** Agrupa los recursos por categoría, en el orden en que llegan del backend. */
-function byCategory(list: ResourceResult[]) {
-  const groups = new Map<string, ResourceResult[]>()
-  list.forEach((r) => groups.set(r.category, [...(groups.get(r.category) ?? []), r]))
-  return [...groups]
-}
+/** Accesos a plataformas institucionales, con el mismo formato de las tarjetas del catálogo y el repositorio. */
+const institutionalCards = [
+  { title: 'Universidad Popular del Cesar', icon: 'globe', desc: 'Sitio web oficial de la Universidad: noticias, programas académicos, admisiones y dependencias.', cta: 'Ir al sitio de la Universidad', href: externalLinks.university },
+  { title: 'Vortal académico', icon: 'graduation-cap', desc: 'Consulta tus notas, tu horario y tu matrícula, y realiza tus trámites académicos con tu usuario institucional.', cta: 'Ingresar al Vortal', href: externalLinks.vortal },
+]
 
 export default function ResourcesPage() {
-  const query = useQuery({ queryKey: qk.resources, queryFn: () => services.content.listResources() })
-
   return (
     <>
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Recursos' }]}
         title="Recursos académicos"
-        description="Accede en un solo lugar al catálogo, al repositorio y a las bases de datos y recursos de la Universidad."
+        description="Accede en un solo lugar al catálogo, al repositorio, al sitio de la Universidad y al Vortal académico."
       />
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -77,37 +68,17 @@ export default function ResourcesPage() {
             </div>
           </div>
         </Card>
+        {institutionalCards.map((c) => (
+          <Card key={c.title} className="flex items-start gap-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon name={c.icon} /></span>
+            <div className="flex-1">
+              <h2 className="font-extrabold">{c.title}</h2>
+              <p className="mb-3 text-sm text-ink-soft">{c.desc}</p>
+              <Button href={c.href} size="sm" variant="outline" iconRight="external-link">{c.cta}</Button>
+            </div>
+          </Card>
+        ))}
       </div>
-
-      <section className="mt-8" aria-labelledby="recursos-institucionales">
-        <h2 id="recursos-institucionales" className="mb-1 text-2xl font-extrabold">Bases de datos y recursos institucionales</h2>
-        <p className="text-sm text-ink-soft">Recursos que publica la Biblioteca, agrupados por categoría. Para libros y revistas usa el catálogo Koha.</p>
-
-        {!apiMode && (
-          <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <strong>Recursos de ejemplo.</strong> Estás en el modo de demostración: estos recursos solo ilustran cómo se verá la sección.
-          </p>
-        )}
-
-        <div className="mt-5">
-          <QueryBoundary
-            query={query}
-            isEmpty={(d) => d.length === 0}
-            empty={<EmptyState icon="database" title="No hay recursos académicos disponibles" description="En este momento no hay recursos académicos disponibles. Vuelve a consultar más tarde." />}
-          >
-            {(list) => (
-              <div className="space-y-6">
-                {byCategory(list).map(([category, items]) => (
-                  <div key={category}>
-                    <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-brand-700">{category}</h3>
-                    <div className="space-y-3">{items.map((r) => <ResourceCard key={r.id} resource={r} />)}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </QueryBoundary>
-        </div>
-      </section>
     </>
   )
 }

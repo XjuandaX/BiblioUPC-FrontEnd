@@ -24,6 +24,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 function InstitutionalBar() {
   const links = [
     { label: 'Universidad Popular del Cesar', href: externalLinks.university },
+    { label: 'Vortal académico', href: externalLinks.vortal },
     { label: 'Catálogo Koha', href: externalLinks.koha },
     { label: 'Repositorio institucional', href: externalLinks.repository },
   ]
