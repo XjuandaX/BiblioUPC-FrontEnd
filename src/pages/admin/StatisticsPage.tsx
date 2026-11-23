@@ -441,11 +441,10 @@ const STATUS_SERVICES = [
   { key: 'asesoria', label: 'Asesoría', title: 'Asesorías' },
   { key: 'capacitacion', label: 'Capacitación', title: 'Capacitaciones' },
 ] as const
-/** Tipos de usuario en el orden de la tabla. Egresado aún no existe en el backend (solo STUDENT, TEACHER, ADMINISTRATIVE). */
-const USER_TYPES: { title: string; re: RegExp | null }[] = [
+/** Tipos de usuario en el orden de la tabla (el backend registra STUDENT, TEACHER y ADMINISTRATIVE). */
+const USER_TYPES: { title: string; re: RegExp }[] = [
   { title: 'Estudiantes', re: /estudiante/i },
   { title: 'Docentes', re: /docente/i },
-  { title: 'Egresados', re: null },
   { title: 'Administrativos', re: /administrativ/i },
 ]
 
@@ -531,7 +530,6 @@ function StatsTables({ r, filters }: { r: StatsReport; filters: StatsFilters }) 
   // 4. Tipo de usuario
   const matched = new Set<string>()
   const userRows: TableRow[] = USER_TYPES.map(({ title, re }) => {
-    if (!re) return { key: title, cells: [title, '—', '—'] }
     const pts = r.byUserType.filter((p) => re.test(p.label))
     pts.forEach((p) => matched.add(p.label))
     const v = pts.reduce((a, p) => a + p.value, 0)
@@ -565,13 +563,8 @@ function StatsTables({ r, filters }: { r: StatsReport; filters: StatsFilters }) 
         { title: 'Estado de asesorías y capacitaciones', subtitle: 'Solicitudes del periodo según su estado', content: statusContent },
         {
           title: 'Uso por tipo de usuario',
-          subtitle: 'Estudiantes, docentes, egresados y administrativos',
-          content: (
-            <>
-              <StatTable caption="Uso por tipo de usuario" headers={['Tipo de usuario', 'Usos', '% del total']} rows={userRows} />
-              <p className="px-4 pt-3 text-xs text-ink-soft">Egresados: el sistema aún no registra este tipo de usuario (solo estudiante, docente y administrativo).</p>
-            </>
-          ),
+          subtitle: 'Estudiantes, docentes y administrativos',
+          content: <StatTable caption="Uso por tipo de usuario" headers={['Tipo de usuario', 'Usos', '% del total']} rows={userRows} />,
         },
         {
           title: 'Uso por facultad y programa',

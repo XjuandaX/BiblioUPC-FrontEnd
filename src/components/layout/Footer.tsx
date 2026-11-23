@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { Icon } from '@/components/ui/Icon'
 import { LogoFull } from './Logo'
 import { externalLinks, socialLinks, type SocialNetwork } from '@/config/externalLinks'
 
@@ -8,8 +9,9 @@ const columns = [
     links: [
       { label: 'Catálogo en línea (OPAC)', href: externalLinks.koha },
       { label: 'Repositorio institucional', href: externalLinks.repository },
-      { label: 'Bases de datos y recursos', to: '/recursos' },
+      { label: 'Recursos académicos', to: '/recursos' },
       { label: 'Sitio web de la Universidad', href: externalLinks.university },
+      { label: 'Vortal académico', href: externalLinks.vortal },
     ],
   },
   {
@@ -20,6 +22,9 @@ const columns = [
     ],
   },
 ]
+
+/** Teléfono de contacto del equipo de desarrollo del portal. */
+const devTeamPhone = '+57 313 656 9828'
 
 /** Iconos de las redes (trazos propios, en el color del texto). */
 function SocialIcon({ network }: { network: SocialNetwork }) {
@@ -105,6 +110,18 @@ export function Footer() {
             </ul>
           </nav>
         ))}
+      </div>
+      {/* Contacto del equipo de desarrollo de BiblioUPC (soporte del portal). */}
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-sm sm:px-6">
+          <p className="flex items-center gap-2 text-brand-200">
+            <Icon name="headset" size={16} className="text-lime" />
+            ¿Encontraste un error o tienes una sugerencia sobre el portal? Contacta al equipo de desarrollo de BiblioUPC.
+          </p>
+          <a href={`tel:${devTeamPhone.replace(/\s/g, '')}`} className="inline-flex items-center gap-2 font-bold text-white hover:text-lime hover:underline">
+            <Icon name="phone" size={16} /> {devTeamPhone}
+          </a>
+        </div>
       </div>
       <div className="bg-black/25 px-4 py-4 text-center text-xs text-brand-200/90">
         <p className="font-bold text-white">Universidad Popular del Cesar</p>
