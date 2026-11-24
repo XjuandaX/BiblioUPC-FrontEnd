@@ -41,7 +41,9 @@ const SLIDE_MS = 5000
 function HeroImages() {
   // Las fotos que publica la Biblioteca en «Fotos de Inicio»; sin ninguna publicada, las imágenes institucionales.
   const photos = useQuery({ queryKey: ['homePhotos', 'public'], queryFn: () => services.content.listHomePhotos(), staleTime: 5 * 60_000 })
-  const heroSlides = photos.data?.length ? photos.data.map((p) => ({ src: p.image, alt: p.description, position: 'center' })) : defaultSlides
+  const [broken, setBroken] = useState<string[]>([])
+  const uploaded = (photos.data ?? []).filter((p) => !broken.includes(p.image))
+  const heroSlides = uploaded.length ? uploaded.map((p) => ({ src: p.image, alt: p.description, position: 'center' })) : defaultSlides
   const [current, setCurrent] = useState(0)
   const [prev, setPrev] = useState<number | null>(null)
   const go = (i: number) => { setPrev(current); setCurrent(i) }
@@ -63,6 +65,7 @@ function HeroImages() {
           alt={i === current ? sl.alt : ''}
           aria-hidden={i !== current}
           style={{ objectPosition: sl.position }}
+          onError={() => setBroken((b) => (b.includes(sl.src) ? b : [...b, sl.src]))}
           className={cn(
             'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out',
             i === current ? 'opacity-100' : 'opacity-0',

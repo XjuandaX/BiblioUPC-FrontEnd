@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { cn } from '@/utils/misc'
+import { SafeImage } from '@/components/ui/SafeImage'
 
 const MAX_BYTES = 3 * 1024 * 1024
 
@@ -48,7 +49,7 @@ export function PhotoField({ label, value, onChange, hint, error: formError, req
         className={cn('flex flex-wrap items-center gap-4 rounded-xl border-2 border-dashed p-3', dragging ? 'border-brand-600 bg-brand-50' : formError && !value ? 'border-red-300' : 'border-line')}
       >
         {value ? (
-          <img src={value} alt={`Vista previa: ${label.toLowerCase()}`} className="h-24 w-36 rounded-lg object-cover" />
+          <SafeImage src={value} alt={`Vista previa: ${label.toLowerCase()}`} className="h-24 w-36 rounded-lg object-cover" fallback={<div className="grid h-24 w-36 place-items-center rounded-lg bg-amber-50 p-2 text-center text-xs text-amber-900">Imagen no disponible en el servidor</div>} />
         ) : (
           <div className="grid h-24 w-36 place-items-center rounded-lg bg-tint text-ink-soft"><Icon name="upload" size={24} /></div>
         )}

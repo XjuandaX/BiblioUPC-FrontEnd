@@ -7,6 +7,34 @@ El frontend ya usa todo lo de la 2.1.0 que nos enviaron (detalle al final). Lo q
 
 ---
 
+## 0. Urgente: las imágenes subidas no se ven en producción
+
+**Qué pasa.** En el sitio desplegado no cargan las fotos de perfil, las fotos de los espacios ni las fotos de Inicio. El navegador recibe error en todas, y las tres fallan a la vez. Localmente sí se ven: la base local usa `DEBUG=True` y Django sirve `/media/`.
+
+**Causa más probable** (según `config/settings_production.py`):
+- Sin `STORAGE_BUCKET`, los archivos se guardan en el disco del servidor (`FileSystemStorage`).
+- Con `DEBUG` apagado, Django no sirve `/media/`, así que cada URL de imagen responde 404.
+- Además, Render borra ese disco en cada despliegue: los archivos se pierden aunque se sirvieran.
+
+**Qué necesitamos:**
+1. Configurar en Render las variables de Supabase Storage. El bucket debe ser **público**:
+   - `STORAGE_BUCKET`
+   - `STORAGE_ENDPOINT_URL`
+   - `STORAGE_ACCESS_KEY_ID`
+   - `STORAGE_SECRET_ACCESS_KEY`
+   - `STORAGE_REGION`
+   - `STORAGE_PUBLIC_DOMAIN`
+2. Volver a desplegar y comprobar que, después de subir una foto, la URL que devuelve la API abre en el navegador sin sesión.
+3. Las fotos subidas antes del cambio ya no existen en el servidor: hay que volver a subirlas. Si conviene, limpien los campos `photo`/`image` que apuntan a archivos inexistentes.
+
+Mientras tanto, el frontend ya no muestra la imagen rota:
+- foto de perfil: salen las iniciales;
+- espacio: sale el marcador;
+- portada: salen las fotos institucionales;
+- *Fotos de Inicio*: dice que hay que volver a subir la imagen.
+
+---
+
 ## 1. Novedades de préstamos de tablets: crear y gestionar (HU-24) — prioridad alta
 
 **Qué pide la Biblioteca.** En *Gestión → Tablets → Novedades* el administrador quiere un CRUD: registrar una novedad a mano (un daño que se descubrió después, una pérdida, un accesorio que apareció), corregirla y retirarla.
