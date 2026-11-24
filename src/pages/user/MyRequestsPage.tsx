@@ -24,25 +24,33 @@ const statuses: RequestStatus[] = ['Pendiente', 'En revisión', 'Aprobada', 'Rec
 const statusFilterLabel: Partial<Record<RequestStatus, string>> = { 'En revisión': 'Fecha propuesta', Completada: 'Finalizada' }
 const OPEN: RequestStatus[] = ['Pendiente', 'En revisión', 'Aprobada']
 
-/** Calificación de una asesoría finalizada (1 a 5 y comentario opcional). Se califica una sola vez. */
-function RateModal({ appointmentId, onClose }: { appointmentId: string | null; onClose: () => void }) {
+/** Qué se califica: una asesoría o una capacitación finalizada. */
+type RateTarget = { kind: 'asesoria' | 'capacitacion'; id: string }
+
+/** Calificación de una asesoría o una capacitación finalizada (1 a 5 y comentario opcional). Se califica una sola vez. */
+function RateModal({ target, onClose }: { target: RateTarget | null; onClose: () => void }) {
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [touched, setTouched] = useState(false)
   const close = () => { setRating(0); setComment(''); setTouched(false); onClose() }
-  const rate = useAction((v: { id: string; rating: number; comment: string }) => services.advisory.rate(v.id, { rating: v.rating, comment: v.comment }), {
-    success: '¡Gracias! Tu calificación quedó registrada.',
-    invalidate: ['appointments', 'requests'],
-    onSuccess: close,
-  })
-  const submit = () => (rating < 1 ? setTouched(true) : appointmentId && rate.mutate({ id: appointmentId, rating, comment }))
+  const rate = useAction(
+    (v: RateTarget & { rating: number; comment: string }) =>
+      (v.kind === 'asesoria' ? services.advisory.rate(v.id, { rating: v.rating, comment: v.comment }) : services.training.rate(v.id, { rating: v.rating, comment: v.comment })).then(() => undefined),
+    {
+      success: '¡Gracias! Tu calificación quedó registrada.',
+      invalidate: ['appointments', 'requests', 'trainingRequests'],
+      onSuccess: close,
+    },
+  )
+  const submit = () => (rating < 1 ? setTouched(true) : target && rate.mutate({ ...target, rating, comment }))
+  const what = target?.kind === 'capacitacion' ? 'capacitación' : 'asesoría'
 
   return (
-    <Modal open={!!appointmentId} title="Calificar asesoría" description="¿Cómo te pareció la atención? Solo se puede calificar una vez." onClose={close} footer={<><Button variant="ghost" onClick={close}>Cancelar</Button><Button icon="check" loading={rate.isPending} onClick={submit}>Enviar calificación</Button></>}>
+    <Modal open={!!target} title={`Calificar ${what}`} description="¿Cómo te pareció la atención? Solo se puede calificar una vez." onClose={close} footer={<><Button variant="ghost" onClick={close}>Cancelar</Button><Button icon="check" loading={rate.isPending} onClick={submit}>Enviar calificación</Button></>}>
       <div className="space-y-4">
         <div>
           <p className="mb-1.5 text-sm font-semibold">Calificación <span className="text-red-600">*</span></p>
-          <StarRating value={rating} onChange={setRating} label="Calificación de la asesoría" />
+          <StarRating value={rating} onChange={setRating} label={`Calificación de la ${what}`} />
           {touched && rating < 1 && <p role="alert" className="mt-1 text-xs font-medium text-red-600">Elige de 1 a 5 estrellas.</p>}
         </div>
         <FormField label="Comentario (opcional)">
@@ -71,7 +79,11 @@ export default function MyRequestsPage() {
   // Calificación del usuario (backend 2.0.1): una sola vez, cuando la asesoría finalizó y asistió.
   const finishedAppointment = (id: string) => appointments.data?.find((a) => a.id === id && a.status === 'Completada' && a.attended === true) ?? null
   const canRate = (id: string) => { const a = finishedAppointment(id); return !!a && !a.qualityRating }
-  const [rateId, setRateId] = useState<string | null>(null)
+  // Capacitaciones (2.1.0): se califican una vez, cuando están Finalizadas.
+  const trainings = useQuery({ queryKey: [...qk.trainingRequests, 'mine', user?.id], queryFn: () => services.training.listMine(), enabled: !!user })
+  const finishedTraining = (id: string) => trainings.data?.find((t) => t.id === id && t.status === 'Completada') ?? null
+  const canRateTraining = (id: string) => { const t = finishedTraining(id); return !!t && !t.qualityRating }
+  const [rateTarget, setRateTarget] = useState<RateTarget | null>(null)
   const cancel = useAction((v: { id: string; reason?: string }) => services.requests.cancel(v.id, v.reason), {
     success: 'Solicitud cancelada.',
     invalidate: ['requests', 'reservations', 'trainingRequests', 'appointments', 'slots', 'week', 'month', 'loans', 'stats'],
@@ -195,14 +207,18 @@ export default function MyRequestsPage() {
                     <p>{selected.reason}</p>
                   </div>
                 )}
-                {selected.kind === 'asesoria' && finishedAppointment(selected.id)?.qualityRating && (
-                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                    <p className="flex flex-wrap items-center gap-2 font-bold">Tu calificación: <StarRating value={finishedAppointment(selected.id)!.qualityRating!} label="Tu calificación" /></p>
-                    {finishedAppointment(selected.id)!.qualityComment && <p className="mt-1 italic">“{finishedAppointment(selected.id)!.qualityComment}”</p>}
-                  </div>
-                )}
+                {(() => {
+                  const rated = selected.kind === 'asesoria' ? finishedAppointment(selected.id) : selected.kind === 'capacitacion' ? finishedTraining(selected.id) : null
+                  return rated?.qualityRating ? (
+                    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                      <p className="flex flex-wrap items-center gap-2 font-bold">Tu calificación: <StarRating value={rated.qualityRating} label="Tu calificación" /></p>
+                      {rated.qualityComment && <p className="mt-1 italic">“{rated.qualityComment}”</p>}
+                    </div>
+                  ) : null
+                })()}
                 <div className="mt-5 flex flex-wrap gap-2">
-                  {selected.kind === 'asesoria' && canRate(selected.id) && <Button icon="star" onClick={() => setRateId(selected.id)}>Calificar</Button>}
+                  {selected.kind === 'asesoria' && canRate(selected.id) && <Button icon="star" onClick={() => setRateTarget({ kind: 'asesoria', id: selected.id })}>Calificar</Button>}
+                  {selected.kind === 'capacitacion' && canRateTraining(selected.id) && <Button icon="star" onClick={() => setRateTarget({ kind: 'capacitacion', id: selected.id })}>Calificar</Button>}
                   {selected.kind === 'asesoria' && appointmentOf(selected.id) && (
                     <Button variant="soft" icon="calendar-days" onClick={() => setRescheduleId(selected.id)}>Reprogramar</Button>
                   )}
@@ -223,7 +239,7 @@ export default function MyRequestsPage() {
         )}
       </QueryBoundary>
 
-      <RateModal appointmentId={rateId} onClose={() => setRateId(null)} />
+      <RateModal target={rateTarget} onClose={() => setRateTarget(null)} />
       <RescheduleModal appointment={rescheduleId ? appointmentOf(rescheduleId) : null} onClose={() => setRescheduleId(null)} onDone={(created) => setSelectedId(created.id)} />
       <ConfirmDialog
         open={!!toCancel}

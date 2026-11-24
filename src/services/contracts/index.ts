@@ -8,7 +8,6 @@
  */
 import type {
   ActivityEntry,
-  ActivityItem,
   AppNotification,
   SlotSuggestion,
   Area,
@@ -23,14 +22,20 @@ import type {
   ContentItem,
   ContentStatus,
   EmailTemplate,
+  ExtraPermission,
+  GuideDraft,
+  HomePhoto,
+  HomePhotoDraft,
+  LibraryGuide,
+  ManagedService,
+  ServiceCategoryOption,
   GeneralSettings,
   Holiday,
+  ProfilePatch,
   RegistrationPayload,
+  RequesterData,
   Reservation,
   ReservationPayload,
-  ManagedResource,
-  ResourceCategory,
-  ResourceResult,
   RequestStatus,
   RepositoryStatus,
   Role,
@@ -65,7 +70,8 @@ export interface IAuthService {
   restoreSession(): Promise<User | null>
   signInDemo(role: Role): Promise<User | null>
   signOut(): Promise<void>
-  updateProfile(userId: string, patch: Partial<Pick<User, 'phone' | 'program' | 'faculty' | 'semester' | 'photo'>>): Promise<User>
+  /** `photo`: archivo nuevo (JPG, PNG o WEBP de hasta 5 MB) o null para quitarla. */
+  updateProfile(userId: string, patch: ProfilePatch): Promise<User>
   /** Crea la cuenta con el correo institucional: queda activa de inmediato y sin rol. Después se inicia sesión. */
   register(payload: RegistrationPayload): Promise<void>
   /** Registra que el usuario acepta la versión vigente de la política de datos y devuelve el perfil. */
@@ -91,6 +97,10 @@ export interface IUsersService {
   list(options?: { role?: StaffRole }): Promise<User[]>
   /** HU-07: búsqueda en el servidor por correo, identificación, nombres o apellidos, y filtro por rol. */
   listPage(query: PageQuery & { role?: StaffRole }): Promise<Page<User>>
+  /** Permisos adicionales de una persona (novedades, fotos de Inicio y parámetros). */
+  getExtraPermissions(userId: string): Promise<ExtraPermission[]>
+  /** Reemplaza la lista; solo se dan a quien tiene al menos un rol (si no, 400). */
+  setExtraPermissions(userId: string, permissions: ExtraPermission[]): Promise<ExtraPermission[]>
   /** HU-07: activa o desactiva una cuenta. La cuenta desactivada no puede iniciar sesión. */
   setActive(userId: string, active: boolean): Promise<User>
   /** Asigna rol y, para facilitadores, las áreas de gestión que puede administrar. */
@@ -99,19 +109,6 @@ export interface IUsersService {
 
 export interface IContentService {
   listServices(): Promise<ServiceInfo[]>
-  /** Recursos académicos publicados (HU-03), con su categoría. */
-  listResources(): Promise<ResourceResult[]>
-  /** Gestión de recursos académicos (permiso `portal.manage_resources`). */
-  listResourceCategories(): Promise<ResourceCategory[]>
-  saveResourceCategory(item: Partial<ResourceCategory> & Pick<ResourceCategory, 'name'>): Promise<ResourceCategory>
-  removeResourceCategory(id: string): Promise<void>
-  listManagedResources(): Promise<ManagedResource[]>
-  saveResource(item: Partial<ManagedResource> & Pick<ManagedResource, 'name' | 'categoryId' | 'url'>): Promise<ManagedResource>
-  removeResource(id: string): Promise<void>
-  /** Todas las actividades (próximas y realizadas). */
-  listActivities(): Promise<ActivityItem[]>
-  saveActivity(item: Partial<ActivityItem> & Pick<ActivityItem, 'title'>): Promise<ActivityItem>
-  removeActivity(id: string): Promise<void>
   /** Contenidos administrables (RF04). */
   listContents(): Promise<ContentItem[]>
   /** Solo contenidos publicados (lo que ve el portal público). */
@@ -120,6 +117,27 @@ export interface IContentService {
   saveContent(item: Partial<ContentItem> & Pick<ContentItem, 'title'>): Promise<ContentItem>
   setContentStatus(id: string, status: ContentStatus): Promise<ContentItem>
   removeContent(id: string): Promise<void>
+  /** Servicios del portal (permiso `portal.manage_content`). No se borran: se ocultan o se desactivan. */
+  listManagedServices(): Promise<ManagedService[]>
+  listServiceCategories(): Promise<ServiceCategoryOption[]>
+  /** `originalSlug`: el slug con el que existe hoy (vacío = crear). */
+  saveService(service: ManagedService, originalSlug?: string): Promise<ManagedService>
+  /** Guías publicadas (sin sesión). */
+  listGuides(): Promise<LibraryGuide[]>
+  /** Todas las guías (permiso `portal.manage_content`). */
+  listManagedGuides(): Promise<LibraryGuide[]>
+  saveGuide(guide: GuideDraft): Promise<LibraryGuide>
+  removeGuide(id: string): Promise<void>
+  /** Fotos publicadas del carrusel de Inicio, en orden (sin sesión). */
+  listHomePhotos(): Promise<HomePhoto[]>
+  /** Todas las fotos (permiso `portal.manage_home_photos`). */
+  listManagedHomePhotos(): Promise<HomePhoto[]>
+  saveHomePhoto(photo: HomePhotoDraft): Promise<HomePhoto>
+  removeHomePhoto(id: string): Promise<void>
+  /** Nuevo orden: los ids de arriba a abajo. */
+  reorderHomePhotos(ids: string[]): Promise<void>
+  /** Página informativa publicada (p. ej. `condiciones-tablets`); null mientras siga en borrador (404). */
+  getPage(slug: string): Promise<{ title: string; body: string } | null>
   /** Guía de autoarchivo y URL de depósito del Repositorio Institucional (HU-11). */
   getSelfArchive(): Promise<SelfArchiveInfo>
   getRepositoryStatus(): Promise<RepositoryStatus>
@@ -169,6 +187,10 @@ export interface ITrainingService {
   answerProposal(id: string, accept: boolean): Promise<void>
   /** Personal que puede quedar como responsable de una capacitación. */
   listResponsibles(): Promise<User[]>
+  /** Capacitaciones que pidió el usuario de la sesión (con su calificación). */
+  listMine(): Promise<TrainingRequest[]>
+  /** Quien la pidió la califica (1 a 5) una sola vez, cuando ya está Finalizada (2.1.0). */
+  rate(id: string, data: { rating: number; comment?: string }): Promise<TrainingRequest>
 }
 
 /** Filtros de la bandeja de asesorías de la Biblioteca (`from`/`to`: fecha asignada, o la deseada si está pendiente). */
@@ -283,7 +305,7 @@ export interface ITabletsService {
    * Reserva un préstamo de `hours` horas. La tablet concreta se asigna al entregarla. Si no hay tablets libres lanza
    * `NoTabletsAvailable` con los siguientes horarios libres.
    */
-  requestLoan(userId: string, payload: { date: string; start: string; hours: number }): Promise<TabletLoan>
+  requestLoan(userId: string, payload: { date: string; start: string; hours: number; requester?: RequesterData }): Promise<TabletLoan>
   /** Lista los préstamos y, al consultarlos, revisa cuáles están vencidos y avisa (HU-24). */
   listLoans(filter?: { userId?: string }): Promise<TabletLoan[]>
   /** HU-23: bandeja del personal; el servidor pagina, busca (radicado, usuario o código de tablet) y filtra. */

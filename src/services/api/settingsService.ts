@@ -1,5 +1,5 @@
 import type { ISettingsService } from '../contracts'
-import type { AcademicPeriod, EmailEvent, EmailService, EmailTemplate, GeneralSettings, Holiday, OpeningHour, ServiceLimits } from '@/types'
+import type { AcademicPeriod, EmailEvent, EmailService, EmailSettings, EmailTemplate, GeneralSettings, Holiday, OpeningHour, ServiceLimits } from '@/types'
 import { http } from './http'
 
 interface BPeriod { id: number; name: string; start_date: string; end_date: string; is_active: boolean }
@@ -29,6 +29,14 @@ const LIMITS: Record<keyof ServiceLimits, { code: string; fallback: number; desc
   attendanceQrHours: { code: 'attendance-qr-hours', fallback: 4, description: 'Horas de vigencia del QR de asistencia desde el inicio de la sesión.' },
 }
 const LIMIT_KEYS = Object.keys(LIMITS) as (keyof ServiceLimits)[]
+
+/** Correo institucional (2.1.0): parámetros de texto. `email-reply-to` no viene creado y se crea al guardarlo. */
+const EMAIL: Record<keyof EmailSettings, { code: string; description: string }> = {
+  senderName: { code: 'email-sender-name', description: 'Nombre del remitente de los correos automáticos.' },
+  replyTo: { code: 'email-reply-to', description: 'Dirección a la que llegan las respuestas de los correos automáticos.' },
+  signature: { code: 'email-signature', description: 'Firma al final de cada correo automático.' },
+}
+const EMAIL_KEYS = Object.keys(EMAIL) as (keyof EmailSettings)[]
 const isRemote = (id: string) => /^\d+$/.test(id)
 const hhmm = (t: string) => t.slice(0, 5)
 
@@ -50,9 +58,9 @@ interface Remote {
 }
 
 /** Crea el parámetro si no existe o cambia su valor. */
-async function upsertParameter(remote: Map<string, string>, code: string, value: string, description: string) {
+async function upsertParameter(remote: Map<string, string>, code: string, value: string, description: string, dataType: 'INTEGER' | 'STRING' = 'INTEGER') {
   if (remote.get(code) === value) return
-  if (!remote.has(code)) await http.post('/config/parameters/', { code, value, data_type: 'INTEGER', description })
+  if (!remote.has(code)) await http.post('/config/parameters/', { code, value, data_type: dataType, description })
   else await http.patch(`/config/parameters/${code}/`, { value })
 }
 
@@ -100,6 +108,7 @@ function toSettings(r: Remote): GeneralSettings {
     repositoryUrl: r.repositoryUrl ?? '',
     minHoursToCancel: r.cancelHours ?? DEFAULT_CANCEL_HOURS,
     limits: Object.fromEntries(LIMIT_KEYS.map((k) => [k, Number(r.parameters.get(LIMITS[k].code) ?? LIMITS[k].fallback)])) as unknown as ServiceLimits,
+    email: Object.fromEntries(EMAIL_KEYS.map((k) => [k, r.parameters.get(EMAIL[k].code) ?? ''])) as unknown as EmailSettings,
   }
 }
 
@@ -164,6 +173,15 @@ export const settingsService: ISettingsService = {
       if (value !== String(Number(remote.parameters.get(LIMITS[k].code) ?? LIMITS[k].fallback))) {
         await upsertParameter(remote.parameters, LIMITS[k].code, value, LIMITS[k].description)
       }
+    }
+
+    // --- Correo institucional: remitente, respuesta y firma
+    for (const k of EMAIL_KEYS) {
+      const value = next.email[k].trim()
+      const before = remote.parameters.get(EMAIL[k].code)
+      // Un parámetro que no existe y se deja vacío no se crea.
+      if (before === undefined && !value) continue
+      await upsertParameter(remote.parameters, EMAIL[k].code, value, EMAIL[k].description, 'STRING')
     }
 
     return toSettings(await fetchRemote())

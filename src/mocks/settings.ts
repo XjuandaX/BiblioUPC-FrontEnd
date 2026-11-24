@@ -26,6 +26,7 @@ export const mockSettings: GeneralSettings = {
   minNoticeDays: 3,
   repositoryUrl: 'http://repositorio.unicesar.edu.co/home',
   minHoursToCancel: 24,
+  email: { senderName: 'Biblioteca UPC', replyTo: '', signature: 'Biblioteca · Universidad Popular del Cesar' },
   limits: { advisoryDurationMinutes: 60, advisoryMaxGroup: 5, tabletLoanHours: 3, tabletMaxLoanHours: 4, tabletMaxDaysAhead: 7, tabletPickupMinutes: 60, attendanceQrHours: 4 },
 }
 

@@ -35,6 +35,13 @@ export const facultyOf = (program: string) => facultyNames.find((f) => faculties
 export const semesters = Array.from({ length: 10 }, (_, i) => String(i + 1))
 
 /** Nivel de formación del solicitante de una asesoría (`education_level`). */
+/** Sedes de la Universidad (`campus` del backend). */
+export const campuses = [
+  { value: 'VALLEDUPAR', label: 'Valledupar' },
+  { value: 'AGUACHICA', label: 'Aguachica' },
+] as const
+export const campusLabel = (v?: string) => campuses.find((c) => c.value === v)?.label ?? ''
+
 export const educationLevels = [
   { value: 'UNDERGRADUATE', label: 'Pregrado' },
   { value: 'POSTGRADUATE', label: 'Posgrado' },

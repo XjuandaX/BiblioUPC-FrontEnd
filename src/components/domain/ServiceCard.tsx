@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import type { ServiceInfo } from '@/types'
+import type { ServiceInfo, Tone } from '@/types'
 import { cn } from '@/utils/misc'
 import { Icon } from '@/components/ui/Icon'
 import { toneStyles } from '@/components/ui/Card'
@@ -14,25 +14,35 @@ export const NoServices = () => (
 /** Pie al estilo de las tarjetas del catálogo Koha: franja de color de borde a borde. */
 const footer = '-mx-6 -mb-6 mt-5 flex items-center justify-between px-6 py-3.5 text-xs font-bold uppercase tracking-wider transition-colors'
 
+/** Franja del pie con el color de cada servicio (el mismo de su píldora en la barra superior). */
+const footerTone: Record<Tone, string> = {
+  violet: 'bg-violet text-white hover:bg-violet/90',
+  cyan: 'bg-cyan text-white hover:bg-cyan/90',
+  lime: 'bg-lime text-brand-950 hover:bg-lime/85',
+  orange: 'bg-orange text-white hover:bg-orange/90',
+  brand: 'bg-brand-700 text-white hover:bg-brand-800',
+}
+
 /** Pie de la tarjeta: acceso al servicio, aviso de inactivo, inicio de sesión o atención presencial (HU-01, CA3). */
 function ServiceAccess({ service }: { service: ServiceInfo }) {
   const { user } = useAuth()
   const external = /^https?:/.test(service.to)
+  const color = footerTone[service.tone]
   if (service.available === false) return <p className={cn(footer, 'bg-tint text-ink-soft')}>Temporalmente no disponible <Icon name="ban" size={16} /></p>
   if (!service.to) return <p className={cn(footer, 'bg-tint text-ink-soft')}>Atención presencial en la Biblioteca <Icon name="map-pin" size={16} /></p>
   if (service.requiresLogin && !user) {
     return (
-      <Link to="/login" state={{ from: external ? '/servicios' : service.to }} className={cn(footer, 'bg-brand-700 text-white hover:bg-brand-800')}>
+      <Link to="/login" state={{ from: external ? '/servicios' : service.to }} className={cn(footer, color)}>
         Inicia sesión para acceder <Icon name="lock" size={16} />
       </Link>
     )
   }
   return external ? (
-    <a href={service.to} target="_blank" rel="noreferrer" className={cn(footer, 'bg-brand-700 text-white hover:bg-brand-800')}>
+    <a href={service.to} target="_blank" rel="noreferrer" className={cn(footer, color)}>
       Ver servicio <Icon name="external-link" size={16} />
     </a>
   ) : (
-    <Link to={service.to} className={cn(footer, 'bg-brand-700 text-white hover:bg-brand-800')}>
+    <Link to={service.to} className={cn(footer, color)}>
       Ver servicio <Icon name="arrow-right" size={16} />
     </Link>
   )

@@ -1,10 +1,10 @@
-import { useLocation } from 'react-router-dom'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { QueryBoundary } from '@/components/ui/States'
 import { TrainingRequestForm } from '@/components/domain/TrainingRequestForm'
+import { LoginRequired } from '@/components/upecito/LoginRequired'
 import { useAuth } from '@/context/AuthContext'
 import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
@@ -12,7 +12,6 @@ import { services } from '@/services'
 /** Capacitaciones: el formulario de solicitud ocupa la parte principal y las líneas de formación van a la derecha. */
 export default function TrainingInfoPage() {
   const { user } = useAuth()
-  const location = useLocation()
   const lines = useQuery({ queryKey: qk.trainingLines(true), queryFn: () => services.training.listLines(true) })
 
   return (
@@ -29,12 +28,7 @@ export default function TrainingInfoPage() {
           {user ? (
             <TrainingRequestForm />
           ) : (
-            <div className="rounded-2xl bg-tint p-8 text-center">
-              <span className="mx-auto grid size-12 place-items-center rounded-full bg-white text-brand-700"><Icon name="lock" size={22} /></span>
-              <h3 className="mt-3 text-lg font-bold">Inicia sesión para solicitar una capacitación</h3>
-              <p className="mx-auto mt-1 max-w-md text-sm text-ink-soft">Necesitas tu cuenta institucional para enviar la solicitud y consultar su estado.</p>
-              <Button to="/login" state={{ from: location.pathname }} className="mt-5" icon="user">Iniciar sesión</Button>
-            </div>
+            <LoginRequired action="solicitar una capacitación y seguir su estado" />
           )}
         </Card>
 

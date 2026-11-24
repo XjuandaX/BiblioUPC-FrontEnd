@@ -1,4 +1,5 @@
 import type { IUsersService } from '../contracts'
+import type { ExtraPermission } from '@/types'
 import { ApiError, http } from './http'
 import { REMOVABLE_BACKEND_ROLES, roleCodeOf, toBackendRole, toUser, type BackendUser } from './roleMapping'
 
@@ -22,6 +23,14 @@ export const usersService: IUsersService = {
   async listPage({ role, ...query }) {
     const { items, count } = await http.page<BackendUser>('/users/', query, { role })
     return { items: items.map((u) => toUser(u)), count }
+  },
+
+  async getExtraPermissions(userId) {
+    return (await http.get<{ permissions: ExtraPermission[] }>(`/users/${userId}/permissions/`)).permissions
+  },
+
+  async setExtraPermissions(userId, permissions) {
+    return (await http.put<{ permissions: ExtraPermission[] }>(`/users/${userId}/permissions/`, { permissions })).permissions
   },
 
   async setActive(userId, active) {

@@ -9,7 +9,7 @@ export type Role = 'visitante' | 'estudiante' | 'facilitador' | 'gestor_espacios
  * Áreas de gestión que el administrador puede asignar a un facilitador.
  * El administrador tiene acceso a todas.
  */
-export type Area = 'asesorias' | 'capacitaciones' | 'actividades' | 'espacios' | 'tablets'
+export type Area = 'asesorias' | 'capacitaciones' | 'espacios' | 'tablets'
 
 export interface User {
   id: string
@@ -23,8 +23,12 @@ export interface User {
   semester?: string
   active: boolean
   phone?: string
-  /** Foto de perfil (data URL). */
+  /** URL de la foto de perfil (`photo` de `/me/`); en la demostración, un data URL. */
   photo?: string
+  /** Sede (`campus`). */
+  campus?: Campus
+  /** Cargo del personal (`position`): sale en la constancia del préstamo de tablet. */
+  position?: string
   /** Áreas de gestión que le dan sus roles (facilitador: asesorías y capacitaciones; gestor: espacios). */
   areas: Area[]
   userType?: string
@@ -38,6 +42,28 @@ export interface User {
   privacyRequired?: boolean
   /** Fecha en que aceptó la política de datos. */
   privacyAcceptedAt?: string
+}
+
+/** Sedes de la Universidad (`campus` del backend). */
+export type Campus = 'VALLEDUPAR' | 'AGUACHICA'
+
+/** Lo que se puede cambiar del propio perfil (`PATCH /me/`). La foto va como archivo; null la quita. */
+export type ProfilePatch = Partial<Pick<User, 'phone' | 'program' | 'faculty' | 'semester' | 'position'>> & {
+  campus?: Campus | ''
+  photo?: File | null
+}
+
+/**
+ * «Tus datos» de una solicitud (asesoría, capacitación, reserva y tablet). Lo que no se envíe lo toma el backend del
+ * perfil; lo que se corrija queda solo en esa solicitud.
+ */
+export interface RequesterData {
+  contactPhone?: string
+  campus?: Campus | ''
+  educationLevel?: EducationLevel
+  faculty?: string
+  program?: string
+  semester?: string
 }
 
 export type RequestStatus =
@@ -128,13 +154,23 @@ export interface TrainingRequest {
   actualParticipants?: number
   createdAt?: string
   history?: RequestHistoryEntry[]
+  /** Calificación (1 a 5) que da quien la pidió, una sola vez, cuando ya terminó (2.1.0). */
+  qualityRating?: number | null
+  qualityComment?: string
+  /** Novedades que escribió quien la pidió. */
+  notes?: string
 }
 
 /** Objeto JSON que el formulario RF10 enviará a la API. */
 export type TrainingRequestPayload = Pick<
   TrainingRequest,
   'modality' | 'lineId' | 'date' | 'time' | 'objective' | 'group' | 'participants'
->
+> & {
+  /** Novedades (hasta 500 caracteres). */
+  notes?: string
+  /** «Tus datos» (2.1.0). */
+  requester?: RequesterData
+}
 
 /** Tema de asesoría. Ya no tiene jornadas ni franjas: la Biblioteca asigna la fecha al aprobar cada solicitud. */
 export interface AdvisoryTopic {
@@ -222,6 +258,9 @@ export interface AppointmentPayload {
   groupSize: number
   members: string[]
   contactPhone: string
+  campus?: Campus | ''
+  /** Novedades. */
+  notes?: string
 }
 
 /** La Biblioteca aprueba una asesoría asignándole fecha (y, si quiere, hora de fin, facilitador y enlace). */
@@ -294,6 +333,9 @@ export interface Reservation {
   history: ReservationEvent[]
 }
 
+/** Recursos de apoyo que se pueden pedir con la reserva (`support_resources`). */
+export type SupportResource = 'LAPTOP' | 'HDMI' | 'NETWORK_CABLE' | 'MOUSE' | 'MARKERS'
+
 export interface ReservationPayload {
   spaceId: string
   date: string
@@ -302,6 +344,12 @@ export interface ReservationPayload {
   purpose: string
   attendees: number
   onBehalfOf?: string
+  /** Recursos de apoyo (2.1.0). */
+  supportResources?: SupportResource[]
+  /** Novedades (`additional_requirements`, hasta 500 caracteres). */
+  notes?: string
+  /** «Tus datos» (2.1.0). */
+  requester?: RequesterData
 }
 
 export type CellState = 'Disponible' | 'Reservado' | 'Bloqueado' | 'Cerrado'
@@ -370,49 +418,64 @@ export interface ServiceInfo {
   requiresLogin?: boolean
 }
 
-/** Recurso académico publicado (base de datos suscrita o recurso institucional) (HU-03). */
-export interface ResourceResult {
-  id: string
-  title: string
-  /** Categoría a la que pertenece (p. ej. "Bases de datos suscritas"). */
-  category: string
-  description: string
-  /** Enlace al recurso (null si requiere iniciar sesión y no hay sesión). */
-  url?: string | null
-  requiresLogin?: boolean
-}
-
-/** Categoría de recursos académicos (gestión). */
-export interface ResourceCategory {
-  id: string
-  name: string
-  description: string
-  order: number
-}
-
-/** Recurso académico tal como lo administra la Biblioteca (activos e inactivos). */
-export interface ManagedResource {
-  id: string
+/** Servicio del portal tal como lo administra la Biblioteca (`/portal/manage/services/`, 2.1.0). */
+export interface ManagedService {
+  /** El backend lo identifica por el slug. */
+  slug: string
   categoryId: string
   categoryName: string
   name: string
+  summary: string
   description: string
-  url: string
+  audience: string
+  howTo: string
+  schedule: string
+  /** Ruta interna (p. ej. /espacios) o URL externa; vacía = atención presencial. */
+  accessUrl: string
   requiresLogin: boolean
+  /** false = no aparece en el portal. */
+  published: boolean
+  /** false = aparece deshabilitado («temporalmente no disponible»). */
   active: boolean
-  order: number
+}
+export interface ServiceCategoryOption {
+  id: string
+  name: string
+  slug: string
 }
 
-export interface ActivityItem {
+/** Guía de la biblioteca (HU-29): escrita, con enlace o con un PDF. */
+export interface LibraryGuide {
   id: string
   title: string
   description: string
-  date: string // yyyy-MM-dd
-  time: string // HH:mm
-  place: string
-  /** Breve resumen de lo ocurrido (solo actividades ya realizadas). */
-  summary?: string
+  /** Texto de la guía escrita. */
+  body: string
+  link: string
+  file: { url: string; name: string; size: number } | null
+  /** '' = todas las sedes. */
+  campus: Campus | ''
+  published: boolean
+  updatedAt: string
 }
+/** Lo que se guarda de una guía. `file`: PDF nuevo, null para quitarlo, undefined para no tocarlo. */
+export type GuideDraft = Omit<LibraryGuide, 'id' | 'file' | 'updatedAt'> & { id?: string; file?: File | null }
+
+/** Foto del carrusel de Inicio (#290). Máximo 5 publicadas, en orden. */
+export interface HomePhoto {
+  id: string
+  /** URL de la imagen (o data URL en la demostración). */
+  image: string
+  /** Texto alternativo: lo lee el lector de pantalla. */
+  description: string
+  order: number
+  published: boolean
+}
+/** `image`: data URL de una imagen nueva; vacía = no se cambia. */
+export type HomePhotoDraft = Omit<HomePhoto, 'id' | 'order'> & { id?: string }
+
+/** Permisos que se pueden dar por persona, además de los de su rol (`/users/{id}/permissions/`). */
+export type ExtraPermission = 'portal.manage_content' | 'portal.manage_home_photos' | 'system_config.manage_parameters'
 
 /** Filtros de estadísticas (HU-26). Las fechas son las del servicio, ambas incluidas. */
 export interface StatsFilters {
@@ -424,6 +487,10 @@ export interface StatsFilters {
   /** Estado del backend: PENDING, APPROVED, REJECTED, CANCELLED, RESCHEDULE_PROPOSED, IN_PROGRESS, OVERDUE, COMPLETED. */
   status: 'todos' | string
   program: string // '' = todos
+  /** Facultad del perfil (`department`); '' = todas. */
+  faculty: string
+  /** Sede, como la devuelve `by_campus`; '' = todas. */
+  campus: '' | 'Valledupar' | 'Aguachica' | 'No informado'
 }
 
 /** Una serie lista para graficar. */
@@ -456,6 +523,20 @@ export interface StatsReport {
   byServiceMonth?: Record<string, StatsPoint[]>
   /** Usos por facultad/dependencia de cada servicio (`by_service_department`). */
   byServiceDepartment?: Record<string, StatsPoint[]>
+  /** 2.1.0: sede, temática (tema de asesoría o línea de capacitación) y día de la semana. */
+  byCampus?: StatsPoint[]
+  byTopic?: StatsPoint[]
+  byWeekday?: StatsPoint[]
+  /** Horas promedio hasta la primera respuesta del personal, por servicio. */
+  responseHours?: StatsPoint[]
+  /** Préstamos de tablet devueltos y su duración. */
+  tabletLoans?: { returned: number; averageHours: number | null; standardHours: number; upToStandard: number; underOneHour: number }
+  /** Calificación promedio (1 a 5) de asesorías y capacitaciones, y cuántas se calificaron. */
+  averageRating?: number | null
+  rated?: number
+  /** Asistentes registrados (QR o a mano). */
+  attendees?: number
+  attendeesByService?: StatsPoint[]
   /** Mensaje del backend cuando no hay datos (CA3). */
   message?: string
 }
@@ -540,6 +621,18 @@ export interface GeneralSettings {
   repositoryUrl: string
   /** Límites de asesorías, tablets y asistencia con QR. */
   limits: ServiceLimits
+  /** Remitente, dirección de respuesta y firma de los correos automáticos (2.1.0). */
+  email: EmailSettings
+}
+
+/** Parámetros del correo institucional: se aplican a todos los correos (que son de texto plano, sin logo). */
+export interface EmailSettings {
+  /** `email-sender-name`: nombre del remitente; la dirección es la del servidor de correo. */
+  senderName: string
+  /** `email-reply-to`: dirección a la que llegan las respuestas. Vacía = la del remitente. */
+  replyTo: string
+  /** `email-signature`: firma al final de cada correo. */
+  signature: string
 }
 
 /** Valores que la administración puede cambiar (parámetros generales del backend). */
@@ -657,6 +750,7 @@ export interface RegistrationPayload {
   faculty?: string
   program?: string
   semester?: string
+  campus?: Campus
   /** Aceptó la política de tratamiento de datos personales (`accept_privacy`). */
   privacyAccepted: boolean
 }

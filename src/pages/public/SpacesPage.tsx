@@ -7,6 +7,7 @@ import { LoadingState, QueryBoundary } from '@/components/ui/States'
 import { Legend, WeekGrid, WeekNav, type CellVariant } from '@/components/calendar/WeekGrid'
 import { MonthGrid } from '@/components/calendar/MonthGrid'
 import { SpaceCard } from '@/components/domain/SpaceCard'
+import { LoginRequired } from '@/components/upecito/LoginRequired'
 import { qk, useQuery } from '@/hooks/useData'
 import { useAuth } from '@/context/AuthContext'
 import { canReserveSpaces } from '@/utils/misc'
@@ -139,7 +140,9 @@ export default function SpacesPage() {
             <p className="mb-4 rounded-xl bg-tint px-3.5 py-2.5 text-sm text-ink-soft">
               {pick ? `${fmt(pick.date, "EEEE d 'de' MMMM")}${pick.slot ? `, ${pick.slot.replace('-', ' – ')}` : ''}` : 'Elige una franja disponible en el calendario'}
             </p>
-            {student ? (
+            {!user ? (
+              <LoginRequired compact action="reservar este espacio" className="p-4 sm:p-4" />
+            ) : student ? (
               <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Los espacios los reservan docentes y administrativos. Si necesitas uno para una actividad, pídele a tu docente que lo reserve.</p>
             ) : (
               <>

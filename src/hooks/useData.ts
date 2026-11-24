@@ -4,10 +4,6 @@ import { useToast } from '@/components/ui/Toast'
 /** Claves de caché centralizadas. Al cambiar de mock a API no se modifican. */
 export const qk = {
   services: ['services'] as const,
-  resources: ['resources'] as const,
-  resourceCategories: ['resources', 'categories'] as const,
-  managedResources: ['resources', 'manage'] as const,
-  activities: ['activities'] as const,
   contents: ['contents'] as const,
   published: ['published'] as const,
   settings: ['settings'] as const,
@@ -35,6 +31,7 @@ export const qk = {
   selfArchive: ['selfArchive'] as const,
   repositoryStatus: ['selfArchive', 'status'] as const,
   koha: ['koha'] as const,
+  page: (slug: string) => ['page', slug] as const,
 }
 
 export { useQuery }

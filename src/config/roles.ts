@@ -1,4 +1,4 @@
-import type { Area, Role, User } from '@/types'
+import type { Area, ExtraPermission, Role, User } from '@/types'
 
 export const roleLabels: Record<Role, string> = {
   visitante: 'Visitante',
@@ -19,7 +19,6 @@ export const staffRoles: Role[] = ['facilitador', 'gestor_espacios', 'administra
 export const areaLabels: Record<Area, string> = {
   asesorias: 'Asesorías',
   capacitaciones: 'Capacitaciones',
-  actividades: 'Actividades',
   espacios: 'Espacios y reservas',
   tablets: 'Préstamo de tablets',
 }
@@ -47,6 +46,25 @@ export const canManageSpaceCatalog = (user: Pick<User, 'role' | 'permissions'> |
 /** Parámetros generales, festivos incluidos (permiso `system_config.manage_parameters`). Sin lista de permisos (demo), el administrador. */
 export const canManageParameters = (user: Pick<User, 'role' | 'permissions'> | null | undefined) =>
   !!user && (user.permissions ? user.permissions.includes('system_config.manage_parameters') : user.role === 'administrador')
+
+/** Un permiso del backend; sin lista de permisos (demostración), solo el administrador. */
+const hasPermission = (user: Pick<User, 'role' | 'permissions'> | null | undefined, code: string) =>
+  !!user && (user.permissions ? user.permissions.includes(code) : user.role === 'administrador')
+
+/** Servicios del portal y guías (permiso `portal.manage_content`, «novedades»). */
+export const canManagePortalContent = (user: Pick<User, 'role' | 'permissions'> | null | undefined) => hasPermission(user, 'portal.manage_content')
+/** Fotos del carrusel de Inicio (permiso `portal.manage_home_photos`). */
+export const canManageHomePhotos = (user: Pick<User, 'role' | 'permissions'> | null | undefined) => hasPermission(user, 'portal.manage_home_photos')
+/** Personal con algún permiso de administración del portal (para mostrar el área de gestión). */
+export const canManagePortal = (user: Pick<User, 'role' | 'permissions'> | null | undefined) =>
+  canManagePortalContent(user) || canManageHomePhotos(user) || canManageParameters(user)
+
+/** Permisos que se pueden dar por persona, además de los de su rol (`/users/{id}/permissions/`). */
+export const extraPermissionOptions: { code: ExtraPermission; label: string; help: string }[] = [
+  { code: 'portal.manage_content', label: 'Novedades y contenidos del portal', help: 'Servicios del portal y guías de la biblioteca.' },
+  { code: 'portal.manage_home_photos', label: 'Fotos de Inicio', help: 'Las imágenes del carrusel de la portada.' },
+  { code: 'system_config.manage_parameters', label: 'Parámetros generales', help: 'Plazos, horarios, festivos, límites y correo institucional.' },
+]
 
 /** Rol de gestión de un usuario, tal como se muestra y se asigna en "Usuarios y permisos" (HU-07). */
 export type StaffPosition = 'ninguno' | 'facilitador' | 'gestor_espacios' | 'administrador'

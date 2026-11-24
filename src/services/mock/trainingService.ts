@@ -1,6 +1,6 @@
 import { ConfirmationRequired, type ITrainingService } from '../contracts'
 import { clone, delay, nextId } from '@/utils/misc'
-import { db, pushRequest, syncRequest } from './db'
+import { db, pushRequest, sessionUserId, syncRequest } from './db'
 
 export const trainingService: ITrainingService = {
   async listLines(onlyActive) {
@@ -108,6 +108,21 @@ export const trainingService: ITrainingService = {
         syncRequest(id, 'Completada')
         break
     }
+    return clone(r)
+  },
+  async listMine() {
+    await delay(150)
+    const me = sessionUserId()
+    return clone(db.trainingRequests.filter((r) => r.requesterId === me))
+  },
+  async rate(id, data) {
+    await delay()
+    const r = db.trainingRequests.find((x) => x.id === id)
+    if (!r) throw new Error('Solicitud no encontrada')
+    if (r.status !== 'Completada') throw new Error('Solo se califica una capacitación finalizada.')
+    if (r.qualityRating) throw new Error('Esta capacitación ya fue calificada.')
+    r.qualityRating = data.rating
+    r.qualityComment = data.comment?.trim() || undefined
     return clone(r)
   },
 }

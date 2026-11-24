@@ -1,4 +1,5 @@
 import type { IUsersService } from '../contracts'
+import type { ExtraPermission } from '@/types'
 import { clone, delay } from '@/utils/misc'
 import { db } from './db'
 import { matches, paginate } from './paginate'
@@ -9,7 +10,21 @@ const find = (id: string) => {
   return u
 }
 
+// Permisos adicionales de la demostración, por usuario.
+const extra = new Map<string, ExtraPermission[]>()
+
 export const usersService: IUsersService = {
+  async getExtraPermissions(userId) {
+    await delay(100)
+    return [...(extra.get(userId) ?? [])]
+  },
+  async setExtraPermissions(userId, permissions) {
+    await delay()
+    const user = db.users.find((u) => u.id === userId)
+    if (permissions.length && (!user || user.role === 'estudiante')) throw new Error('Los permisos adicionales solo se dan a quien tiene al menos un rol.')
+    extra.set(userId, [...new Set(permissions)])
+    return [...(extra.get(userId) ?? [])]
+  },
   async list(options) {
     await delay()
     return clone(db.users.filter((u) => !options?.role || u.role === options.role))

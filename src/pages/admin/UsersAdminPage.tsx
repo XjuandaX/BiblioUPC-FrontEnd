@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { User } from '@/types'
+import type { ExtraPermission, User } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, DashboardCard } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -13,7 +13,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
 import { Input, Select } from '@/components/ui/FormField'
 import { useAuth } from '@/context/AuthContext'
-import { assignablePositions, legacyRolesOf, positionLabels, positionOf, staffPositions, type StaffPosition } from '@/config/roles'
+import { assignablePositions, extraPermissionOptions, legacyRolesOf, positionLabels, positionOf, staffPositions, type StaffPosition } from '@/config/roles'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
@@ -34,6 +34,41 @@ export default function UsersAdminPage() {
 }
 
 /**
+ * Permisos adicionales de una persona del personal (novedades, fotos de Inicio y parámetros). Se suman a los de su rol
+ * y dejan de valer si se queda sin rol.
+ */
+function ExtraPermissionsModal({ user, onClose }: { user: User | null; onClose: () => void }) {
+  const current = useQuery({ queryKey: [...qk.users, 'extra', user?.id], queryFn: () => services.users.getExtraPermissions(user!.id), enabled: !!user })
+  const [picked, setPicked] = useState<ExtraPermission[] | null>(null)
+  const value = picked ?? current.data ?? []
+  const close = () => { setPicked(null); onClose() }
+  const save = useAction((v: { id: string; permissions: ExtraPermission[] }) => services.users.setExtraPermissions(v.id, v.permissions), {
+    success: 'Permisos adicionales actualizados.',
+    invalidate: ['users'],
+    onSuccess: close,
+  })
+  const toggle = (code: ExtraPermission) => setPicked(value.includes(code) ? value.filter((c) => c !== code) : [...value, code])
+  return (
+    <Modal open={!!user} title="Permisos adicionales" description={user ? `${user.name} · ${user.email}` : undefined} onClose={close} footer={<>
+      <Button variant="ghost" onClick={close}>Cancelar</Button>
+      <Button icon="check" disabled={!picked} loading={save.isPending} onClick={() => user && picked && save.mutate({ id: user.id, permissions: picked })}>Guardar permisos</Button>
+    </>}>
+      <p className="mb-3 text-sm text-ink-soft">Se suman a los de su rol. Si la persona se queda sin rol, dejan de valer.</p>
+      {current.isLoading ? <LoadingState /> : (
+        <div className="space-y-2">
+          {extraPermissionOptions.map((o) => (
+            <label key={o.code} className={cn('flex cursor-pointer gap-3 rounded-xl border p-3', value.includes(o.code) ? 'border-brand-600 bg-brand-50' : 'border-line')}>
+              <input type="checkbox" checked={value.includes(o.code)} onChange={() => toggle(o.code)} className="mt-1 size-4 accent-brand-700" />
+              <span><span className="block font-bold">{o.label}</span><span className="text-xs text-ink-soft">{o.help}</span></span>
+            </label>
+          ))}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+/**
  * Listado de usuarios (de a 10), cambio de rol de los trabajadores y activación de cuentas (HU-07).
  * El servidor pagina, busca y filtra por rol (`?role=<code>`). «Sin rol» no es un rol del backend: ese filtro
  * y las tarjetas de conteo usan la lista completa.
@@ -45,6 +80,7 @@ function UsersSection() {
   const [selected, setSelected] = useState<User | null>(null)
   const [position, setPosition] = useState<StaffPosition>('ninguno')
   const [toToggle, setToToggle] = useState<User | null>(null)
+  const [extraFor, setExtraFor] = useState<User | null>(null)
 
   const query = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
   const byServer = roleFilter !== 'ninguno'
@@ -104,6 +140,8 @@ function UsersSection() {
                   cell: (u) => (
                     <div className="flex flex-wrap gap-1.5">
                       {positionOf(u) !== 'administrador' && <Button size="sm" variant="soft" icon="user-cog" onClick={() => open(u)}>Cambiar rol</Button>}
+                      {/* Solo a quien tiene un rol del personal: el backend no da permisos adicionales sin rol. */}
+                      {(positionOf(u) === 'facilitador' || positionOf(u) === 'gestor_espacios') && <Button size="sm" variant="ghost" icon="key" onClick={() => setExtraFor(u)}>Permisos</Button>}
                       {u.id !== me?.id && <Button size="sm" variant={u.active ? 'dangerSoft' : 'ghost'} onClick={() => setToToggle(u)}>{u.active ? 'Desactivar' : 'Activar'}</Button>}
                     </div>
                   ),
@@ -131,6 +169,8 @@ function UsersSection() {
         </div>
         <p className="mt-3 text-xs text-ink-soft">El préstamo de tablets, la configuración y las estadísticas son del administrador de la biblioteca, que es una sola persona y no se asigna desde aquí.</p>
       </Modal>
+
+      <ExtraPermissionsModal user={extraFor} onClose={() => setExtraFor(null)} />
 
       <ConfirmDialog
         open={!!toToggle}
