@@ -14,10 +14,9 @@ import { trainingService } from './trainingService'
 import { usersService } from './usersService'
 
 /**
- * MODO MIXTO: lo que el backend ya expone se consume de la API real; lo demás
- * (las actividades de la Biblioteca) sigue con datos de ejemplo
- * hasta que el equipo de backend publique esos endpoints. Para pasar un módulo a la API basta con
- * implementar su servicio en esta carpeta y agregarlo aquí.
+ * Todos los módulos se consumen de la API real. `mockImplementation` queda de base para que un módulo nuevo
+ * pueda arrancar con datos de ejemplo mientras el backend publica sus endpoints: basta con implementar su
+ * servicio en esta carpeta y agregarlo aquí.
  */
 export const apiImplementation: Services = {
   ...mockImplementation,

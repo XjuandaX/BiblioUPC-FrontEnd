@@ -26,7 +26,7 @@ export const upecitoTours: Record<string, Tour> = {
     id: 'inicio',
     steps: [
       { text: '¡Hola! Soy Upecito, la mascota de la UPC. Te ayudo a moverte por BiblioUPC, el portal de la Biblioteca.', expression: 'feliz', pose: 'saludo' },
-      { text: 'Más abajo están los servicios, los recursos y las próximas actividades. Toca cualquiera para ver los detalles.', expression: 'feliz' },
+      { text: 'Más abajo están los servicios, los recursos y la aplicación para Android. Toca cualquiera para ver los detalles.', expression: 'feliz' },
       { audience: 'visitante', text: 'Para reservar espacios, pedir tablets o solicitar asesorías, inicia sesión con tu cuenta institucional.', expression: 'pensando' },
       { audience: 'usuario', text: 'Tus solicitudes, reservas y notificaciones están en Mi espacio, en el menú de arriba.', expression: 'pensando' },
       { text: 'Si tienes dudas, búscame en esta esquina: en cada página te explico lo que puedes hacer.', expression: 'guino' },
@@ -45,15 +45,7 @@ export const upecitoTours: Record<string, Tour> = {
     steps: [
       { text: 'Aquí reunimos los recursos académicos de la Universidad en un solo lugar.', expression: 'feliz', pose: 'saludo' },
       { text: 'En el catálogo Koha buscas los libros de la Biblioteca. En el Repositorio Institucional están los trabajos de grado y la producción académica de la UPC.', expression: 'pensando', pose: 'senala' },
-      { text: 'Más abajo están las bases de datos y los demás recursos de la Biblioteca, agrupados por categoría.', expression: 'guino' },
-    ],
-  },
-  '/actividades': {
-    id: 'actividades',
-    steps: [
-      { text: 'Aquí ves los talleres, charlas y encuentros que organiza la Biblioteca.', expression: 'feliz', pose: 'saludo' },
-      { text: 'Primero aparecen las próximas actividades con su fecha, hora y lugar. Más abajo está el historial de las que ya se hicieron.', expression: 'pensando', pose: 'senala' },
-      { text: 'Toca una actividad para ver toda su información.', expression: 'guino' },
+      { text: 'También tienes a mano el sitio de la Universidad y el Vortal académico, para tus trámites.', expression: 'guino' },
     ],
   },
   '/capacitaciones': {
@@ -156,7 +148,7 @@ export const upecitoTours: Record<string, Tour> = {
 export const defaultTour: Tour = {
   id: 'general',
   steps: [
-    { text: '¡Hola! Soy Upecito, la mascota de la UPC. Usa el menú de arriba para ir a los servicios, los recursos y las actividades de la Biblioteca.', expression: 'feliz', pose: 'saludo' },
+    { text: '¡Hola! Soy Upecito, la mascota de la UPC. Usa el menú de arriba para ir a los servicios y los recursos de la Biblioteca.', expression: 'feliz', pose: 'saludo' },
     { text: 'En cada página puedes tocarme para que te explique lo que puedes hacer allí.', expression: 'guino' },
   ],
 }

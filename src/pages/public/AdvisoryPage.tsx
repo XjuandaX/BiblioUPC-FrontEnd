@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { parseISO } from 'date-fns'
-import type { AdvisoryTopic, Appointment, EducationLevel, Modality } from '@/types'
+import type { AdvisoryTopic, Appointment, Campus, EducationLevel, Modality } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Icon } from '@/components/ui/Icon'
@@ -12,10 +12,11 @@ import { Button } from '@/components/ui/Button'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { Segmented } from '@/components/ui/Segmented'
 import { QueryBoundary } from '@/components/ui/States'
+import { LoginRequired } from '@/components/upecito/LoginRequired'
 import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
-import { educationLevels, faculties, facultyNames, facultyOf, semesters } from '@/config/academics'
+import { campuses, educationLevels, faculties, facultyNames, facultyOf, semesters } from '@/config/academics'
 import { advisoryRequestTimes } from '@/config/schedule'
 import { addDaysISO, fmt, fmtTime, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
@@ -36,6 +37,8 @@ const schema = z
     groupSize: z.coerce.number<number>({ message: 'Escribe un número.' }).int().min(1, 'Mínimo 1 persona.').max(MAX_PEOPLE_INPUT, `Máximo ${MAX_PEOPLE_INPUT} personas.`),
     members: z.array(z.string()),
     contactPhone: z.string().trim().refine((v) => !v || isValidPhone(v), PHONE_MESSAGE),
+    campus: z.string(),
+    notes: z.string().max(500, 'Máximo 500 caracteres.'),
     student: z.boolean(),
   })
   .superRefine((v, ctx) => {
@@ -80,6 +83,8 @@ export default function AdvisoryPage() {
     groupSize: 1,
     members: [],
     contactPhone: user?.phone ?? '',
+    campus: user?.campus ?? '',
+    notes: '',
     student,
   })
   const form = useForm<FormValues, unknown, Parsed>({ resolver: zodResolver(schema), defaultValues: defaults() })
@@ -110,6 +115,8 @@ export default function AdvisoryPage() {
         groupSize: v.groupSize,
         members: v.members.slice(0, v.groupSize - 1),
         contactPhone: v.contactPhone ? normalizePhone(v.contactPhone) : '',
+        campus: v.campus as Campus | '',
+        notes: v.notes,
       }),
     { success: 'Solicitud de asesoría enviada.', invalidate: ['requests', 'appointments', 'advisoryInbox'], onSuccess: setDone },
   )
@@ -170,7 +177,13 @@ export default function AdvisoryPage() {
         </QueryBoundary>
       </section>
 
-      {topic && (
+      {!user && (
+        <section aria-label="Solicitar una asesoría" className="mt-8">
+          <LoginRequired action="solicitar una asesoría y recibir la fecha que te asigne la Biblioteca" />
+        </section>
+      )}
+
+      {user && topic && (
         <form onSubmit={onSubmit} noValidate className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <Card>
             <CardHeading icon="calendar" title="2. Datos de la solicitud" subtitle="Lo que necesitas y cuándo te gustaría la sesión" />
@@ -200,12 +213,18 @@ export default function AdvisoryPage() {
               <FormField label="Asignatura o proyecto" error={errors.subject?.message} className="sm:col-span-2">
                 {(p) => <Input {...p} {...form.register('subject')} invalid={p['aria-invalid']} placeholder="Ej.: Trabajo de grado" />}
               </FormField>
+              <FormField label="Novedades" hint="Opcional: algo que la Biblioteca deba saber." error={errors.notes?.message} className="sm:col-span-2">
+                {(p) => <Textarea {...p} rows={2} maxLength={500} {...form.register('notes')} invalid={p['aria-invalid']} placeholder="Ej.: necesito el enlace con un día de anticipación" />}
+              </FormField>
             </div>
           </Card>
 
           <Card>
             <CardHeading icon="users" title="Tus datos y tu grupo" subtitle="Se toman de tu perfil; puedes ajustarlos" />
             <div className="grid gap-4">
+              <FormField label="Sede">
+                {(p) => <Select {...p} {...form.register('campus')}><option value="">Selecciona…</option>{campuses.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select>}
+              </FormField>
               <FormField label="Nivel de formación" required error={errors.educationLevel?.message}>
                 {(p) => <Select {...p} {...form.register('educationLevel')} invalid={p['aria-invalid']}>{educationLevels.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</Select>}
               </FormField>
@@ -252,8 +271,7 @@ export default function AdvisoryPage() {
                 </label>
                 {acceptError && !accept && <p role="alert" className="mt-2 text-xs font-medium text-red-600">Debes aceptar los términos y el tratamiento de datos.</p>}
               </div>
-              {!user && <p className="rounded-xl bg-tint p-3 text-xs text-ink-soft">Para enviar la solicitud necesitas iniciar sesión con tu correo institucional.</p>}
-              <Button type="submit" full icon="send" loading={send.isPending} disabled={!topicId}>{user ? 'Enviar solicitud' : 'Iniciar sesión para solicitar'}</Button>
+              <Button type="submit" full icon="send" loading={send.isPending} disabled={!topicId}>Enviar solicitud</Button>
               <p className="text-center text-xs text-ink-soft">Sigue el estado, reprograma o cancela desde <Link to="/mi-espacio/solicitudes" className="font-semibold text-brand-700 underline">Mis solicitudes</Link>.</p>
             </div>
           </Card>

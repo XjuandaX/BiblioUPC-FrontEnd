@@ -24,6 +24,16 @@ interface BackendSummary {
   by_department?: Series
   by_service_month?: Record<string, Series>
   by_service_department?: Record<string, Series>
+  // 2.1.0
+  by_campus?: Series
+  by_topic?: Series
+  by_weekday?: Series
+  response_hours?: Series
+  tablet_loans?: { returned: number; average_hours: number | null; standard_hours: number; up_to_standard: number; under_one_hour: number }
+  average_rating?: number | null
+  rated?: number
+  attendees?: number
+  attendees_by_service?: Series
 }
 
 const SERVICE: Record<string, string> = { capacitacion: 'TRAINING', asesoria: 'ADVISORY', espacio: 'SPACE_RESERVATION', tablet: 'TABLET_LOAN' }
@@ -39,6 +49,8 @@ const toQuery = (f: StatsFilters) => ({
   modality: f.modality === 'todas' ? undefined : MODALITY[f.modality],
   status: f.status === 'todos' ? undefined : f.status,
   program: f.program || undefined,
+  department: f.faculty || undefined,
+  campus: f.campus || undefined,
 })
 
 const points = (s: Series): StatsPoint[] => s.labels.map((label, i) => ({ label, value: s.values[i] ?? 0 }))
@@ -63,6 +75,17 @@ export const statisticsService: IStatisticsService = {
       byDepartment: r.by_department ? points(r.by_department) : undefined,
       byServiceMonth: pointsBy(r.by_service_month),
       byServiceDepartment: pointsBy(r.by_service_department),
+      byCampus: r.by_campus ? points(r.by_campus) : undefined,
+      byTopic: r.by_topic ? points(r.by_topic) : undefined,
+      byWeekday: r.by_weekday ? points(r.by_weekday) : undefined,
+      responseHours: r.response_hours ? points(r.response_hours) : undefined,
+      tabletLoans: r.tablet_loans
+        ? { returned: r.tablet_loans.returned, averageHours: r.tablet_loans.average_hours, standardHours: r.tablet_loans.standard_hours, upToStandard: r.tablet_loans.up_to_standard, underOneHour: r.tablet_loans.under_one_hour }
+        : undefined,
+      averageRating: r.average_rating ?? null,
+      rated: r.rated,
+      attendees: r.attendees,
+      attendeesByService: r.attendees_by_service ? points(r.attendees_by_service) : undefined,
       message: r.message ?? undefined,
     }
   },

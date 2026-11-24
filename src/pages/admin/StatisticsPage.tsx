@@ -12,7 +12,7 @@ import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
 import { EvolutionChart } from '@/components/domain/EvolutionChart'
 import { UpecitoFacts } from '@/components/upecito/UpecitoFacts'
 import { FacultyHeatmap, SERVICES, SeriesCard, ServiceDonut, SmallDonut, StackedMonthly, type ServiceLabel } from '@/components/domain/StatsCharts'
-import { faculties, facultyOf } from '@/config/academics'
+import { faculties, facultyNames, facultyOf } from '@/config/academics'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { addDaysISO, fmtShort, today } from '@/utils/dates'
@@ -108,7 +108,7 @@ export default function StatisticsPage() {
         }
       />
 
-      <Card className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+      <Card className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Filter
           label="Periodo"
           aside={period === 'custom' && <button type="button" onClick={() => setCustomOpen(true)} className="text-xs font-semibold text-brand-700 hover:underline">Cambiar fechas</button>}
@@ -143,10 +143,22 @@ export default function StatisticsPage() {
             {STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </Select>
         </Filter>
+        <Filter label="Sede">
+          <Select value={filters.campus} onChange={(e) => set('campus', e.target.value as StatsFilters['campus'])}>
+            <option value="">Todas</option>
+            {['Valledupar', 'Aguachica', 'No informado'].map((v) => <option key={v}>{v}</option>)}
+          </Select>
+        </Filter>
+        <Filter label="Facultad">
+          <Select value={filters.faculty} onChange={(e) => setFilters((f) => ({ ...f, faculty: e.target.value, program: e.target.value && f.program && !faculties[e.target.value]?.includes(f.program) ? '' : f.program }))}>
+            <option value="">Todas</option>
+            {facultyNames.map((f) => <option key={f} value={f}>{f.replace(/^Facultad de /, '')}</option>)}
+          </Select>
+        </Filter>
         <Filter label="Programa">
           <Select value={filters.program} onChange={(e) => set('program', e.target.value)}>
             <option value="">Todos</option>
-            {programs.map((p) => <option key={p}>{p}</option>)}
+            {(filters.faculty ? faculties[filters.faculty] ?? [] : programs).map((p) => <option key={p}>{p}</option>)}
           </Select>
         </Filter>
       </Card>
@@ -291,6 +303,8 @@ function Report({ r, filters, showServices, cross, loadingCross }: { r: StatsRep
       </div>
       <UpecitoFacts report={r} showServices={showServices} />
 
+      <QualitySection r={r} />
+
       {/* Servicios: participación y evolución */}
       {showServices ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -330,6 +344,44 @@ function Report({ r, filters, showServices, cross, loadingCross }: { r: StatsRep
 
       <StatsTables r={r} filters={filters} />
     </div>
+  )
+}
+
+const hoursLabel = (h: number | null | undefined) =>
+  h === null || h === undefined ? '—' : h < 1 ? `${Math.round(h * 60)} min` : `${h.toLocaleString('es-CO', { maximumFractionDigits: 1 })} h`
+
+/**
+ * 2.1.0: calidad y atención (calificación, asistentes, tiempo de respuesta y préstamos de tablet) y las series por sede,
+ * temática y día de la semana. Cada bloque aparece solo si el backend lo trae.
+ */
+function QualitySection({ r }: { r: StatsReport }) {
+  const response = r.responseHours?.filter((p) => p.value > 0) ?? []
+  const avgResponse = response.length ? response.reduce((a, p) => a + p.value, 0) / response.length : null
+  const loans = r.tabletLoans
+  const stats = [
+    r.averageRating !== undefined && { label: 'Calificación promedio', value: r.averageRating ? `${r.averageRating.toLocaleString('es-CO', { maximumFractionDigits: 1 })} / 5` : '—', detail: r.rated ? `${r.rated} servicios calificados` : 'Aún no hay calificaciones' },
+    r.attendees !== undefined && { label: 'Asistentes registrados', value: r.attendees.toLocaleString('es-CO'), detail: 'Con el QR o registrados a mano' },
+    r.responseHours && { label: 'Tiempo de respuesta', value: hoursLabel(avgResponse), detail: 'Promedio hasta la primera respuesta del personal' },
+    loans && { label: 'Préstamos de tablet', value: hoursLabel(loans.averageHours), detail: loans.returned ? `Duración promedio de ${loans.returned} devueltos · ${loans.upToStandard} en ${loans.standardHours} h o menos` : 'Sin préstamos devueltos en el periodo' },
+  ].filter(Boolean) as { label: string; value: string; detail: string }[]
+  const series = [
+    r.byCampus?.length && { title: 'Por sede', data: r.byCampus },
+    r.byTopic?.length && { title: 'Por temática', subtitle: 'Tema de la asesoría o línea de la capacitación', data: r.byTopic.slice(0, 10) },
+    r.byWeekday?.length && { title: 'Por día de la semana', data: r.byWeekday },
+    response.length && { title: 'Tiempo de respuesta por servicio (h)', subtitle: 'Horas promedio hasta la primera respuesta', data: response },
+    r.attendeesByService?.length && { title: 'Asistentes por servicio', data: r.attendeesByService },
+  ].filter(Boolean) as { title: string; subtitle?: string; data: StatsPoint[] }[]
+  if (!stats.length && !series.length) return null
+  return (
+    <section aria-labelledby="calidad" className="space-y-4">
+      <h2 id="calidad" className="text-lg font-extrabold">Calidad y atención</h2>
+      {stats.length > 0 && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{stats.map((s) => <MiniStat key={s.label} {...s} />)}</div>}
+      {series.length > 0 && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {series.map((s) => <SeriesCard key={s.title} title={s.title} subtitle={s.subtitle} data={s.data} total={s.title.startsWith('Tiempo') ? undefined : r.total} />)}
+        </div>
+      )}
+    </section>
   )
 }
 

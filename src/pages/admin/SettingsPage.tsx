@@ -37,6 +37,8 @@ function validate(s: GeneralSettings) {
   })
   if (s.limits.tabletLoanHours > s.limits.tabletMaxLoanHours) errors.push('La duración por defecto de un préstamo de tablet no puede superar la máxima.')
   if (!Number.isInteger(s.minHoursToCancel) || s.minHoursToCancel < 0) errors.push('El tiempo mínimo para cancelar debe ser un número entero de horas, igual o mayor que 0.')
+  if (s.email.replyTo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.replyTo.trim())) errors.push('La dirección de respuesta de los correos no es un correo válido.')
+  if (!s.email.senderName.trim()) errors.push('Escribe el nombre del remitente de los correos.')
   return [...new Set(errors)]
 }
 
@@ -142,6 +144,21 @@ function Editor({ initial }: { initial: GeneralSettings }) {
         <FormField label="URL de depósito" hint="Déjala vacía si aún no está definida: el portal mostrará el repositorio como no disponible.">
           {(f) => <Input {...f} type="url" placeholder="https://repositorio.unicesar.edu.co/…" value={draft.repositoryUrl} onChange={(e) => set({ repositoryUrl: e.target.value })} />}
         </FormField>
+      </Card>
+
+      <Card>
+        <CardHeading icon="mail" title="Correo institucional" subtitle="Remitente, dirección de respuesta y firma de todos los correos automáticos" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Nombre del remitente" required hint="La dirección es la del servidor de correo de la Universidad.">
+            {(f) => <Input {...f} maxLength={100} placeholder="Biblioteca UPC" value={draft.email.senderName} onChange={(e) => set({ email: { ...draft.email, senderName: e.target.value } })} />}
+          </FormField>
+          <FormField label="Responder a" hint="Opcional: a dónde llegan las respuestas de las personas.">
+            {(f) => <Input {...f} type="email" placeholder="biblioteca@unicesar.edu.co" value={draft.email.replyTo} onChange={(e) => set({ email: { ...draft.email, replyTo: e.target.value } })} />}
+          </FormField>
+          <FormField label="Firma" hint="Va al final de cada correo. Los correos son de texto plano: no llevan logo." className="sm:col-span-2">
+            {(f) => <Textarea {...f} rows={3} placeholder={'Biblioteca\nUniversidad Popular del Cesar'} value={draft.email.signature} onChange={(e) => set({ email: { ...draft.email, signature: e.target.value } })} />}
+          </FormField>
+        </div>
       </Card>
 
       <EmailTemplates />

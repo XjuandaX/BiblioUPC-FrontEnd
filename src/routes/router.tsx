@@ -1,8 +1,8 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { createBrowserRouter } from 'react-router-dom'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { ManagementLayout } from '@/components/layout/ManagementLayout'
 import { ProtectedRoute } from './ProtectedRoute'
-import { adminRoles, canManageSpaceCatalog, institutionalRoles, staffRoles } from '@/config/roles'
+import { adminRoles, canManageHomePhotos, canManageParameters, canManagePortalContent, canManageSpaceCatalog, institutionalRoles, staffRoles } from '@/config/roles'
 
 import HomePage from '@/pages/public/HomePage'
 import ServicesPage from '@/pages/public/ServicesPage'
@@ -15,8 +15,6 @@ import TabletsPage from '@/pages/public/TabletsPage'
 import LoginPage from '@/pages/public/LoginPage'
 import RegisterPage from '@/pages/public/RegisterPage'
 import NotFoundPage from '@/pages/public/NotFoundPage'
-import ActivitiesPage from '@/pages/public/ActivitiesPage'
-import ActivitiesAdminPage from '@/pages/library/ActivitiesAdminPage'
 
 import AccountLayout from '@/pages/user/AccountLayout'
 import AccountPage from '@/pages/user/AccountPage'
@@ -39,13 +37,15 @@ import LoansAdminPage from '@/pages/library/LoansAdminPage'
 import TabletIncidentsPage from '@/pages/library/TabletIncidentsPage'
 import TabletRequestPage from '@/pages/user/TabletRequestPage'
 
-import ResourcesAdminPage from '@/pages/admin/ResourcesAdminPage'
 import UsersAdminPage from '@/pages/admin/UsersAdminPage'
 import TrainingLinesAdminPage from '@/pages/admin/TrainingLinesAdminPage'
 import AdvisoryAdminPage from '@/pages/admin/AdvisoryAdminPage'
 import SpacesAdminPage from '@/pages/admin/SpacesAdminPage'
 import StatisticsPage from '@/pages/admin/StatisticsPage'
 import SettingsPage from '@/pages/admin/SettingsPage'
+import PortalServicesAdminPage from '@/pages/admin/PortalServicesAdminPage'
+import GuidesAdminPage from '@/pages/admin/GuidesAdminPage'
+import HomePhotosAdminPage from '@/pages/admin/HomePhotosAdminPage'
 
 /** Mapa de rutas. Cada grupo de ProtectedRoute declara los roles permitidos. */
 export const router = createBrowserRouter([
@@ -58,7 +58,6 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'servicios', element: <ServicesPage /> },
       { path: 'recursos', element: <ResourcesPage /> },
-      { path: 'actividades', element: <ActivitiesPage /> },
       { path: 'capacitaciones', element: <TrainingInfoPage /> },
       { path: 'autoarchivo', element: <SelfArchivePage /> },
       { path: 'asesorias', element: <AdvisoryPage /> },
@@ -110,7 +109,6 @@ export const router = createBrowserRouter([
             ],
           },
           { element: <ProtectedRoute area="capacitaciones" />, children: [{ path: 'biblioteca/capacitaciones', element: <TrainingRequestsAdminPage /> }] },
-          { element: <ProtectedRoute area="actividades" />, children: [{ path: 'biblioteca/actividades', element: <ActivitiesAdminPage /> }] },
           {
             element: <ProtectedRoute area="espacios" />,
             children: [
@@ -130,15 +128,22 @@ export const router = createBrowserRouter([
           {
             element: <ProtectedRoute roles={adminRoles} />,
             children: [
-              { path: 'admin/contenidos', element: <Navigate to="/admin/recursos" replace /> },
-              { path: 'admin/recursos', element: <ResourcesAdminPage /> },
               { path: 'admin/usuarios', element: <UsersAdminPage /> },
               { path: 'admin/lineas-formacion', element: <TrainingLinesAdminPage /> },
               { path: 'admin/asesorias', element: <AdvisoryAdminPage /> },
               { path: 'admin/estadisticas', element: <StatisticsPage /> },
-              { path: 'admin/parametros', element: <SettingsPage /> },
             ],
           },
+          // Administración del portal y parámetros: el administrador o quien tenga el permiso adicional.
+          {
+            element: <ProtectedRoute allow={canManagePortalContent} />,
+            children: [
+              { path: 'admin/servicios', element: <PortalServicesAdminPage /> },
+              { path: 'admin/guias', element: <GuidesAdminPage /> },
+            ],
+          },
+          { element: <ProtectedRoute allow={canManageHomePhotos} />, children: [{ path: 'admin/fotos-inicio', element: <HomePhotosAdminPage /> }] },
+          { element: <ProtectedRoute allow={canManageParameters} />, children: [{ path: 'admin/parametros', element: <SettingsPage /> }] },
         ],
       },
     ],

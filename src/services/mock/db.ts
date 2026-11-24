@@ -12,10 +12,8 @@ import { mockBlocks, mockReservations, mockSpaces } from '@/mocks/spaces'
 import { mockTablets } from '@/mocks/tablets'
 import { mockContents } from '@/mocks/contents'
 import { mockEmailTemplates, mockSettings } from '@/mocks/settings'
-import { mockActivities } from '@/mocks/activities'
 import { mockNotifications } from '@/mocks/notifications'
 import { mockLoans } from '@/mocks/tabletLoans'
-import { mockManagedResources, mockResourceCategories } from '@/mocks/resources'
 import type { AppointmentStatus, RequestStatus, ServiceRequest } from '@/types'
 
 export const db = {
@@ -32,11 +30,8 @@ export const db = {
   contents: clone(mockContents),
   settings: clone(mockSettings),
   templates: clone(mockEmailTemplates),
-  activities: clone(mockActivities),
   notifications: clone(mockNotifications),
   loans: clone(mockLoans),
-  resourceCategories: clone(mockResourceCategories),
-  resources: clone(mockManagedResources),
 }
 
 /** Estado de una asesoría → estado en «Mis solicitudes». */

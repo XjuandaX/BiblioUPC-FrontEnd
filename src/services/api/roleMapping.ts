@@ -85,6 +85,11 @@ export interface BackendUser {
   department?: string
   semester?: string
   phone?: string
+  /** 2.1.0: sede, facultad, cargo y foto (URL o null). */
+  campus?: string
+  faculty?: string
+  position?: string
+  photo?: string | null
   is_active: boolean
   roles?: string[]
   /** Solo en `/me/`: política de tratamiento de datos. */
@@ -102,10 +107,13 @@ export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperu
     role,
     areas,
     program: u.program ?? '',
-    faculty: u.department || facultyOf(u.program ?? '') || undefined,
+    faculty: u.faculty || u.department || facultyOf(u.program ?? '') || undefined,
     semester: u.semester || undefined,
     active: u.is_active,
     phone: u.phone || undefined,
+    campus: u.campus === 'VALLEDUPAR' || u.campus === 'AGUACHICA' ? u.campus : undefined,
+    position: u.position || undefined,
+    photo: u.photo || undefined,
     userType: u.user_type_display || (u.user_type ? USER_TYPE_LABEL[u.user_type] : undefined),
     backendRoles: roles,
     ...(permissions ? { permissions } : {}),

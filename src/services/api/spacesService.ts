@@ -7,7 +7,7 @@ import { spaceKindCodes, spaceLocationCodes } from '@/config/spaces'
 import { addDaysISO, toISODate, today } from '@/utils/dates'
 import { http } from './http'
 import { sessionAccess } from './session'
-import { absoluteUrl, dowToBackend, hhmm, numId, requestStatus, type BackendHistoryEntry } from './shared'
+import { absoluteUrl, dowToBackend, hhmm, numId, requestStatus, type BackendHistoryEntry, requesterBody } from './shared'
 
 // ---------------------------------------------------------------- espacios (HU-16)
 
@@ -341,14 +341,17 @@ export const spacesService: ISpacesService = {
       purpose: payload.purpose,
       estimated_attendees: payload.attendees,
     }
+    // 2.1.0: recursos de apoyo y novedades; «Tus datos» y `accept_terms` solo en la solicitud propia.
+    const extra = { support_resources: payload.supportResources ?? [], additional_requirements: payload.notes?.trim() ?? '' }
     if (payload.onBehalfOf) {
       // El personal registra la reserva a nombre de otra persona (identificada por su correo).
       const users = await http.all<{ id: string; email: string }>('/users/')
       const email = users.find((u) => u.id === payload.onBehalfOf)?.email ?? payload.onBehalfOf
-      const created = await http.post<BackendReservation>('/spaces/manage/reservations/', { ...common, requester_email: email })
+      const created = await http.post<BackendReservation>('/spaces/manage/reservations/', { ...common, ...extra, requester_email: email })
       return toReservation(created, payload.onBehalfOf)
     }
-    return ownReservation(await http.post<BackendReservation>('/spaces/reservations/', common), requesterId)
+    // `accept_terms: true` es obligatorio desde 2.1.0: sin él, 400.
+    return ownReservation(await http.post<BackendReservation>('/spaces/reservations/', { ...common, ...extra, ...requesterBody(payload.requester), accept_terms: true }), requesterId)
   },
 
   async cancelOwn(id, reason) {

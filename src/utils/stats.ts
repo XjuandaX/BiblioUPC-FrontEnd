@@ -37,6 +37,8 @@ export const defaultStatsFilters = (period: Exclude<StatsPeriod, 'custom'> = 'se
   modality: 'todas',
   status: 'todos',
   program: '',
+  faculty: '',
+  campus: '',
 })
 
 /** "2026-1" → "2026-1 (ene–jun)"; "2026-2" → "2026-2 (jul–dic)". */

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { QueryBoundary } from '@/components/ui/States'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
@@ -9,8 +8,8 @@ import { externalLinks } from '@/config/externalLinks'
 import { qk, useQuery } from '@/hooks/useData'
 import { useKoha } from '@/hooks/useKoha'
 import { services } from '@/services'
-import { fmt, fmtTime, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
+import upecitoSenala from '@/assets/upecito-senala.webp'
 
 const resourceCards = [
   { name: 'Catálogo bibliográfico', tag: 'Catálogo Koha OPAC', desc: 'Consulta el material bibliográfico de la Biblioteca: libros físicos, revistas y más.', cta: 'Consultar catálogo', href: externalLinks.koha, koha: true, icon: 'search', primary: true },
@@ -19,8 +18,19 @@ const resourceCards = [
   { name: 'Vortal académico', tag: 'Trámites académicos', desc: 'Consulta tus notas, tu horario y tu matrícula con tu usuario institucional.', cta: 'Ingresar al Vortal', href: externalLinks.vortal, icon: 'graduation-cap', primary: false },
 ]
 
+/**
+ * Distintivo de Android de la tarjeta de la app: si existe `public/android-head.svg` (el logotipo oficial, que la
+ * Biblioteca descarga de los recursos de marca de Android), se muestra; si no, un ícono de celular.
+ */
+function AndroidMark() {
+  const [failed, setFailed] = useState(false)
+  return failed
+    ? <Icon name="smartphone" size={26} className="text-brand-700" />
+    : <img src="/android-head.svg" alt="Android" className="w-8" onError={() => setFailed(true)} />
+}
+
 /** Imágenes de la portada: rotan con un fundido y cada una hace un acercamiento lento (3 s). */
-const heroSlides = [
+const defaultSlides = [
   { src: '/hero.jpg', alt: 'Campus de la Universidad Popular del Cesar con el letrero Yo amo UPC', position: 'center' },
   { src: '/hero-biblioteca.jpg', alt: 'Sala de lectura de la Biblioteca con estudiantes en las mesas y estanterías al fondo', position: 'center 62%' },
   { src: '/hero-libros.jpg', alt: 'Pila de libros con un libro abierto encima', position: 'center' },
@@ -29,6 +39,9 @@ const SLIDE_MS = 5000
 
 /** Imagen derecha de la portada: el verde de la banda se funde con la foto, que conserva sus colores. */
 function HeroImages() {
+  // Las fotos que publica la Biblioteca en «Fotos de Inicio»; sin ninguna publicada, las imágenes institucionales.
+  const photos = useQuery({ queryKey: ['homePhotos', 'public'], queryFn: () => services.content.listHomePhotos(), staleTime: 5 * 60_000 })
+  const heroSlides = photos.data?.length ? photos.data.map((p) => ({ src: p.image, alt: p.description, position: 'center' })) : defaultSlides
   const [current, setCurrent] = useState(0)
   const [prev, setPrev] = useState<number | null>(null)
   const go = (i: number) => { setPrev(current); setCurrent(i) }
@@ -37,7 +50,9 @@ function HeroImages() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const id = window.setTimeout(() => { setPrev(current); setCurrent((current + 1) % heroSlides.length) }, SLIDE_MS)
     return () => window.clearTimeout(id)
-  }, [current])
+  }, [current, heroSlides.length])
+  // Si cambia la cantidad de fotos, se vuelve a la primera.
+  useEffect(() => { setCurrent(0); setPrev(null) }, [heroSlides.length])
 
   return (
     <div className="absolute inset-y-0 right-0 hidden w-[55%] overflow-hidden lg:block">
@@ -78,7 +93,6 @@ export default function HomePage() {
   const servicesQuery = useQuery({ queryKey: qk.services, queryFn: () => services.content.listServices() })
   const published = useQuery({ queryKey: qk.published, queryFn: () => services.content.listPublished() })
   const avisos = published.data?.filter((c) => c.type === 'Aviso') ?? []
-  const activitiesQuery = useQuery({ queryKey: qk.activities, queryFn: () => services.content.listActivities() })
   const koha = useKoha()
 
   return (
@@ -163,57 +177,43 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section aria-labelledby="app-android" className="grid items-center gap-8 rounded-2xl border border-line/70 border-l-8 border-l-brand-600 bg-white p-6 sm:p-8 md:grid-cols-[1fr_auto]">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-brand-700">Aplicación móvil</p>
-          <h2 id="app-android" className="text-3xl font-extrabold">Descarga BiblioUPC para Android</h2>
-          <p className="mt-1 max-w-2xl text-ink-soft">Lleva los servicios de la Biblioteca en tu celular. Escanea el código QR con la cámara de tu teléfono Android para descargar el aplicativo.</p>
-          <ol className="mt-4 space-y-2 text-sm text-ink-soft">
-            {['Abre la cámara o el lector de QR de tu celular Android.', 'Escanea el código y abre el enlace de descarga.', 'Instala BiblioUPC e inicia sesión con tu correo institucional.'].map((step, i) => (
-              <li key={step} className="flex items-center gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span>{step}
-              </li>
-            ))}
-          </ol>
-          <Button href={externalLinks.androidApp} icon="smartphone" iconRight="external-link" className="mt-5">¿Estás en el celular? Descárgala aquí</Button>
+      {/*
+        Aplicación móvil: una línea a 75° separa la zona verde (información) de la blanca (QR). Upecito, abajo a la
+        derecha del código, lo señala. En el celular las zonas se apilan.
+      */}
+      <section aria-labelledby="app-android" className="relative overflow-hidden rounded-2xl border border-line/70 bg-white shadow-[0_1px_2px_rgba(19,27,46,0.04)]">
+        <div aria-hidden className="absolute inset-0 hidden md:block">
+          {/* Franja lima a lo largo de la diagonal y, encima, la zona verde. El borde avanza 7rem en ~26rem de alto: unos 75°. */}
+          <div className="absolute inset-y-0 left-0 w-[calc(58%+0.5rem)] bg-lime [clip-path:polygon(0_0,100%_0,calc(100%-7rem)_100%,0_100%)]" />
+          <div className="absolute inset-y-0 left-0 w-[58%] bg-gradient-to-br from-brand-900 via-brand-900 to-brand-800 [clip-path:polygon(0_0,100%_0,calc(100%-7rem)_100%,0_100%)]" />
         </div>
-        <figure className="mx-auto text-center">
-          <img src="/qr-app-android.png" alt="Código QR para descargar el aplicativo Android de BiblioUPC" width={176} height={176} className="size-44 rounded-xl border border-line bg-white p-2 shadow-sm" />
-          <figcaption className="mt-2 text-xs font-bold uppercase tracking-wider text-brand-700">Escanea para descargar</figcaption>
-        </figure>
-      </section>
-
-      <section>
-        <div className="mb-5 flex items-end justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-700">Agenda académica</p>
-            <h2 className="text-3xl font-extrabold">Próximas actividades</h2>
-          </div>
-          <Link to="/actividades" className="text-sm font-bold text-brand-700 hover:underline">Ver agenda completa ›</Link>
-        </div>
-        <QueryBoundary query={activitiesQuery}>
-          {(all) => (
-            <ul className="space-y-3">
-              {all.filter((a) => a.date >= today()).slice(0, 3).map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-line/70 bg-white p-4">
-                  <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-brand-700 text-center text-white">
-                    <span className="text-2xl font-extrabold leading-none">{fmt(a.date, 'd')}</span>
-                    <span className="text-[10px] font-bold uppercase">{fmt(a.date, 'MMM yyyy')}</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap gap-2 text-xs font-semibold text-brand-700">
-                      <span className="rounded bg-brand-50 px-2 py-0.5">{a.place}</span>
-                      <span className="text-ink-soft">{fmtTime(a.time)}</span>
-                    </p>
-                    <h3 className="font-bold">{a.title}</h3>
-                    <p className="text-sm text-ink-soft">{a.description}</p>
-                  </div>
-                  <Button to={`/actividades?ver=${a.id}`} variant="outline" size="sm" iconRight="arrow-right">Ver actividad</Button>
+        <div className="relative grid md:min-h-[26rem] md:grid-cols-[1.25fr_1fr]">
+          <div className="bg-gradient-to-br from-brand-900 via-brand-900 to-brand-800 p-6 text-white sm:p-10 md:bg-none md:py-12 md:pr-28">
+            <div className="flex items-center gap-3">
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white shadow-sm"><AndroidMark /></span>
+              <p className="text-xs font-bold uppercase tracking-wider text-lime">Aplicación móvil · Android</p>
+            </div>
+            <h2 id="app-android" className="mt-4 text-3xl font-extrabold">Descarga BiblioUPC para Android</h2>
+            <p className="mt-2 max-w-xl text-brand-50">Lleva los servicios de la Biblioteca en tu celular. Escanea el código QR con la cámara de tu teléfono Android para descargar el aplicativo.</p>
+            <ol className="mt-5 space-y-2.5 text-sm text-brand-50">
+              {['Abre la cámara o el lector de QR de tu celular Android.', 'Escanea el código y abre el enlace de descarga.', 'Instala BiblioUPC e inicia sesión con tu correo institucional.'].map((step, i) => (
+                <li key={step} className="flex items-center gap-3">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-lime text-xs font-bold text-brand-950">{i + 1}</span>{step}
                 </li>
               ))}
-            </ul>
-          )}
-        </QueryBoundary>
+            </ol>
+            <Button href={externalLinks.androidApp} variant="accent" icon="smartphone" iconRight="external-link" className="mt-6 !bg-lime !text-brand-950 hover:!bg-white">¿Estás en el celular? Descárgala aquí</Button>
+          </div>
+          <div className="relative flex items-center justify-center pb-24 pl-6 pr-28 pt-8 md:pb-24 md:pl-0 md:pr-32 md:pt-10">
+            <figure className="relative text-center">
+              <p className="mb-3 text-2xl font-extrabold text-brand-800">¡Escanea aquí!</p>
+              <img src="/qr-app-android.png" alt="Código QR para descargar el aplicativo Android de BiblioUPC" width={208} height={208} className="size-52 rounded-2xl border-2 border-brand-700 bg-white p-2.5 shadow-md" />
+              <figcaption className="mt-2 text-xs font-bold uppercase tracking-wider text-ink-soft">Con la cámara de tu Android</figcaption>
+              {/* Upecito abajo a la derecha del QR, señalándolo. */}
+              <img src={upecitoSenala} alt="" aria-hidden draggable={false} className="pointer-events-none absolute -bottom-20 -right-[8rem] w-32 select-none" />
+            </figure>
+          </div>
+        </div>
       </section>
     </div>
   )

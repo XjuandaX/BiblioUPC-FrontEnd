@@ -16,12 +16,12 @@ import { fmt, fmtDateTime, fmtShort } from '@/utils/dates'
 
 const types: ContentType[] = ['Servicio', 'Aviso', 'Informativo']
 const statuses: ContentStatus[] = ['Publicado', 'Borrador', 'Oculto']
-const locations = ['Sección Servicios', 'Banner informativo', 'Agenda de actividades', 'Recursos y guías', 'Banner de alertas']
+const locations = ['Sección Servicios', 'Banner informativo', 'Recursos y guías', 'Banner de alertas']
 /** Solo ilustran cómo se verá la lista cuando todavía no hay contenidos reales. */
 const exampleContents = [
   { title: 'Horario especial por semana institucional', type: 'Aviso' as ContentType, status: 'Publicado' as ContentStatus, location: 'Banner informativo' },
   { title: 'Nueva guía para consultar el catálogo', type: 'Informativo' as ContentType, status: 'Borrador' as ContentStatus, location: 'Recursos y guías' },
-  { title: 'Convocatoria a taller de citación', type: 'Informativo' as ContentType, status: 'Oculto' as ContentStatus, location: 'Agenda de actividades' },
+  { title: 'Convocatoria a taller de citación', type: 'Informativo' as ContentType, status: 'Oculto' as ContentStatus, location: 'Banner informativo' },
 ]
 const typeIcon: Record<ContentType, string> = { Servicio: 'layout-grid', Aviso: 'alert-triangle', Informativo: 'file-text' }
 

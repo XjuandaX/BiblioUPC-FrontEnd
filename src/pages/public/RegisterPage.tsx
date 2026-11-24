@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -60,6 +60,8 @@ export function Agreement({ checked, onChange, error }: { checked: boolean; onCh
 /** Registro de cuentas: paso 1 (datos de la cuenta) y, solo para estudiantes, paso 2 (datos académicos). */
 export default function RegisterPage() {
   const { user, signIn } = useAuth()
+  // Si llegó desde un servicio (p. ej. el panel de Upecito), al terminar vuelve allí.
+  const from = (useLocation().state as { from?: string } | null)?.from
   const [step, setStep] = useState<Step>('cuenta')
   const [serverError, setServerError] = useState('')
   const [show, setShow] = useState(false)
@@ -71,7 +73,7 @@ export default function RegisterPage() {
   const faculty = academic.watch('faculty')
   const isStudent = userType === 'Estudiante'
 
-  if (user) return <Navigate to={homeByRole[user.role]} replace />
+  if (user) return <Navigate to={from ?? homeByRole[user.role]} replace />
 
   /** La cuenta queda activa de inmediato: se crea y se inicia sesión con los mismos datos. */
   const send = async (extra?: Academic) => {

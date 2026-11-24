@@ -12,14 +12,16 @@ import { useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { addDaysISO, fmt, fmtTime, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
+import { RequesterDataFields, useRequesterData } from '@/components/domain/RequesterDataFields'
+import { TabletConditionsList, useTabletConditions } from '@/components/domain/TabletConditions'
 
 /**
  * Duraciones que se ofrecen (los valores del backend por defecto: 3 horas, máximo 4). Si la Biblioteca cambia el
  * máximo, el backend responde con el motivo y el portal lo muestra.
  */
 const HOUR_OPTIONS = [1, 2, 3, 4]
-const DEFAULT_HOURS = 3
 
+/** Condiciones de respaldo de este formulario mientras la Biblioteca no publique `condiciones-tablets`. */
 const conditions = [
   'Uso exclusivo dentro del campus para fines académicos.',
   'Eliges la duración del préstamo; la devolución es el mismo día, a la hora indicada.',
@@ -27,6 +29,8 @@ const conditions = [
   'Si no la recoges poco después de la hora de inicio, el préstamo se cancela solo y te avisamos por correo.',
   'Estar a paz y salvo en el sistema bibliotecario. Los retrasos generan recordatorios y novedades.',
 ]
+const DEFAULT_HOURS = 3
+
 
 /** HU-22: préstamo de tablet por horas. La hora de inicio es libre (cada 30 minutos) dentro del horario de la Biblioteca. */
 export default function TabletRequestPage() {
@@ -35,13 +39,15 @@ export default function TabletRequestPage() {
   const [hours, setHours] = useState(DEFAULT_HOURS)
   const [start, setStart] = useState('')
   const [accept, setAccept] = useState(false)
+  const requester = useRequesterData(user)
+  const { official } = useTabletConditions(conditions)
   const [done, setDone] = useState<TabletLoan | null>(null)
   const [next, setNext] = useState<TabletNextSlot[] | null>(null)
 
   const slots = useQuery({ queryKey: ['loans', 'availability', date, hours], queryFn: () => services.tablets.availability(date, hours), enabled: !!date })
   const chosen = slots.data?.find((s) => s.start === start)
 
-  const request = useAction(() => services.tablets.requestLoan(user!.id, { date, start, hours }), {
+  const request = useAction(() => services.tablets.requestLoan(user!.id, { date, start, hours, requester: requester.data }), {
     success: 'Tablet reservada.',
     invalidate: ['loans', 'requests'],
     onSuccess: (l) => { setNext(null); setDone(l) },
@@ -148,19 +154,22 @@ export default function TabletRequestPage() {
               </p>
               <p className="mt-1 text-xs text-ink-soft">La tablet se asigna al recogerla.</p>
             </div>
+            <div className="mt-5">
+              <h3 className="mb-1 font-bold">Tus datos</h3>
+              <p className="mb-3 text-sm text-ink-soft">Vienen de tu perfil. Si corriges algo, el cambio queda solo en este préstamo.</p>
+              <RequesterDataFields value={requester.data} onChange={requester.setData} phoneError={requester.phoneError} />
+            </div>
             <label className="mt-5 flex gap-3 text-sm">
               <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-brand-700" />
               <span>Acepto las condiciones de uso del préstamo de tablets.</span>
             </label>
-            <Button className="mt-5" icon="check" loading={request.isPending} disabled={!date || !start || !accept} onClick={() => request.mutate(undefined)}>Reservar tablet</Button>
+            <Button className="mt-5" icon="check" loading={request.isPending} disabled={!date || !start || !accept || !requester.valid} onClick={() => request.mutate(undefined)}>Reservar tablet</Button>
           </Card>
         </div>
 
         <Card className="h-fit" data-upecito="condiciones">
-          <CardHeading icon="info" title="Condiciones de uso" subtitle="Texto de ejemplo; las oficiales las define la Biblioteca" />
-          <ul className="space-y-2 text-sm text-ink-soft">
-            {conditions.map((c) => <li key={c} className="flex gap-2"><Icon name="check-circle" size={16} className="mt-0.5 shrink-0 text-brand-600" />{c}</li>)}
-          </ul>
+          <CardHeading icon="info" title="Condiciones de uso" subtitle={official ? 'Publicadas por la Biblioteca' : 'Las oficiales las publica la Biblioteca'} />
+          <TabletConditionsList fallback={conditions} />
         </Card>
       </div>
     </>

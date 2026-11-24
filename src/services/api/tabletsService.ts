@@ -1,7 +1,7 @@
 import { NoTabletsAvailable, type ITabletsService } from '../contracts'
 import type { IncidentTypeCode, LoanStatus, ReturnCondition, Tablet, TabletIncident, TabletLoan, TabletNextSlot, TabletStatus } from '@/types'
 import { ApiError, http } from './http'
-import { fromList, hhmm, numId, toList } from './shared'
+import { fromList, hhmm, numId, toList, requesterBody } from './shared'
 
 interface BackendTablet {
   id: number
@@ -163,7 +163,7 @@ export const tabletsService: ITabletsService = {
   async requestLoan(_userId, payload) {
     // La tablet concreta se asigna al entregarla (la respuesta trae `tablet: null`); el backend fija la hora de devolución.
     try {
-      return toLoan(await http.post<BackendLoan>('/tablets/loans/', { date: payload.date, start_time: payload.start, hours: payload.hours, accept_terms: true }))
+      return toLoan(await http.post<BackendLoan>('/tablets/loans/', { date: payload.date, start_time: payload.start, hours: payload.hours, ...requesterBody(payload.requester), accept_terms: true }))
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         const next = ((e.data as { next_slots?: { date: string; start: string; end: string; available: number }[] } | undefined)?.next_slots ?? []).map(

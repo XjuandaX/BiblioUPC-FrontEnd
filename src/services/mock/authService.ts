@@ -40,7 +40,11 @@ export const authService: IAuthService = {
     await delay()
     const user = db.users.find((u) => u.id === userId)
     if (!user) throw new Error('Usuario no encontrado')
-    Object.assign(user, patch)
+    const { photo, campus, ...rest } = patch
+    Object.assign(user, rest)
+    if (campus !== undefined) user.campus = campus || undefined
+    // La demostración no tiene servidor de archivos: la foto se guarda como data URL en memoria.
+    if (photo !== undefined) user.photo = photo ? await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(photo) }) : undefined
     return clone(user)
   },
   async register(payload) {

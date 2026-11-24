@@ -151,6 +151,8 @@ export const advisoryService: IAdvisoryService = {
       group_size: p.groupSize,
       members: p.members.map((m) => m.trim()).filter(Boolean),
       contact_phone: p.contactPhone.replace(/\D/g, ''),
+      ...(p.campus ? { campus: p.campus } : {}),
+      notes: p.notes?.trim() ?? '',
       accept_terms: true,
     })
     return toAppointment(created)

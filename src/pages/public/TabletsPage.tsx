@@ -1,4 +1,4 @@
-import type { Tablet } from '@/types'
+import type { Tablet, User } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -7,7 +7,16 @@ import { QueryBoundary } from '@/components/ui/States'
 import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { useAuth } from '@/context/AuthContext'
+import { LoginRequired } from '@/components/upecito/LoginRequired'
+import { TabletConditionsList } from '@/components/domain/TabletConditions'
 import { fmtTime, today } from '@/utils/dates'
+
+/**
+ * El resumen del inventario usa `tablets/manage/`, que pide el permiso `tablets.manage_loans`. Con la lista de
+ * permisos de la sesión se decide antes de llamar: así nadie sin ese permiso recibe un 403 en esta página.
+ */
+const canSeeInventory = (user: Pick<User, 'role' | 'permissions'>) =>
+  user.permissions ? user.permissions.includes('tablets.manage_loans') : user.role === 'administrador'
 
 /** Duración con la que se consulta la disponibilidad (la recomendada al pedir una tablet). */
 const DEFAULT_HOURS = 3
@@ -67,7 +76,8 @@ function TodayAvailability() {
 }
 
 export default function TabletsPage() {
-  const { user, canArea } = useAuth()
+  const { user } = useAuth()
+  const staff = !!user && canSeeInventory(user)
   return (
     <>
       <PageHeader
@@ -75,29 +85,22 @@ export default function TabletsPage() {
         title="Préstamo de tablets para apoyo académico"
         description="Dispositivos portátiles para apoyar actividades de investigación, lectura científica y estudio individual o grupal dentro de las instalaciones de la Biblioteca."
       />
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          {canArea('tablets') ? <InventorySummary /> : user ? <TodayAvailability /> : (
-            <>
-              <CardHeading icon="tablet" title="Disponibilidad" subtitle="Cuántas tablets quedan libres" />
-              <p className="text-sm text-ink-soft">Inicia sesión con tu correo institucional para ver cuántas tablets quedan libres hoy y apartar una.</p>
-              <Button to="/login" variant="soft" icon="user" className="mt-4">Iniciar sesión</Button>
-            </>
-          )}
-        </Card>
+      {!user && <LoginRequired action="ver cuántas tablets quedan libres y apartar una" className="mb-6" />}
+      <div className={user ? 'grid gap-6 md:grid-cols-2' : 'grid gap-6'}>
+        {user && (
+          <Card>
+            {canSeeInventory(user) ? <InventorySummary /> : <TodayAvailability />}
+          </Card>
+        )}
         <Card>
           <CardHeading icon="clock" title="Condiciones del servicio" subtitle="Las condiciones oficiales las define la Biblioteca" />
-          <ul className="space-y-2 text-sm text-ink-soft">
-            {['Uso exclusivo dentro del campus para fines académicos.', 'Presenta tu carné institucional o tu correo institucional activo.', 'Debes estar a paz y salvo en el sistema bibliotecario.', 'La devolución se registra al finalizar el préstamo; los retrasos generan recordatorios.'].map((c) => (
-              <li key={c} className="flex gap-2"><Icon name="check-circle" className="mt-0.5 shrink-0 text-brand-600" size={16} />{c}</li>
-            ))}
-          </ul>
+          <TabletConditionsList />
         </Card>
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button to="/mi-espacio/tablet" icon="tablet" variant="orange">Solicitar una tablet</Button>
-        {canArea('tablets') && <Button to="/biblioteca/prestamos" variant="soft" icon="clipboard-list">Gestionar préstamos</Button>}
-        {canArea('tablets') && <Button to="/biblioteca/tablets" variant="ghost" icon="settings">Inventario</Button>}
+        {user && <Button to="/mi-espacio/tablet" icon="tablet" variant="orange">Solicitar una tablet</Button>}
+        {staff && <Button to="/biblioteca/prestamos" variant="soft" icon="clipboard-list">Gestionar préstamos</Button>}
+        {staff && <Button to="/biblioteca/tablets" variant="ghost" icon="settings">Inventario</Button>}
       </div>
     </>
   )

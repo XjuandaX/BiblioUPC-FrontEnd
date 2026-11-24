@@ -1,4 +1,21 @@
-import type { Modality, RequestHistoryEntry, RequestStatus } from '@/types'
+import type { Modality, RequestHistoryEntry, RequesterData, RequestStatus } from '@/types'
+
+/**
+ * «Tus datos» de una solicitud en el formato del backend (2.1.0). Solo se envía lo que tiene valor: lo vacío lo toma
+ * el backend del perfil.
+ */
+export const requesterBody = (d?: RequesterData): Record<string, string> => {
+  if (!d) return {}
+  const body: Record<string, string> = {
+    contact_phone: (d.contactPhone ?? '').replace(/\D/g, '').replace(/^57(?=3\d{9}$)/, ''),
+    campus: d.campus ?? '',
+    education_level: d.educationLevel ?? '',
+    faculty: d.faculty ?? '',
+    program: d.program ?? '',
+    semester: d.semester ?? '',
+  }
+  return Object.fromEntries(Object.entries(body).filter(([, v]) => v))
+}
 
 /** "08:00:00" → "08:00". */
 export const hhmm = (time: string | null | undefined) => (time ? time.slice(0, 5) : '')

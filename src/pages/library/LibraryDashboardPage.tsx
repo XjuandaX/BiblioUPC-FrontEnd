@@ -37,7 +37,7 @@ export default function LibraryDashboardPage() {
   const pendingRes = reservations.data?.filter((r) => r.status === 'Pendiente') ?? []
   const available = tablets.data?.filter((t) => t.status === 'Disponible').length ?? 0
 
-  const areas = (['asesorias', 'capacitaciones', 'actividades', 'espacios', 'tablets'] as const).filter((a) => canArea(a))
+  const areas = (['asesorias', 'capacitaciones', 'espacios', 'tablets'] as const).filter((a) => canArea(a))
   if (areas.length === 0) {
     return (
       <>
@@ -99,7 +99,6 @@ export default function LibraryDashboardPage() {
             {isAdmin && <Button to="/admin/asesorias" variant="soft" icon="headset" full>Solicitudes de asesoría</Button>}
             {canArea('asesorias') && <Button to="/facilitador/agenda" variant="soft" icon="calendar-days" full>Agenda de asesorías</Button>}
             {canArea('capacitaciones') && <Button to="/biblioteca/capacitaciones" variant="soft" icon="graduation-cap" full>Solicitudes de capacitación</Button>}
-            {canArea('actividades') && <Button to="/biblioteca/actividades" variant="soft" icon="calendar" full>Gestionar actividades</Button>}
             {canArea('espacios') && <Button to="/biblioteca/reservas" variant="soft" icon="door-open" full>Gestionar reservas</Button>}
             {canArea('espacios') && <Button to="/biblioteca/bloqueos" variant="soft" icon="ban" full>Bloquear un espacio</Button>}
             {canManageSpaceCatalog(user) && <Button to="/admin/espacios" variant="soft" icon="building" full>Catálogo de espacios</Button>}
