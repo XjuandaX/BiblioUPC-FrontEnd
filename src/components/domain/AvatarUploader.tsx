@@ -4,6 +4,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Modal } from '@/components/ui/Modal'
+import { SafeImage } from '@/components/ui/SafeImage'
 
 /** Lo que acepta el backend (`PATCH /me/`): JPG, PNG o WEBP de hasta 5 MB. */
 const MAX_BYTES = 5 * 1024 * 1024
@@ -67,7 +68,7 @@ export function AvatarUploader({ name, photo, onChange, onError, busy }: Props) 
         }
       >
         <div className="grid place-items-center rounded-2xl bg-tint p-4">
-          <img src={photo} alt={`Foto de perfil de ${name}`} className="max-h-[55vh] w-full max-w-sm rounded-2xl object-cover shadow-md" />
+          <SafeImage src={photo} alt={`Foto de perfil de ${name}`} className="max-h-[55vh] w-full max-w-sm rounded-2xl object-cover shadow-md" fallback={<p className="p-6 text-center text-sm text-ink-soft">La foto no se encuentra en el servidor. Usa «Cambiar por otra» para subirla de nuevo.</p>} />
         </div>
         <p className="mt-3 text-center text-sm font-semibold text-ink">{name}</p>
       </Modal>

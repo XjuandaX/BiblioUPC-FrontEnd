@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
+import { SafeImage } from '@/components/ui/SafeImage'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
 import { Modal } from '@/components/ui/Modal'
@@ -67,7 +68,16 @@ export default function HomePhotosAdminPage() {
               {list.map((p, i) => (
                 <li key={p.id}>
                   <Card padded={false} className="overflow-hidden">
-                    <img src={p.image} alt={p.description} className="aspect-[16/9] w-full object-cover" />
+                    <SafeImage
+                      src={p.image}
+                      alt={p.description}
+                      className="aspect-[16/9] w-full object-cover"
+                      fallback={
+                        <div className="grid aspect-[16/9] w-full place-items-center bg-amber-50 p-4 text-center text-sm text-amber-900">
+                          <span><Icon name="alert-triangle" className="mx-auto mb-1" />La imagen no se encuentra en el servidor. Vuelve a subirla con el lápiz.</span>
+                        </div>
+                      }
+                    />
                     <div className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm">{p.description}</p>

@@ -1,3 +1,5 @@
+import { API_URL } from '@/config/env'
+import { absoluteUrl } from './shared'
 import type { Area, Role, User } from '@/types'
 import { areasByRole } from '@/config/roles'
 import { facultyOf } from '@/config/academics'
@@ -113,7 +115,7 @@ export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperu
     phone: u.phone || undefined,
     campus: u.campus === 'VALLEDUPAR' || u.campus === 'AGUACHICA' ? u.campus : undefined,
     position: u.position || undefined,
-    photo: u.photo || undefined,
+    photo: absoluteUrl(u.photo, API_URL ?? '') || undefined,
     userType: u.user_type_display || (u.user_type ? USER_TYPE_LABEL[u.user_type] : undefined),
     backendRoles: roles,
     ...(permissions ? { permissions } : {}),
