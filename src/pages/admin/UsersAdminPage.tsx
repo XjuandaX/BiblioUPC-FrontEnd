@@ -111,7 +111,7 @@ function UsersSection() {
 
   return (
     <>
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
         <DashboardCard label="Usuarios registrados" value={all.length} icon="users" tone="brand" />
         <DashboardCard label="Facilitadores" value={all.filter((u) => positionOf(u) === 'facilitador').length} icon="headset" tone="cyan" hint="Asesorías y capacitaciones" />
         <DashboardCard label="Gestores de espacios" value={all.filter((u) => positionOf(u) === 'gestor_espacios').length} icon="door-open" tone="lime" hint="Catálogo, reservas y bloqueos" />

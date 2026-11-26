@@ -17,7 +17,7 @@ import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
 import { readHolidaySyncState, syncHolidays, type HolidaySyncState } from '@/services/holidaySync'
 import { fmtDateTime, fmtShort } from '@/utils/dates'
-import { nextId } from '@/utils/misc'
+import { cn, nextId } from '@/utils/misc'
 
 const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 
@@ -169,9 +169,10 @@ function Editor({ initial }: { initial: GeneralSettings }) {
           <ul className="mt-1 list-disc pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
         </div>
       )}
-      <div className="sticky bottom-4 flex flex-wrap justify-end gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-lg backdrop-blur">
-        <Button variant="ghost" disabled={!dirty} onClick={() => setDraft(initial)}>Descartar cambios</Button>
-        <Button icon="check" disabled={!dirty || errors.length > 0} loading={save.isPending} onClick={() => save.mutate(draft)}>Guardar parámetros</Button>
+      {/* En móvil la barra solo aparece cuando hay cambios, para no tapar el formulario. */}
+      <div className={cn('sticky bottom-2 z-10 flex justify-end gap-2 rounded-2xl border border-line bg-white/95 p-2.5 shadow-lg backdrop-blur sm:bottom-4 sm:gap-3 sm:p-3 max-sm:[&>*]:flex-1', !dirty && 'max-sm:hidden')}>
+        <Button variant="ghost" disabled={!dirty} onClick={() => setDraft(initial)}><span className="sm:hidden">Descartar</span><span className="hidden sm:inline">Descartar cambios</span></Button>
+        <Button icon="check" disabled={!dirty || errors.length > 0} loading={save.isPending} onClick={() => save.mutate(draft)}><span className="sm:hidden">Guardar</span><span className="hidden sm:inline">Guardar parámetros</span></Button>
       </div>
     </div>
   )
@@ -300,14 +301,14 @@ function TemplateList({ onEdit, onToggle, onDelete }: { onEdit: (t: EmailTemplat
         <>
           <ul className="divide-y divide-line">
             {pg.rows.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                <div className="min-w-0 flex-1">
+              <li key={t.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 py-3">
+                <div className="min-w-0 flex-1 basis-64">
                   <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                     <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">{emailEventLabels[t.event]}</span>
                     <span className="text-ink-soft">{emailServiceLabels[t.service]}</span>
                     <StatusBadge status={t.active ? 'Activo' : 'Inactivo'} />
                   </p>
-                  <p className="mt-1 font-bold">{t.subject}</p>
+                  <p className="mt-1 break-words font-bold">{t.subject}</p>
                   <p className="line-clamp-2 whitespace-pre-line text-sm text-ink-soft">{t.body}</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">

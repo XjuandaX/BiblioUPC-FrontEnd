@@ -47,7 +47,7 @@ export default function TabletIncidentsPage() {
     <>
       <PageHeader title="Novedades de préstamos" description="Daños, accesorios faltantes, pérdidas y préstamos vencidos registrados en los préstamos de tablets. Las de vencimiento las registra el sistema automáticamente." />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <DashboardCard label="Novedades" value={all.length} icon="clipboard-list" tone="brand" hint="Con los filtros de tipo y fecha" />
         <DashboardCard label="Vencidos o tardíos" value={count(['OVERDUE', 'LATE_RETURN'])} icon="clock" tone="orange" />
         <DashboardCard label="Daños o pérdidas" value={count(['DAMAGE', 'LOSS'])} icon="alert-triangle" tone="violet" />

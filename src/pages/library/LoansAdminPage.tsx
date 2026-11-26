@@ -130,7 +130,7 @@ export default function LoansAdminPage() {
         </button>
       )}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <DashboardCard label="Por entregar" value={count('entregar') ?? '—'} icon="clock" tone="cyan" />
         <DashboardCard label="En préstamo" value={count('prestadas') ?? '—'} icon="tablet" tone="violet" />
         <DashboardCard label="Vencidos" value={overdue} icon="alert-triangle" tone="orange" />

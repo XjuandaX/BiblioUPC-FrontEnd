@@ -108,7 +108,7 @@ export default function StatisticsPage() {
         }
       />
 
-      <Card className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Card className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Filter
           label="Periodo"
           aside={period === 'custom' && <button type="button" onClick={() => setCustomOpen(true)} className="text-xs font-semibold text-brand-700 hover:underline">Cambiar fechas</button>}
@@ -149,13 +149,13 @@ export default function StatisticsPage() {
             {['Valledupar', 'Aguachica', 'No informado'].map((v) => <option key={v}>{v}</option>)}
           </Select>
         </Filter>
-        <Filter label="Facultad">
+        <Filter label="Facultad" wide>
           <Select value={filters.faculty} onChange={(e) => setFilters((f) => ({ ...f, faculty: e.target.value, program: e.target.value && f.program && !faculties[e.target.value]?.includes(f.program) ? '' : f.program }))}>
             <option value="">Todas</option>
             {facultyNames.map((f) => <option key={f} value={f}>{f.replace(/^Facultad de /, '')}</option>)}
           </Select>
         </Filter>
-        <Filter label="Programa">
+        <Filter label="Programa" wide>
           <Select value={filters.program} onChange={(e) => set('program', e.target.value)}>
             <option value="">Todos</option>
             {(filters.faculty ? faculties[filters.faculty] ?? [] : programs).map((p) => <option key={p}>{p}</option>)}
@@ -178,9 +178,10 @@ export default function StatisticsPage() {
 }
 
 /** `aside`: acción pequeña junto a la etiqueta (fuera del <label> para no anidar controles). */
-function Filter({ label, aside, children }: { label: string; aside?: ReactNode; children: ReactNode }) {
+/** `wide`: en móvil ocupa las dos columnas (opciones largas como facultad o programa). */
+function Filter({ label, aside, wide, children }: { label: string; aside?: ReactNode; wide?: boolean; children: ReactNode }) {
   return (
-    <div className="relative">
+    <div className={cn('relative min-w-0', wide && 'col-span-2 lg:col-span-1')}>
       <label>
         <span className="mb-1 block text-xs font-bold uppercase text-ink-soft">{label}</span>
         {children}

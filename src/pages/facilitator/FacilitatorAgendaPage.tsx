@@ -13,7 +13,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
 import { Modal } from '@/components/ui/Modal'
 import { FormField, Textarea } from '@/components/ui/FormField'
-import { WeekNav } from '@/components/calendar/WeekGrid'
+import { useScrollToToday, WeekNav } from '@/components/calendar/WeekGrid'
 import { AttendanceQrModal } from '@/components/domain/AttendanceQrModal'
 import { StarRating } from '@/components/ui/StarRating'
 import { useAction, useQuery } from '@/hooks/useData'
@@ -172,6 +172,7 @@ function AgendaCalendar({ onOpen }: { onOpen: (a: Appointment) => void }) {
   const query = useQuery({ queryKey: agendaKey(from, to), queryFn: () => services.advisory.listAgenda(from, to) })
   const list = query.data ?? []
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDaysISO(week, i)), [week])
+  const scroller = useScrollToToday([days, view, query.isLoading])
   const at = (d: string, t?: string) => list.filter((a) => a.date === d && (!t || hourOf(a.time) === t))
   const active = (xs: Appointment[]) => xs.filter((a) => a.status !== 'Cancelada')
   const shiftMonth = (n: number) => { const d = parseISO(`${month}-01`); d.setMonth(d.getMonth() + n); setMonth(toISODate(d).slice(0, 7)); setDay(undefined) }
@@ -202,13 +203,13 @@ function AgendaCalendar({ onOpen }: { onOpen: (a: Appointment) => void }) {
         {query.isLoading ? <LoadingState label="Consultando la agenda…" /> : query.isError ? (
           <EmptyState icon="info" title="No pudimos cargar la agenda" description={query.error instanceof Error ? query.error.message : undefined} action={<Button variant="soft" icon="refresh" onClick={() => query.refetch()}>Reintentar</Button>} />
         ) : view === 'semana' ? (
-          <div className="overflow-x-auto p-1">
+          <div ref={scroller} className="overflow-x-auto p-1">
             <div className="grid min-w-[40rem] gap-1.5" style={{ gridTemplateColumns: `5.5rem repeat(${WEEK_DAYS}, minmax(0, 1fr))` }}>
-              <div />
-              {days.map((d) => <div key={d} className={cn('rounded-lg py-2 text-center text-xs font-bold capitalize', d === today() ? 'bg-brand-700 text-white' : 'bg-tint text-ink-soft')}>{fmt(d, 'EEE d')}</div>)}
+              <div data-sticky-col className="sticky left-0 z-10 bg-white" />
+              {days.map((d) => <div key={d} data-today={d === today() || undefined} className={cn('rounded-lg py-2 text-center text-xs font-bold capitalize', d === today() ? 'bg-brand-700 text-white' : 'bg-tint text-ink-soft')}>{fmt(d, 'EEE d')}</div>)}
               {ALL_ADVISORY_TIMES.map((t) => (
                 <div key={t} className="contents">
-                  <div className="flex items-center text-xs font-semibold text-ink-soft">{fmtTime(t)}</div>
+                  <div className="sticky left-0 z-10 flex items-center bg-white pr-1 text-xs font-semibold text-ink-soft">{fmtTime(t)}</div>
                   {days.map((d) => {
                     const cell = at(d, t).sort((a, b) => Number(a.status !== 'Aprobada') - Number(b.status !== 'Aprobada'))
                     return (

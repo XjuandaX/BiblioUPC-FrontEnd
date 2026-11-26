@@ -34,13 +34,14 @@ export function CardHeading({ icon, title, subtitle, action }: { icon?: string; 
 export function DashboardCard({ label, value, delta, hint, icon, tone = 'brand' }: { label: string; value: string | number; delta?: number; hint?: string; icon: string; tone?: Tone }) {
   const t = toneStyles[tone]
   return (
-    <div className={cn('rounded-2xl border border-line/70 border-t-4 bg-white p-5', t.bar)}>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</p>
-        <span className={cn('grid size-9 shrink-0 place-items-center rounded-xl', t.bg, t.text)}><Icon name={icon} /></span>
+    // En móvil la tarjeta es más compacta: dos por fila sin que el indicador ocupe media pantalla.
+    <div className={cn('min-w-0 rounded-2xl border border-line/70 border-t-4 bg-white p-3.5 sm:p-5', t.bar)}>
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        <p className="min-w-0 text-[11px] font-semibold uppercase leading-snug tracking-wide text-ink-soft sm:text-xs">{label}</p>
+        <span className={cn('grid size-8 shrink-0 place-items-center rounded-xl sm:size-9', t.bg, t.text)}><Icon name={icon} size={18} /></span>
       </div>
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="text-3xl font-extrabold">{value}</span>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2 sm:mt-3">
+        <span className="break-words text-2xl font-extrabold leading-tight sm:text-3xl">{value}</span>
         {delta !== undefined && (
           <span className={cn('text-xs font-bold', delta >= 0 ? 'text-brand-600' : 'text-red-600')}>
             {delta >= 0 ? '↗ +' : '↘ '}{delta}%

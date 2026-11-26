@@ -95,6 +95,12 @@
   }
 }
 
+/* Filas desplazables en horizontal (filtros y pestañas en móvil) sin barra visible. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
 @layer base {
   html { scroll-behavior: smooth; }
   body { @apply bg-canvas text-ink font-sans antialiased; }

@@ -177,7 +177,7 @@ function TrainingList({ all, filter, setFilter, text, setText, onOpen }: ListPro
   return (
     <>
       <ListToolbar search={text} onSearch={setText} placeholder="Buscar por radicado, solicitante, línea o responsable…">
-        <Segmented label="Filtrar por estado" value={filter} onChange={setFilter} className="justify-center" options={[{ value: 'Todas', label: 'Todas', count: all.length }, ...FILTERS.map((f) => ({ value: f.value, label: f.label, count: count(f.value) }))]} />
+        <Segmented label="Filtrar por estado" value={filter} onChange={setFilter} className="sm:justify-center" options={[{ value: 'Todas', label: 'Todas', count: all.length }, ...FILTERS.map((f) => ({ value: f.value, label: f.label, count: count(f.value) }))]} />
       </ListToolbar>
       {!rows.length ? (
         <EmptyState icon="graduation-cap" title="Sin solicitudes" description={all.length ? 'No hay solicitudes con ese estado o búsqueda.' : 'Aún no se han recibido solicitudes de capacitación.'} />
