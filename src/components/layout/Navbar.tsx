@@ -54,8 +54,8 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
     <InstitutionalBar />
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur">
       {/* Tres columnas iguales: logo | menú (centrado) | usuario */}
-      <div className="mx-auto grid max-w-[88rem] grid-cols-[1fr_auto] items-center gap-4 px-4 py-3 lg:grid-cols-[1fr_auto_1fr] sm:px-5">
-        <div className="justify-self-start"><Logo /></div>
+      <div className="mx-auto grid max-w-[88rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:gap-4 lg:grid-cols-[1fr_auto_1fr] sm:px-5">
+        <div className="min-w-0 justify-self-start overflow-hidden"><Logo /></div>
 
         <nav aria-label="Principal" className="hidden items-center justify-center gap-1 lg:flex">
           {publicNav.map((i) => (
@@ -79,7 +79,8 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
                 type="button"
                 aria-label="Cerrar sesión"
                 onClick={async () => { await signOut(); navigate('/') }}
-                className="grid size-11 place-items-center rounded-xl bg-tint text-ink-soft hover:bg-brand-100"
+                // En móvil «Cerrar sesión» está en el menú desplegable: la barra solo deja campana y menú junto al logo.
+                className="hidden size-11 place-items-center rounded-xl bg-tint text-ink-soft hover:bg-brand-100 sm:grid"
               >
                 <Icon name="log-out" />
               </button>
@@ -112,6 +113,11 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
               <Icon name={i.icon} />{i.label}
             </NavLink>
           ))}
+          {user && (
+            <button type="button" onClick={async () => { setOpen(false); await signOut(); navigate('/') }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 sm:hidden">
+              <Icon name="log-out" />Cerrar sesión
+            </button>
+          )}
           <RoleSwitcher className="block pt-2" />
         </nav>
       )}

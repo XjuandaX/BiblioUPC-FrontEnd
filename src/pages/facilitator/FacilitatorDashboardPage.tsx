@@ -26,7 +26,7 @@ export default function FacilitatorDashboardPage() {
           const week = active.filter((a) => a.date >= monday && a.date <= addDaysISO(monday, 6))
           return (
             <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                 <DashboardCard label="Asesorías de hoy" value={todayList.length} icon="calendar-days" tone="cyan" />
                 <DashboardCard label="Por atender esta semana" value={week.length} icon="clipboard-list" tone="brand" />
                 <DashboardCard label="Completadas (30 días)" value={all.filter((a) => a.status === 'Completada').length} icon="check-circle" tone="violet" />

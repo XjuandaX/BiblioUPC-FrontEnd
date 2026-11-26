@@ -11,7 +11,8 @@ interface Props<T extends string> {
 /** Grupo de opciones tipo píldora (filtros de estado, modalidad, vista semanal/mensual…). */
 export function Segmented<T extends string>({ value, onChange, options, label, className }: Props<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn('flex flex-wrap gap-2', className)}>
+    // En móvil las opciones van en una sola fila desplazable (como las pestañas de una app); desde `sm` se reparten.
+    <div role="radiogroup" aria-label={label} className={cn('no-scrollbar flex w-full min-w-0 max-w-full gap-2 overflow-x-auto sm:w-auto sm:flex-wrap sm:overflow-visible', className)}>
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -20,9 +21,9 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
             type="button"
             role="radio"
             aria-checked={active}
-            onClick={() => onChange(o.value)}
+            onClick={(e) => { onChange(o.value); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}
             className={cn(
-              'inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors',
+              'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors sm:py-1.5',
               active ? 'bg-brand-700 text-white' : 'bg-tint text-ink-soft hover:bg-brand-100',
             )}
           >

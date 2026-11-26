@@ -1,4 +1,6 @@
+import { useEffect, useRef, type DependencyList } from 'react'
 import { cn } from '@/utils/misc'
+import { today } from '@/utils/dates'
 import { fmt } from '@/utils/dates'
 import { Icon } from '@/components/ui/Icon'
 
@@ -39,6 +41,23 @@ export function Legend({ only, labels, plain, className }: { only?: CellVariant[
   )
 }
 
+/**
+ * Calendario semanal con scroll horizontal (móvil): lo desplaza para que el día de hoy (`data-today`) quede visible
+ * junto a la columna fija de horas (`data-sticky-col`). Sin hoy en la semana, vuelve al inicio.
+ */
+export function useScrollToToday<T extends HTMLElement = HTMLDivElement>(deps: DependencyList) {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    const box = ref.current
+    if (!box || box.scrollWidth <= box.clientWidth) return
+    const el = box.querySelector<HTMLElement>('[data-today]')
+    if (!el) { box.scrollLeft = 0; return }
+    const label = box.querySelector<HTMLElement>('[data-sticky-col]')?.offsetWidth ?? 0
+    box.scrollLeft += el.getBoundingClientRect().left - box.getBoundingClientRect().left - label - 8
+  }, deps) // eslint-disable-line react-hooks/exhaustive-deps
+  return ref
+}
+
 export function WeekNav({ label, onPrev, onNext, prevDisabled }: { label: string; onPrev: () => void; onNext: () => void; prevDisabled?: boolean }) {
   return (
     <div className="flex items-center gap-1 rounded-xl border border-line bg-white p-1">
@@ -64,19 +83,21 @@ interface Props {
 
 /** Cuadrícula semanal genérica (franjas × días). Se usa en asesorías y espacios. */
 export function WeekGrid({ days, rows, getCell, onSelect, compact, tall }: Props) {
+  const scroller = useScrollToToday(days)
   return (
     // El relleno evita que el anillo de la celda seleccionada se recorte en la última fila y en los bordes.
-    <div className="overflow-x-auto p-1">
+    <div ref={scroller} className="overflow-x-auto p-1">
       <div className={cn('grid min-w-[34rem]', compact ? 'gap-1' : 'gap-1.5')} style={{ gridTemplateColumns: `${compact ? '4rem' : '5.5rem'} repeat(${days.length}, minmax(0, 1fr))` }} role="grid">
-        <div />
+        {/* La columna de horas queda fija al desplazar la semana en horizontal. */}
+        <div data-sticky-col className="sticky left-0 z-10 bg-white" />
         {days.map((d) => (
-          <div key={d} role="columnheader" className={cn('rounded-lg bg-tint text-center text-xs font-bold capitalize text-ink-soft', compact ? 'py-1.5' : 'py-2')}>
+          <div key={d} role="columnheader" data-today={d === today() || undefined} className={cn('rounded-lg bg-tint text-center text-xs font-bold capitalize text-ink-soft', compact ? 'py-1.5' : 'py-2')}>
             {fmt(d, 'EEE d')}
           </div>
         ))}
         {rows.map((r) => (
           <div key={r.key} className="contents" role="row">
-            <div className="flex items-center text-xs font-semibold text-ink-soft">{r.label}</div>
+            <div className="sticky left-0 z-10 flex items-center bg-white pr-1 text-xs font-semibold text-ink-soft">{r.label}</div>
             {days.map((d) => {
               const cell = getCell(d, r.key)
               const interactive = !!onSelect && (cell.variant === 'available' || cell.variant === 'selected')

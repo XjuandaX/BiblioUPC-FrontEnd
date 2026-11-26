@@ -23,7 +23,7 @@ export function ListToolbar({ search, onSearch, placeholder = 'Buscar…', child
           className="h-11 w-full rounded-xl border border-line-strong bg-tint/60 pl-10 pr-3 text-sm placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/20"
         />
       </label>
-      {children && <div className="flex flex-wrap items-center justify-center gap-2">{children}</div>}
+      {children && <div className="flex w-full flex-wrap items-center justify-center gap-2">{children}</div>}
     </div>
   )
 }
@@ -31,12 +31,12 @@ export function ListToolbar({ search, onSearch, placeholder = 'Buscar…', child
 /** Select compacto con etiqueta accesible para usar dentro de ListToolbar. */
 export function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <label>
+    <label className="min-w-[45%] flex-1 sm:min-w-0 sm:flex-none">
       <span className="sr-only">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-lg border border-line-strong bg-white px-3 text-sm font-semibold text-ink-soft focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+        className="h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm font-semibold text-ink-soft sm:h-9 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>

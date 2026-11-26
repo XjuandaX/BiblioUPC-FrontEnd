@@ -27,14 +27,14 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
 /** `actionsEnd`: las acciones quedan a la derecha también cuando bajan a su propia línea (por defecto se alinean a la izquierda). */
 export function PageHeader({ title, description, crumbs, actions, badge, actionsEnd }: { title: ReactNode; description?: string; crumbs?: Crumb[]; actions?: ReactNode; badge?: ReactNode; actionsEnd?: boolean }) {
   return (
-    <header className="mb-6">
+    <header className="mb-5 sm:mb-6">
       {crumbs && <Breadcrumbs items={crumbs} />}
       {badge}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-3xl">
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h1>
+        <div className="min-w-0 max-w-3xl">
+          <h1 className="break-words text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-4xl">{title}</h1>
           <span aria-hidden className="mt-3 block h-1 w-16 rounded-full bg-gradient-to-r from-brand-700 to-lime" />
-          {description && <p className="mt-3 text-base text-ink-soft">{description}</p>}
+          {description && <p className="mt-3 text-[0.9375rem] text-ink-soft sm:text-base">{description}</p>}
         </div>
         {actions && <div className={actionsEnd ? 'ml-auto flex flex-wrap justify-end gap-2' : 'flex flex-wrap gap-2'}>{actions}</div>}
       </div>
