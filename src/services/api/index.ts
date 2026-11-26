@@ -3,7 +3,7 @@ import { mockImplementation } from '../mock'
 import { advisoryService } from './advisoryService'
 import { authService } from './authService'
 import { contentService } from './contentService'
-import { withAdvisoryFallback, withTabletsFallback } from './fallback'
+import { attendanceService } from './attendanceService'
 import { notificationsService } from './notificationsService'
 import { requestsService } from './requestsService'
 import { settingsService } from './settingsService'
@@ -14,10 +14,9 @@ import { trainingService } from './trainingService'
 import { usersService } from './usersService'
 
 /**
- * MODO MIXTO: lo que el backend ya expone se consume de la API real; lo demás
- * (las actividades de la Biblioteca) sigue con datos de ejemplo
- * hasta que el equipo de backend publique esos endpoints. Para pasar un módulo a la API basta con
- * implementar su servicio en esta carpeta y agregarlo aquí.
+ * Todos los módulos se consumen de la API real. `mockImplementation` queda de base para que un módulo nuevo
+ * pueda arrancar con datos de ejemplo mientras el backend publica sus endpoints: basta con implementar su
+ * servicio en esta carpeta y agregarlo aquí.
  */
 export const apiImplementation: Services = {
   ...mockImplementation,
@@ -27,9 +26,12 @@ export const apiImplementation: Services = {
   training: trainingService,
   settings: settingsService,
   requests: requestsService,
-  advisory: withAdvisoryFallback(advisoryService),
+  // Asesorías sin datos de muestra: el backend trae temas de demostración (fixtures/advisories_demo.json).
+  advisory: advisoryService,
+  attendance: attendanceService,
   spaces: spacesService,
-  tablets: withTabletsFallback(tabletsService),
+  // Sin tablets ni préstamos de muestra: con la base vacía la gestión muestra la bandeja vacía (fixtures/tablets_demo.json).
+  tablets: tabletsService,
   statistics: statisticsService,
   notifications: notificationsService,
 }

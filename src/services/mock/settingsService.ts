@@ -14,6 +14,17 @@ export const settingsService: ISettingsService = {
     db.settings = clone(settings)
     return clone(db.settings)
   },
+  async listHolidays(from, to) {
+    await delay(150)
+    return clone(db.settings.holidays.filter((h) => h.date >= from && h.date <= to))
+  },
+  async addHoliday(holiday) {
+    await delay(100)
+    if (db.settings.holidays.some((h) => h.date === holiday.date)) throw new Error('Ya hay un festivo registrado en esta fecha.')
+    const created = { id: nextId('h'), date: holiday.date, name: holiday.name.trim() }
+    db.settings.holidays = [...db.settings.holidays, created].sort((a, b) => a.date.localeCompare(b.date))
+    return clone(created)
+  },
   async listTemplates() {
     await delay(200)
     return clone(db.templates)

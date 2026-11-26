@@ -1,5 +1,5 @@
 import type { Area, Role, User } from '@/types'
-import { adminRoles, canManageSpaceCatalog, hasArea, institutionalRoles, staffRoles } from './roles'
+import { adminRoles, canManageHomePhotos, canManageParameters, canManagePortalContent, canManageSpaceCatalog, hasArea, institutionalRoles, staffRoles } from './roles'
 
 export interface NavItem {
   label: string
@@ -23,7 +23,6 @@ export const publicNav: NavItem[] = [
   { label: 'Inicio', to: '/', icon: 'home' },
   { label: 'Servicios', to: '/servicios', icon: 'layout-grid' },
   { label: 'Recursos', to: '/recursos', icon: 'library' },
-  { label: 'Actividades', to: '/actividades', icon: 'calendar' },
 ]
 
 /** Accesos por servicio (cinta de píldoras bajo la barra superior). */
@@ -32,7 +31,6 @@ export const servicePills: (NavItem & { tone: 'violet' | 'cyan' | 'lime' | 'oran
   { label: 'Asesorías', to: '/asesorias', icon: 'headset', tone: 'cyan' },
   { label: 'Reserva de espacios', to: '/espacios', icon: 'door-open', tone: 'lime' },
   { label: 'Préstamo de tablets', to: '/tablets', icon: 'tablet', tone: 'orange' },
-  { label: 'Recursos & catálogo', to: '/recursos', icon: 'library', tone: 'brand' },
 ]
 
 /** Sidebar del área de gestión. Cada ítem se muestra según el rol y las áreas asignadas. */
@@ -46,7 +44,6 @@ export const managementNav: NavGroup[] = [
     items: [
       { label: 'Agenda de asesorías', to: '/facilitador/agenda', icon: 'calendar-days', area: 'asesorias' },
       { label: 'Capacitaciones', to: '/biblioteca/capacitaciones', icon: 'graduation-cap', area: 'capacitaciones' },
-      { label: 'Actividades', to: '/biblioteca/actividades', icon: 'calendar', area: 'actividades' },
       {
         label: 'Espacios',
         to: '/biblioteca/reservas',
@@ -76,11 +73,23 @@ export const managementNav: NavGroup[] = [
   {
     title: 'Administración',
     items: [
-      { label: 'Recursos académicos', to: '/admin/recursos', icon: 'database', roles: adminRoles },
       { label: 'Usuarios y permisos', to: '/admin/usuarios', icon: 'users', roles: adminRoles },
       { label: 'Líneas de formación', to: '/admin/lineas-formacion', icon: 'book-open', roles: adminRoles },
-      { label: 'Asesorías y jornadas', to: '/admin/asesorias', icon: 'headset', roles: adminRoles },
-      { label: 'Parámetros generales', to: '/admin/parametros', icon: 'settings', roles: adminRoles },
+      // Bandeja de solicitudes de asesoría y temas (permiso `advisories.manage_advisories`).
+      { label: 'Solicitudes de asesoría', to: '/admin/asesorias', icon: 'headset', roles: adminRoles },
+      {
+        label: 'Portal',
+        to: '/admin/servicios',
+        icon: 'globe',
+        can: (u) => canManagePortalContent(u) || canManageHomePhotos(u),
+        children: [
+          { label: 'Servicios del portal', to: '/admin/servicios', icon: 'layout-grid', can: canManagePortalContent },
+          { label: 'Guías', to: '/admin/guias', icon: 'book-open', can: canManagePortalContent },
+          { label: 'Fotos de Inicio', to: '/admin/fotos-inicio', icon: 'image', can: canManageHomePhotos },
+        ],
+      },
+      // También quien tiene el permiso adicional de parámetros.
+      { label: 'Parámetros generales', to: '/admin/parametros', icon: 'settings', can: canManageParameters },
       { label: 'Estadísticas', to: '/admin/estadisticas', icon: 'bar-chart', roles: adminRoles },
     ],
   },

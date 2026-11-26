@@ -7,7 +7,10 @@ import { LoadingState, QueryBoundary } from '@/components/ui/States'
 import { Legend, WeekGrid, WeekNav, type CellVariant } from '@/components/calendar/WeekGrid'
 import { MonthGrid } from '@/components/calendar/MonthGrid'
 import { SpaceCard } from '@/components/domain/SpaceCard'
+import { LoginRequired } from '@/components/upecito/LoginRequired'
 import { qk, useQuery } from '@/hooks/useData'
+import { useAuth } from '@/context/AuthContext'
+import { canReserveSpaces } from '@/utils/misc'
 import { services } from '@/services'
 import { SPACE_SLOTS, WEEK_DAYS, slotKey } from '@/config/schedule'
 import { addDaysISO, fmt, fmtTime, mondayOf, today } from '@/utils/dates'
@@ -18,6 +21,9 @@ const labelOf: Record<CellState, string> = { Disponible: 'Disponible', Reservado
 
 /** RF17: consulta pública de disponibilidad (semanal y mensual) sin datos personales. */
 export default function SpacesPage() {
+  const { user } = useAuth()
+  // Solo docentes y administrativos reservan; a un estudiante el backend le responde 403 (USER_TYPE_NOT_ALLOWED).
+  const student = !!user && !canReserveSpaces(user)
   const [spaceId, setSpaceId] = useState<string>()
   const [view, setView] = useState<'semana' | 'mes'>('semana')
   const [week, setWeek] = useState(mondayOf(today()))
@@ -128,14 +134,22 @@ export default function SpacesPage() {
             <div className="mb-4 rounded-xl border-l-4 border-lime-ink bg-tint p-3 text-sm">
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Espacio preseleccionado</p>
               <p className="font-bold text-brand-700">{space.name}</p>
-              <p className="text-xs text-ink-soft">Capacidad: {space.capacity} personas</p>
+              <p className="text-xs text-ink-soft">Capacidad de referencia: {space.capacity} personas</p>
             </div>
             <p className="mb-1 text-sm font-semibold">Fecha y franja horaria</p>
             <p className="mb-4 rounded-xl bg-tint px-3.5 py-2.5 text-sm text-ink-soft">
               {pick ? `${fmt(pick.date, "EEEE d 'de' MMMM")}${pick.slot ? `, ${pick.slot.replace('-', ' – ')}` : ''}` : 'Elige una franja disponible en el calendario'}
             </p>
-            <Button to={reserveHref} full icon="door-open" disabled={space.status !== 'Activo'}>Continuar con la reserva</Button>
-            <p className="mt-3 text-center text-xs text-ink-soft">Requiere iniciar sesión con tu correo institucional.</p>
+            {!user ? (
+              <LoginRequired compact action="reservar este espacio" className="p-4 sm:p-4" />
+            ) : student ? (
+              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Los espacios los reservan docentes y administrativos. Si necesitas uno para una actividad, pídele a tu docente que lo reserve.</p>
+            ) : (
+              <>
+                <Button to={reserveHref} full icon="door-open" disabled={space.status !== 'Activo'}>Continuar con la reserva</Button>
+                <p className="mt-3 text-center text-xs text-ink-soft">Para docentes y administrativos, con su correo institucional. Se pide con algunos días de anticipación y queda pendiente hasta que la Biblioteca la apruebe.</p>
+              </>
+            )}
           </Card>
         </div>
       )}

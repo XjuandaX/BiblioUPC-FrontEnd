@@ -1,4 +1,4 @@
-import type { RegistrationRequest, User } from '@/types'
+import type { User } from '@/types'
 
 /** Usuarios de muestra. */
 export const mockUsers: User[] = [
@@ -19,13 +19,6 @@ export const mockUsers: User[] = [
   { id: 'u-e8', name: 'Mateo Fuentes Ariza', email: 'mateo.fuentes@unicesar.edu.co', role: 'estudiante', program: 'Administración de Empresas', active: true, areas: [], userType: 'Estudiante' },
   { id: 'u-e9', name: 'Karen Dayana Molina', email: 'karen.molina@unicesar.edu.co', role: 'estudiante', program: 'Licenciatura en Matemáticas', active: true, areas: [], userType: 'Estudiante' },
   { id: 'u-adn', name: 'Carolina Martínez', email: 'admin.demo@unicesar.edu.co', role: 'administrador', program: '', active: true, areas: [], userType: 'Administrativo' },
-]
-
-/** Solicitudes de cuenta de ejemplo (docentes y administrativos esperan la aprobación del administrador). */
-export const mockRegistrationRequests: RegistrationRequest[] = [
-  { id: 'rr-1', name: 'Hernando Daza Ovalle', email: 'hernando.daza@unicesar.edu.co', userType: 'Docente', phone: '301 555 0101', createdAt: '2026-11-03T14:20:00', status: 'Pendiente' },
-  { id: 'rr-3', name: 'Andrea Paola Mendoza', email: 'andrea.mendoza@unicesar.edu.co', userType: 'Estudiante', phone: '320 555 0303', createdAt: '2026-11-04T16:40:00', status: 'Pendiente', faculty: 'Facultad de Ingenierías y Tecnológicas', program: 'Ingeniería de Sistemas', semester: '3' },
-  { id: 'rr-2', name: 'Liliana Ospino Romero', email: 'liliana.ospino@unicesar.edu.co', userType: 'Administrativo', phone: '315 555 0202', createdAt: '2026-11-04T09:05:00', status: 'Pendiente' },
 ]
 
 /** Usuario mock por rol, usado por el selector de rol de la demostración. */

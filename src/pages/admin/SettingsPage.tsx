@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { EmailTemplate, GeneralSettings } from '@/types'
+import type { EmailTemplate, GeneralSettings, ServiceLimits } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -15,8 +15,9 @@ import { emailEventLabels, emailEvents, emailServiceLabels, emailServices, email
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
-import { fmtShort } from '@/utils/dates'
-import { nextId } from '@/utils/misc'
+import { readHolidaySyncState, syncHolidays, type HolidaySyncState } from '@/services/holidaySync'
+import { fmtDateTime, fmtShort } from '@/utils/dates'
+import { cn, nextId } from '@/utils/misc'
 
 const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 
@@ -30,10 +31,27 @@ function validate(s: GeneralSettings) {
   s.openingHours.forEach((h) => {
     if (!h.closed && h.close <= h.open) errors.push(`${dayNames[h.day]}: la hora de cierre debe ser posterior a la de apertura.`)
   })
-  if (s.minHoursToRequest < 0) errors.push('El tiempo mínimo no puede ser negativo.')
+  if (!Number.isInteger(s.minNoticeDays) || s.minNoticeDays < 0) errors.push('La anticipación mínima debe ser un número entero de días, igual o mayor que 0.')
+  limitFields.forEach((f) => {
+    if (!Number.isInteger(s.limits[f.key]) || s.limits[f.key] < 1) errors.push(`${f.label}: debe ser un número entero mayor que 0.`)
+  })
+  if (s.limits.tabletLoanHours > s.limits.tabletMaxLoanHours) errors.push('La duración por defecto de un préstamo de tablet no puede superar la máxima.')
   if (!Number.isInteger(s.minHoursToCancel) || s.minHoursToCancel < 0) errors.push('El tiempo mínimo para cancelar debe ser un número entero de horas, igual o mayor que 0.')
+  if (s.email.replyTo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.replyTo.trim())) errors.push('La dirección de respuesta de los correos no es un correo válido.')
+  if (!s.email.senderName.trim()) errors.push('Escribe el nombre del remitente de los correos.')
   return [...new Set(errors)]
 }
+
+/** Valores que la administración puede cambiar (parámetros del backend). */
+const limitFields: { key: keyof ServiceLimits; label: string; unit: string; hint?: string }[] = [
+  { key: 'advisoryDurationMinutes', label: 'Duración de una asesoría', unit: 'minutos', hint: 'Si al aprobar no se indica la hora de fin.' },
+  { key: 'advisoryMaxGroup', label: 'Personas por asesoría', unit: 'personas', hint: 'Para grupos más grandes se pide una capacitación.' },
+  { key: 'tabletLoanHours', label: 'Préstamo de tablet por defecto', unit: 'horas' },
+  { key: 'tabletMaxLoanHours', label: 'Préstamo de tablet máximo', unit: 'horas' },
+  { key: 'tabletMaxDaysAhead', label: 'Anticipación máxima para una tablet', unit: 'días' },
+  { key: 'tabletPickupMinutes', label: 'Tiempo para recoger la tablet', unit: 'minutos', hint: 'Después el préstamo se cancela solo y se avisa por correo.' },
+  { key: 'attendanceQrHours', label: 'Vigencia del QR de asistencia', unit: 'horas', hint: 'Desde la hora de inicio de la sesión.' },
+]
 
 function Editor({ initial }: { initial: GeneralSettings }) {
   const [draft, setDraft] = useState(initial)
@@ -66,12 +84,13 @@ function Editor({ initial }: { initial: GeneralSettings }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeading icon="calendar" title="Días festivos" subtitle="Fechas sin atención" />
+          <HolidaySyncPanel dirty={dirty} />
           <div className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]">
             <Input type="date" aria-label="Fecha del festivo" value={holiday.date} onChange={(e) => setHoliday({ ...holiday, date: e.target.value })} />
             <Input aria-label="Nombre del festivo" placeholder="Nombre" value={holiday.name} onChange={(e) => setHoliday({ ...holiday, name: e.target.value })} />
             <Button variant="soft" icon="plus" disabled={!holiday.date || !holiday.name.trim() || draft.holidays.some((h) => h.date === holiday.date)} onClick={() => { set({ holidays: [...draft.holidays, { id: nextId('h'), ...holiday, name: holiday.name.trim() }].sort((a, b) => a.date.localeCompare(b.date)) }); setHoliday({ date: '', name: '' }) }}>Agregar</Button>
           </div>
-          <ul className="mt-4 divide-y divide-line">
+          <ul className="mt-4 max-h-96 divide-y divide-line overflow-y-auto pr-1">
             {draft.holidays.map((h) => (
               <li key={h.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <span><strong>{fmtShort(h.date)}</strong> · {h.name}</span>
@@ -98,14 +117,25 @@ function Editor({ initial }: { initial: GeneralSettings }) {
       </div>
 
       <Card>
-        <CardHeading icon="bell" title="Tiempo mínimo" subtitle="Antelación exigida para solicitar un servicio y para cancelar una asesoría" />
+        <CardHeading icon="bell" title="Plazos" subtitle="Antelación para solicitar y para cancelar o reprogramar lo ya aprobado" />
         <div className="grid items-start gap-4 sm:grid-cols-2">
-          <FormField label="Anticipación mínima para solicitar (horas)" hint="Ej.: 24 = no se puede solicitar con menos de un día de antelación.">
-            {(f) => <Input {...f} type="number" min={0} value={draft.minHoursToRequest} onChange={(e) => set({ minHoursToRequest: Number(e.target.value) })} />}
+          <FormField label="Anticipación mínima para solicitar (días)" hint="Aplica a espacios, asesorías y capacitaciones. No aplica al personal que reserva un espacio a nombre de otra persona.">
+            {(f) => <Input {...f} type="number" min={0} step={1} value={draft.minNoticeDays} onChange={(e) => set({ minNoticeDays: Number(e.target.value) })} />}
           </FormField>
-          <FormField label="Tiempo mínimo para cancelar o reprogramar una asesoría (horas)" hint="Solo aplica a asesorías. Las reservas de espacios y los préstamos de tablets se pueden cancelar hasta la hora de inicio.">
+          <FormField label="Plazo para cancelar o reprogramar lo aprobado (horas antes)" hint="Espacios, asesorías y capacitaciones aprobadas. Lo pendiente se cancela en cualquier momento.">
             {(f) => <Input {...f} type="number" min={0} step={1} value={draft.minHoursToCancel} onChange={(e) => set({ minHoursToCancel: Number(e.target.value) })} />}
           </FormField>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeading icon="settings" title="Límites de los servicios" subtitle="Asesorías, préstamo de tablets y asistencia con QR" />
+        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {limitFields.map((l) => (
+            <FormField key={l.key} label={`${l.label} (${l.unit})`} hint={l.hint}>
+              {(f) => <Input {...f} type="number" min={1} step={1} value={draft.limits[l.key]} onChange={(e) => set({ limits: { ...draft.limits, [l.key]: Number(e.target.value) } })} />}
+            </FormField>
+          ))}
         </div>
       </Card>
 
@@ -116,6 +146,21 @@ function Editor({ initial }: { initial: GeneralSettings }) {
         </FormField>
       </Card>
 
+      <Card>
+        <CardHeading icon="mail" title="Correo institucional" subtitle="Remitente, dirección de respuesta y firma de todos los correos automáticos" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Nombre del remitente" required hint="La dirección es la del servidor de correo de la Universidad.">
+            {(f) => <Input {...f} maxLength={100} placeholder="Biblioteca UPC" value={draft.email.senderName} onChange={(e) => set({ email: { ...draft.email, senderName: e.target.value } })} />}
+          </FormField>
+          <FormField label="Responder a" hint="Opcional: a dónde llegan las respuestas de las personas.">
+            {(f) => <Input {...f} type="email" placeholder="biblioteca@unicesar.edu.co" value={draft.email.replyTo} onChange={(e) => set({ email: { ...draft.email, replyTo: e.target.value } })} />}
+          </FormField>
+          <FormField label="Firma" hint="Va al final de cada correo. Los correos son de texto plano: no llevan logo." className="sm:col-span-2">
+            {(f) => <Textarea {...f} rows={3} placeholder={'Biblioteca\nUniversidad Popular del Cesar'} value={draft.email.signature} onChange={(e) => set({ email: { ...draft.email, signature: e.target.value } })} />}
+          </FormField>
+        </div>
+      </Card>
+
       <EmailTemplates />
 
       {errors.length > 0 && (
@@ -124,9 +169,44 @@ function Editor({ initial }: { initial: GeneralSettings }) {
           <ul className="mt-1 list-disc pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
         </div>
       )}
-      <div className="sticky bottom-4 flex flex-wrap justify-end gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-lg backdrop-blur">
-        <Button variant="ghost" disabled={!dirty} onClick={() => setDraft(initial)}>Descartar cambios</Button>
-        <Button icon="check" disabled={!dirty || errors.length > 0} loading={save.isPending} onClick={() => save.mutate(draft)}>Guardar parámetros</Button>
+      {/* En móvil la barra solo aparece cuando hay cambios, para no tapar el formulario. */}
+      <div className={cn('sticky bottom-2 z-10 flex justify-end gap-2 rounded-2xl border border-line bg-white/95 p-2.5 shadow-lg backdrop-blur sm:bottom-4 sm:gap-3 sm:p-3 max-sm:[&>*]:flex-1', !dirty && 'max-sm:hidden')}>
+        <Button variant="ghost" disabled={!dirty} onClick={() => setDraft(initial)}><span className="sm:hidden">Descartar</span><span className="hidden sm:inline">Descartar cambios</span></Button>
+        <Button icon="check" disabled={!dirty || errors.length > 0} loading={save.isPending} onClick={() => save.mutate(draft)}><span className="sm:hidden">Guardar</span><span className="hidden sm:inline">Guardar parámetros</span></Button>
+      </div>
+    </div>
+  )
+}
+
+/** Festivos de Colombia traídos de Nager.Date: estado de la última sincronización y botón para forzarla. */
+function HolidaySyncPanel({ dirty }: { dirty: boolean }) {
+  const [state, setState] = useState<HolidaySyncState | null>(() => readHolidaySyncState())
+  const sync = useAction(() => syncHolidays(), {
+    invalidate: ['settings'],
+    success: (r) => {
+      const failed = r.failed.length ? ` ${r.failed.length} no se pudieron registrar: ${r.failed.map((f) => `${fmtShort(f.date)} (${f.reason})`).join('; ')}` : ''
+      return (r.added.length ? `Se agregaron ${r.added.length} festivos.` : 'Los festivos ya estaban al día.') + failed
+    },
+    onSuccess: (r) => setState(r),
+  })
+
+  return (
+    <div className="mb-4 rounded-xl bg-brand-50 p-3 text-xs text-brand-900">
+      <p className="flex gap-2">
+        <Icon name="info" size={16} className="shrink-0" />
+        <span>
+          Los festivos nacionales de Colombia, de hoy a un año, se toman de <a href="https://date.nager.at" target="_blank" rel="noreferrer" className="font-semibold underline">Nager.Date</a> y se registran solos cada vez que pasa un festivo. Los que agregues a mano se conservan; si quitas un festivo nacional, volverá en la próxima sincronización.
+        </span>
+      </p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-6">
+        <span>
+          {state ? (
+            <>Última revisión: <strong>{fmtDateTime(state.checkedAt)}</strong> · próxima: <strong>{fmtShort(state.nextCheck)}</strong>{state.nextHoliday && <> (después de {state.nextHoliday.name})</>}</>
+          ) : (
+            'Aún no se ha sincronizado en este navegador.'
+          )}
+        </span>
+        <Button size="sm" variant="soft" icon="refresh" loading={sync.isPending} disabled={dirty} title={dirty ? 'Guarda o descarta los cambios antes de sincronizar.' : undefined} onClick={() => sync.mutate(undefined)}>Sincronizar ahora</Button>
       </div>
     </div>
   )
@@ -221,14 +301,14 @@ function TemplateList({ onEdit, onToggle, onDelete }: { onEdit: (t: EmailTemplat
         <>
           <ul className="divide-y divide-line">
             {pg.rows.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                <div className="min-w-0 flex-1">
+              <li key={t.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 py-3">
+                <div className="min-w-0 flex-1 basis-64">
                   <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                     <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">{emailEventLabels[t.event]}</span>
                     <span className="text-ink-soft">{emailServiceLabels[t.service]}</span>
                     <StatusBadge status={t.active ? 'Activo' : 'Inactivo'} />
                   </p>
-                  <p className="mt-1 font-bold">{t.subject}</p>
+                  <p className="mt-1 break-words font-bold">{t.subject}</p>
                   <p className="line-clamp-2 whitespace-pre-line text-sm text-ink-soft">{t.body}</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">

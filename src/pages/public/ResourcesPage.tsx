@@ -1,15 +1,46 @@
-import type { ResourceResult } from '@/types'
+import { useState } from 'react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Card } from '@/components/ui/Card'
-import { EmptyState, QueryBoundary } from '@/components/ui/States'
-import { ResourceCard } from '@/components/domain/ResourceCard'
-import { apiMode } from '@/config/env'
 import { externalLinks } from '@/config/externalLinks'
-import { qk, useQuery } from '@/hooks/useData'
 import { useKoha } from '@/hooks/useKoha'
+import { useQuery } from '@/hooks/useData'
 import { services } from '@/services'
+import { campusLabel } from '@/config/academics'
+import type { LibraryGuide } from '@/types'
+
+/** HU-29: guías publicadas por la Biblioteca (escritas, con enlace o con PDF). Sin guías, la sección no aparece. */
+function Guides() {
+  const query = useQuery({ queryKey: ['guides', 'public'], queryFn: () => services.content.listGuides() })
+  const [open, setOpen] = useState<string | null>(null)
+  const list = query.data ?? []
+  if (!list.length) return null
+  return (
+    <section aria-labelledby="guias" className="mt-10">
+      <h2 id="guias" className="text-2xl font-extrabold">Guías de la biblioteca</h2>
+      <p className="mb-4 mt-1 text-ink-soft">Orientaciones de la Biblioteca para buscar, citar y aprovechar sus servicios.</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {list.map((g: LibraryGuide) => (
+          <Card key={g.id} className="flex items-start gap-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon name={g.file ? 'file-text' : g.link ? 'link' : 'book-open'} /></span>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-extrabold">{g.title}</h3>
+              {g.campus && <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">Sede {campusLabel(g.campus)}</p>}
+              {g.description && <p className="mt-1 text-sm text-ink-soft">{g.description}</p>}
+              {g.body && open === g.id && <p className="mt-3 whitespace-pre-line rounded-xl bg-tint p-3 text-sm">{g.body}</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {g.body && <Button size="sm" variant="soft" icon={open === g.id ? 'chevron-up' : 'chevron-down'} onClick={() => setOpen(open === g.id ? null : g.id)}>{open === g.id ? 'Ocultar guía' : 'Leer guía'}</Button>}
+                {g.file && <Button href={g.file.url} size="sm" variant="outline" icon="download">Descargar PDF</Button>}
+                {g.link && <Button href={g.link} size="sm" variant="outline" iconRight="external-link">Abrir enlace</Button>}
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </section>
+  )
+}
 
 /** HU-02: acceso al OPAC con el estado que informa el backend. */
 function KohaCard() {
@@ -46,22 +77,19 @@ function KohaCard() {
   )
 }
 
-/** Agrupa los recursos por categoría, en el orden en que llegan del backend. */
-function byCategory(list: ResourceResult[]) {
-  const groups = new Map<string, ResourceResult[]>()
-  list.forEach((r) => groups.set(r.category, [...(groups.get(r.category) ?? []), r]))
-  return [...groups]
-}
+/** Accesos a plataformas institucionales, con el mismo formato de las tarjetas del catálogo y el repositorio. */
+const institutionalCards = [
+  { title: 'Universidad Popular del Cesar', icon: 'globe', desc: 'Sitio web oficial de la Universidad: noticias, programas académicos, admisiones y dependencias.', cta: 'Ir al sitio de la Universidad', href: externalLinks.university },
+  { title: 'Vortal académico', icon: 'graduation-cap', desc: 'Consulta tus notas, tu horario y tu matrícula, y realiza tus trámites académicos con tu usuario institucional.', cta: 'Ingresar al Vortal', href: externalLinks.vortal },
+]
 
 export default function ResourcesPage() {
-  const query = useQuery({ queryKey: qk.resources, queryFn: () => services.content.listResources() })
-
   return (
     <>
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Recursos' }]}
         title="Recursos académicos"
-        description="Accede en un solo lugar al catálogo, al repositorio y a las bases de datos y recursos de la Universidad."
+        description="Accede en un solo lugar al catálogo, al repositorio, al sitio de la Universidad y al Vortal académico."
       />
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -77,37 +105,19 @@ export default function ResourcesPage() {
             </div>
           </div>
         </Card>
+        {institutionalCards.map((c) => (
+          <Card key={c.title} className="flex items-start gap-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon name={c.icon} /></span>
+            <div className="flex-1">
+              <h2 className="font-extrabold">{c.title}</h2>
+              <p className="mb-3 text-sm text-ink-soft">{c.desc}</p>
+              <Button href={c.href} size="sm" variant="outline" iconRight="external-link">{c.cta}</Button>
+            </div>
+          </Card>
+        ))}
       </div>
 
-      <section className="mt-8" aria-labelledby="recursos-institucionales">
-        <h2 id="recursos-institucionales" className="mb-1 text-2xl font-extrabold">Bases de datos y recursos institucionales</h2>
-        <p className="text-sm text-ink-soft">Recursos que publica la Biblioteca, agrupados por categoría. Para libros y revistas usa el catálogo Koha.</p>
-
-        {!apiMode && (
-          <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <strong>Recursos de ejemplo.</strong> Estás en el modo de demostración: estos recursos solo ilustran cómo se verá la sección.
-          </p>
-        )}
-
-        <div className="mt-5">
-          <QueryBoundary
-            query={query}
-            isEmpty={(d) => d.length === 0}
-            empty={<EmptyState icon="database" title="No hay recursos académicos disponibles" description="En este momento no hay recursos académicos disponibles. Vuelve a consultar más tarde." />}
-          >
-            {(list) => (
-              <div className="space-y-6">
-                {byCategory(list).map(([category, items]) => (
-                  <div key={category}>
-                    <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-brand-700">{category}</h3>
-                    <div className="space-y-3">{items.map((r) => <ResourceCard key={r.id} resource={r} />)}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </QueryBoundary>
-        </div>
-      </section>
+      <Guides />
     </>
   )
 }

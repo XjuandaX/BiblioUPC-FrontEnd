@@ -8,26 +8,34 @@
  */
 import type {
   ActivityEntry,
-  ActivityItem,
   AppNotification,
   SlotSuggestion,
   Area,
-  AdvisorySlot,
   AdvisoryTopic,
   Appointment,
+  AppointmentApproval,
   AppointmentPayload,
+  AppointmentStatus,
+  AttendanceQr,
+  AttendanceRecord,
   CellState,
   ContentItem,
   ContentStatus,
   EmailTemplate,
+  ExtraPermission,
+  GuideDraft,
+  HomePhoto,
+  HomePhotoDraft,
+  LibraryGuide,
+  ManagedService,
+  ServiceCategoryOption,
   GeneralSettings,
+  Holiday,
+  ProfilePatch,
   RegistrationPayload,
-  RegistrationRequest,
+  RequesterData,
   Reservation,
   ReservationPayload,
-  ManagedResource,
-  ResourceCategory,
-  ResourceResult,
   RequestStatus,
   RepositoryStatus,
   Role,
@@ -42,7 +50,7 @@ import type {
   StatsReport,
   Tablet,
   TabletStatus,
-  TabletAvailability,
+  TabletSlot,
   TabletLoan,
   TabletIncident,
   IncidentTypeCode,
@@ -62,9 +70,12 @@ export interface IAuthService {
   restoreSession(): Promise<User | null>
   signInDemo(role: Role): Promise<User | null>
   signOut(): Promise<void>
-  updateProfile(userId: string, patch: Partial<Pick<User, 'phone' | 'program' | 'faculty' | 'semester' | 'photo'>>): Promise<User>
-  /** Crea la cuenta. Estudiantes: activa de inmediato (`pending: false`); docentes y administrativos: queda pendiente de aprobación. */
-  register(payload: RegistrationPayload): Promise<{ pending: boolean }>
+  /** `photo`: archivo nuevo (JPG, PNG o WEBP de hasta 5 MB) o null para quitarla. */
+  updateProfile(userId: string, patch: ProfilePatch): Promise<User>
+  /** Crea la cuenta con el correo institucional: queda activa de inmediato y sin rol. Después se inicia sesión. */
+  register(payload: RegistrationPayload): Promise<void>
+  /** Registra que el usuario acepta la versión vigente de la política de datos y devuelve el perfil. */
+  acceptPrivacy(): Promise<User>
 }
 
 /** Una página de un listado que pagina y busca en el servidor. */
@@ -86,31 +97,18 @@ export interface IUsersService {
   list(options?: { role?: StaffRole }): Promise<User[]>
   /** HU-07: búsqueda en el servidor por correo, identificación, nombres o apellidos, y filtro por rol. */
   listPage(query: PageQuery & { role?: StaffRole }): Promise<Page<User>>
+  /** Permisos adicionales de una persona (novedades, fotos de Inicio y parámetros). */
+  getExtraPermissions(userId: string): Promise<ExtraPermission[]>
+  /** Reemplaza la lista; solo se dan a quien tiene al menos un rol (si no, 400). */
+  setExtraPermissions(userId: string, permissions: ExtraPermission[]): Promise<ExtraPermission[]>
   /** HU-07: activa o desactiva una cuenta. La cuenta desactivada no puede iniciar sesión. */
   setActive(userId: string, active: boolean): Promise<User>
-  /** Solicitudes de cuenta de docentes y administrativos. */
-  listRegistrationRequests(): Promise<RegistrationRequest[]>
-  /** Aprobar habilita el ingreso con el correo y la contraseña registrados; rechazar exige un motivo. */
-  decideRegistration(id: string, approve: boolean, reason?: string): Promise<void>
   /** Asigna rol y, para facilitadores, las áreas de gestión que puede administrar. */
   setRole(userId: string, role: Role, areas?: Area[]): Promise<User>
 }
 
 export interface IContentService {
   listServices(): Promise<ServiceInfo[]>
-  /** Recursos académicos publicados (HU-03), con su categoría. */
-  listResources(): Promise<ResourceResult[]>
-  /** Gestión de recursos académicos (permiso `portal.manage_resources`). */
-  listResourceCategories(): Promise<ResourceCategory[]>
-  saveResourceCategory(item: Partial<ResourceCategory> & Pick<ResourceCategory, 'name'>): Promise<ResourceCategory>
-  removeResourceCategory(id: string): Promise<void>
-  listManagedResources(): Promise<ManagedResource[]>
-  saveResource(item: Partial<ManagedResource> & Pick<ManagedResource, 'name' | 'categoryId' | 'url'>): Promise<ManagedResource>
-  removeResource(id: string): Promise<void>
-  /** Todas las actividades (próximas y realizadas). */
-  listActivities(): Promise<ActivityItem[]>
-  saveActivity(item: Partial<ActivityItem> & Pick<ActivityItem, 'title'>): Promise<ActivityItem>
-  removeActivity(id: string): Promise<void>
   /** Contenidos administrables (RF04). */
   listContents(): Promise<ContentItem[]>
   /** Solo contenidos publicados (lo que ve el portal público). */
@@ -119,6 +117,27 @@ export interface IContentService {
   saveContent(item: Partial<ContentItem> & Pick<ContentItem, 'title'>): Promise<ContentItem>
   setContentStatus(id: string, status: ContentStatus): Promise<ContentItem>
   removeContent(id: string): Promise<void>
+  /** Servicios del portal (permiso `portal.manage_content`). No se borran: se ocultan o se desactivan. */
+  listManagedServices(): Promise<ManagedService[]>
+  listServiceCategories(): Promise<ServiceCategoryOption[]>
+  /** `originalSlug`: el slug con el que existe hoy (vacío = crear). */
+  saveService(service: ManagedService, originalSlug?: string): Promise<ManagedService>
+  /** Guías publicadas (sin sesión). */
+  listGuides(): Promise<LibraryGuide[]>
+  /** Todas las guías (permiso `portal.manage_content`). */
+  listManagedGuides(): Promise<LibraryGuide[]>
+  saveGuide(guide: GuideDraft): Promise<LibraryGuide>
+  removeGuide(id: string): Promise<void>
+  /** Fotos publicadas del carrusel de Inicio, en orden (sin sesión). */
+  listHomePhotos(): Promise<HomePhoto[]>
+  /** Todas las fotos (permiso `portal.manage_home_photos`). */
+  listManagedHomePhotos(): Promise<HomePhoto[]>
+  saveHomePhoto(photo: HomePhotoDraft): Promise<HomePhoto>
+  removeHomePhoto(id: string): Promise<void>
+  /** Nuevo orden: los ids de arriba a abajo. */
+  reorderHomePhotos(ids: string[]): Promise<void>
+  /** Página informativa publicada (p. ej. `condiciones-tablets`); null mientras siga en borrador (404). */
+  getPage(slug: string): Promise<{ title: string; body: string } | null>
   /** Guía de autoarchivo y URL de depósito del Repositorio Institucional (HU-11). */
   getSelfArchive(): Promise<SelfArchiveInfo>
   getRepositoryStatus(): Promise<RepositoryStatus>
@@ -168,32 +187,62 @@ export interface ITrainingService {
   answerProposal(id: string, accept: boolean): Promise<void>
   /** Personal que puede quedar como responsable de una capacitación. */
   listResponsibles(): Promise<User[]>
+  /** Capacitaciones que pidió el usuario de la sesión (con su calificación). */
+  listMine(): Promise<TrainingRequest[]>
+  /** Quien la pidió la califica (1 a 5) una sola vez, cuando ya está Finalizada (2.1.0). */
+  rate(id: string, data: { rating: number; comment?: string }): Promise<TrainingRequest>
 }
 
+/** Filtros de la bandeja de asesorías de la Biblioteca (`from`/`to`: fecha asignada, o la deseada si está pendiente). */
+export interface AdvisoryInboxQuery extends PageQuery {
+  status?: AppointmentStatus
+  topicId?: string
+  from?: string
+  to?: string
+}
+
+/**
+ * Asesorías (HU-13 a HU-15): el usuario pide una fecha y hora deseadas, la Biblioteca aprueba asignando la fecha
+ * real (o rechaza) y el facilitador registra el resultado. Ya no hay jornadas ni franjas.
+ */
 export interface IAdvisoryService {
   listTopics(onlyActive?: boolean): Promise<AdvisoryTopic[]>
   /** Tabla de gestión: todos los temas, con búsqueda por nombre en el servidor. */
   listTopicsPage(query: PageQuery): Promise<Page<AdvisoryTopic>>
   saveTopic(topic: Partial<AdvisoryTopic> & Pick<AdvisoryTopic, 'name'>): Promise<AdvisoryTopic>
-  /** Franjas de lunes a sábado de la semana que inicia en `weekStart` (yyyy-MM-dd). */
-  getSlots(topicId: string, weekStart: string): Promise<AdvisorySlot[]>
-  /** Estado por día del mes (yyyy-MM): Disponible si queda al menos una franja libre. */
-  getMonth(topicId: string, month: string): Promise<Record<string, CellState>>
-  book(userId: string, payload: AppointmentPayload): Promise<Appointment>
-  /** `agenda: true` = citas que atiende el personal (las del facilitador indicado o, para el administrador, todas). */
-  listAppointments(filter?: { facilitatorId?: string; userId?: string; agenda?: boolean }): Promise<Appointment[]>
-  /** HU-15: citas de la agenda entre dos fechas (ambas incluidas), para el calendario. */
-  listAgenda(from: string, to: string, facilitatorId?: string): Promise<Appointment[]>
-  /** HU-15: el personal cambia la fecha y hora de una cita a otra franja libre del mismo tema y avisa al solicitante. */
-  rescheduleAsStaff(id: string, target: { date: string; time: string }, reason?: string): Promise<Appointment>
-  /** HU-15: el personal rechaza (anula) una cita agendada con un motivo; se avisa al solicitante. */
-  rejectAppointment(id: string, reason: string): Promise<Appointment>
-  recordResult(id: string, result: string): Promise<Appointment>
-  /** El solicitante no se presentó a la cita. */
-  markNoShow(id: string, note?: string): Promise<Appointment>
-  /** Cancelación por el usuario (respeta el tiempo mínimo configurado en Parámetros generales). */
-  cancelAppointment(id: string): Promise<Appointment>
+  /** Crea la solicitud (queda Pendiente hasta que la Biblioteca la apruebe con fecha). */
+  request(payload: AppointmentPayload): Promise<Appointment>
+  /** Solicitudes del usuario de la sesión. */
+  listMine(): Promise<Appointment[]>
+  /** Pendiente: en cualquier momento. Aprobada: hasta el plazo de `cancel-min-hours`. */
+  cancelMine(id: string, reason?: string): Promise<Appointment>
+  /** Cancela la solicitud y crea una nueva Pendiente con la nueva fecha deseada: devuelve la NUEVA. */
   reschedule(id: string, target: { date: string; time: string }): Promise<Appointment>
+  /** Bandeja de la Biblioteca (permiso `advisories.manage_advisories`). */
+  listInbox(query: AdvisoryInboxQuery): Promise<Page<Appointment>>
+  /** Detalle con historial (bandeja). */
+  getManaged(id: string): Promise<Appointment>
+  approve(id: string, approval: AppointmentApproval): Promise<Appointment>
+  reject(id: string, reason: string): Promise<Appointment>
+  /** El personal cancela una solicitud pendiente o aprobada, en cualquier momento (motivo obligatorio). */
+  cancelAsStaff(id: string, reason: string): Promise<Appointment>
+  /** HU-15: asesorías aprobadas o registradas que atiende el usuario de la sesión, entre dos fechas. */
+  listAgenda(from: string, to: string): Promise<Appointment[]>
+  /** Detalle de una cita de la agenda (integrantes, necesidad, calificación). */
+  getAgendaDetail(id: string): Promise<Appointment>
+  /** Desde la hora de inicio; se puede corregir. El facilitador no califica. */
+  record(id: string, data: { attended: boolean; result: string }): Promise<Appointment>
+  /** Quien la pidió la califica (1 a 5) una sola vez, cuando está Completada y asistió. */
+  rate(id: string, data: { rating: number; comment?: string }): Promise<Appointment>
+}
+
+/** Asistencia con QR en asesorías y capacitaciones. `requestId` es el de la solicitud, no el del módulo. */
+export interface IAttendanceService {
+  /** Token que el portal dibuja como QR (facilitador de la asesoría o personal que gestiona el servicio). */
+  getQr(requestId: number): Promise<AttendanceQr>
+  list(requestId: number): Promise<AttendanceRecord[]>
+  /** El asistente registra su asistencia con el contenido del QR. `created: false` = ya estaba registrado. */
+  scan(token: string): Promise<{ record: AttendanceRecord; created: boolean }>
 }
 
 export type ReservationDecision =
@@ -205,6 +254,9 @@ export type ReservationDecision =
 export interface BlockPreview {
   affected: Reservation[]
 }
+
+/** Error del backend al reservar un espacio (`error_code`). */
+export type ReservationErrorCode = 'TOO_SOON' | 'USER_TYPE_NOT_ALLOWED' | 'SCHEDULE_CONFLICT' | 'SPACE_INACTIVE' | 'PAST_DATE' | 'OUT_OF_SCHEDULE'
 
 export interface ISpacesService {
   list(): Promise<Space[]>
@@ -247,9 +299,13 @@ export interface ITabletsService {
   list(): Promise<Tablet[]>
   save(tablet: Partial<Tablet> & Pick<Tablet, 'code'>): Promise<Tablet>
   setStatus(id: string, status: TabletStatus): Promise<Tablet>
-  /** Equipos libres en una franja (HU-22). */
-  availability(date: string, start: string, end: string): Promise<TabletAvailability>
-  requestLoan(userId: string, payload: { date: string; start: string; end: string }): Promise<TabletLoan>
+  /** HU-22: horas de inicio del día (cada 30 min) para un préstamo de `hours` horas, con las tablets libres. */
+  availability(date: string, hours: number): Promise<TabletSlot[]>
+  /**
+   * Reserva un préstamo de `hours` horas. La tablet concreta se asigna al entregarla. Si no hay tablets libres lanza
+   * `NoTabletsAvailable` con los siguientes horarios libres.
+   */
+  requestLoan(userId: string, payload: { date: string; start: string; hours: number; requester?: RequesterData }): Promise<TabletLoan>
   /** Lista los préstamos y, al consultarlos, revisa cuáles están vencidos y avisa (HU-24). */
   listLoans(filter?: { userId?: string }): Promise<TabletLoan[]>
   /** HU-23: bandeja del personal; el servidor pagina, busca (radicado, usuario o código de tablet) y filtra. */
@@ -258,7 +314,8 @@ export interface ITabletsService {
   cancelLoan(id: string, reason?: string): Promise<TabletLoan>
   /** El personal cancela un préstamo reservado (motivo obligatorio). */
   cancelLoanAsStaff(id: string, reason: string): Promise<TabletLoan>
-  registerDelivery(id: string, data: { tabletId: string; accessories: string[]; condition: string; notes?: string; by: string }): Promise<TabletLoan>
+  /** `tabletCode` es el código interno de la tablet que se entrega (del escáner o escrito). */
+  registerDelivery(id: string, data: { tabletCode: string; accessories: string[]; condition: string; notes?: string; by: string }): Promise<TabletLoan>
   registerReturn(id: string, data: { condition: ReturnCondition; accessories: string[]; notes?: string; by: string }): Promise<TabletLoan>
   /** HU-24: novedades de los préstamos (daños, accesorios faltantes, vencimientos…), con filtros del backend. */
   listIncidents(filter?: { type?: IncidentTypeCode; from?: string; to?: string }): Promise<TabletIncident[]>
@@ -266,12 +323,16 @@ export interface ITabletsService {
 
 export interface IStatisticsService {
   getReport(filters: StatsFilters): Promise<StatsReport>
-  exportReport(filters: StatsFilters, format: 'xlsx' | 'csv'): Promise<StatsExport>
+  exportReport(filters: StatsFilters, format: 'xlsx' | 'csv' | 'pdf'): Promise<StatsExport>
 }
 
 export interface ISettingsService {
   get(): Promise<GeneralSettings>
   save(settings: GeneralSettings): Promise<GeneralSettings>
+  /** Festivos registrados entre dos fechas, ambas incluidas (lectura pública). */
+  listHolidays(from: string, to: string): Promise<Holiday[]>
+  /** Registra un festivo (permiso `system_config.manage_parameters`); falla si ya hay uno en esa fecha. */
+  addHoliday(holiday: Omit<Holiday, 'id'>): Promise<Holiday>
   /** Plantillas de los correos automáticos (HU-28). */
   listTemplates(): Promise<EmailTemplate[]>
   /** Búsqueda en el servidor por nombre, asunto, cuerpo, evento o servicio. */
@@ -287,11 +348,22 @@ export interface Services {
   requests: IRequestsService
   training: ITrainingService
   advisory: IAdvisoryService
+  attendance: IAttendanceService
   spaces: ISpacesService
   tablets: ITabletsService
   statistics: IStatisticsService
   settings: ISettingsService
   notifications: INotificationsService
+}
+
+/** No hay tablets libres en la hora pedida (409): trae las siguientes horas con tablets libres. */
+export class NoTabletsAvailable extends Error {
+  constructor(
+    message: string,
+    public nextSlots: import('@/types').TabletNextSlot[],
+  ) {
+    super(message)
+  }
 }
 
 export type { RequestStatus }

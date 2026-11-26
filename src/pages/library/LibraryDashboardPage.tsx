@@ -14,7 +14,7 @@ import { fmtShort, fmtTime, today } from '@/utils/dates'
 import { defaultStatsFilters } from '@/utils/stats'
 
 // Las estadísticas solo las consulta el administrador (permiso statistics.view_reports).
-const statsFilters = defaultStatsFilters('6m')
+const statsFilters = defaultStatsFilters('semestre')
 
 /** Panel de gestión: muestra únicamente las áreas que el usuario puede administrar. */
 export default function LibraryDashboardPage() {
@@ -22,7 +22,12 @@ export default function LibraryDashboardPage() {
   const isAdmin = role === 'administrador'
   const training = useQuery({ queryKey: qk.trainingRequests, queryFn: () => services.training.listRequests(), enabled: canArea('capacitaciones') })
   const reservations = useQuery({ queryKey: qk.reservations(), queryFn: () => services.spaces.listReservations(), enabled: canArea('espacios') })
-  const appointments = useQuery({ queryKey: qk.appointments({}), queryFn: () => services.advisory.listAppointments(), enabled: canArea('asesorias') })
+  // Asesorías: el administrador ve las solicitudes por aprobar; el facilitador, las de hoy en su agenda.
+  const advisoryCount = useQuery({
+    queryKey: ['advisoryInbox', 'dashboard', isAdmin],
+    queryFn: () => (isAdmin ? services.advisory.listInbox({ page: 1, pageSize: 1, status: 'Pendiente' }).then((p) => p.count) : services.advisory.listAgenda(today(), today()).then((l) => l.filter((a) => a.status === 'Aprobada').length)),
+    enabled: canArea('asesorias'),
+  })
   const tablets = useQuery({ queryKey: qk.tablets, queryFn: () => services.tablets.list(), enabled: canArea('tablets') })
   const loans = useQuery({ queryKey: qk.loans(), queryFn: () => services.tablets.listLoans(), enabled: canArea('tablets'), refetchInterval: 15000 })
   const stats = useQuery({ queryKey: qk.stats(statsFilters), queryFn: () => services.statistics.getReport(statsFilters), enabled: isAdmin })
@@ -30,10 +35,9 @@ export default function LibraryDashboardPage() {
   const overdueLoans = loans.data?.filter((l) => l.status === 'Vencida').length ?? 0
   const pendingTraining = training.data?.filter((r) => r.status === 'Pendiente') ?? []
   const pendingRes = reservations.data?.filter((r) => r.status === 'Pendiente') ?? []
-  const todayAppts = appointments.data?.filter((a) => a.date === today() && a.status === 'Agendada').length ?? 0
   const available = tablets.data?.filter((t) => t.status === 'Disponible').length ?? 0
 
-  const areas = (['asesorias', 'capacitaciones', 'actividades', 'espacios', 'tablets'] as const).filter((a) => canArea(a))
+  const areas = (['asesorias', 'capacitaciones', 'espacios', 'tablets'] as const).filter((a) => canArea(a))
   if (areas.length === 0) {
     return (
       <>
@@ -55,10 +59,10 @@ export default function LibraryDashboardPage() {
       )}
 
       <div className={isAdmin ? 'grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]' : 'grid gap-6 xl:grid-cols-[1.5fr_1fr]'}>
-        <div className={isAdmin ? 'grid auto-rows-fr gap-4 sm:grid-cols-2' : 'grid content-start gap-4 sm:grid-cols-2 xl:col-span-2'}>
+        <div className={isAdmin ? 'grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2' : 'grid content-start grid-cols-2 gap-3 sm:gap-4 xl:col-span-2 [&>*:last-child:nth-child(odd)]:col-span-2'}>
           {canArea('capacitaciones') && <DashboardCard label="Capacitaciones por revisar" value={pendingTraining.length} icon="graduation-cap" tone="violet" />}
           {canArea('espacios') && <DashboardCard label="Reservas por aprobar" value={pendingRes.length} icon="door-open" tone="lime" />}
-          {canArea('asesorias') && <DashboardCard label="Asesorías de hoy" value={todayAppts} icon="headset" tone="cyan" />}
+          {canArea('asesorias') && <DashboardCard label={isAdmin ? 'Asesorías por aprobar' : 'Asesorías de hoy'} value={advisoryCount.data ?? 0} icon="headset" tone="cyan" />}
           {canArea('tablets') && <DashboardCard label="Tablets disponibles" value={available} icon="tablet" tone="orange" />}
         </div>
         <Card>
@@ -84,9 +88,9 @@ export default function LibraryDashboardPage() {
         <Card className="border-brand-100 bg-brand-50/70">
           <CardHeading title="Accesos rápidos" />
           <div className={isAdmin ? 'grid grid-cols-2 gap-2 lg:grid-cols-4 [&>a]:min-h-10 [&>a]:h-auto! [&>a]:px-2! [&>a]:py-2 [&>a]:text-center [&>a]:whitespace-normal! [&>a>svg]:shrink-0' : 'space-y-2'}>
+            {isAdmin && <Button to="/admin/asesorias" variant="soft" icon="headset" full>Solicitudes de asesoría</Button>}
             {canArea('asesorias') && <Button to="/facilitador/agenda" variant="soft" icon="calendar-days" full>Agenda de asesorías</Button>}
             {canArea('capacitaciones') && <Button to="/biblioteca/capacitaciones" variant="soft" icon="graduation-cap" full>Solicitudes de capacitación</Button>}
-            {canArea('actividades') && <Button to="/biblioteca/actividades" variant="soft" icon="calendar" full>Gestionar actividades</Button>}
             {canArea('espacios') && <Button to="/biblioteca/reservas" variant="soft" icon="door-open" full>Gestionar reservas</Button>}
             {canArea('espacios') && <Button to="/biblioteca/bloqueos" variant="soft" icon="ban" full>Bloquear un espacio</Button>}
             {canManageSpaceCatalog(user) && <Button to="/admin/espacios" variant="soft" icon="building" full>Catálogo de espacios</Button>}

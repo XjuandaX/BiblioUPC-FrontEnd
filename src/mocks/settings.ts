@@ -23,9 +23,11 @@ export const mockSettings: GeneralSettings = {
     { day: 6, closed: false, open: '08:00', close: '12:00' },
     { day: 0, closed: true, open: '08:00', close: '12:00' },
   ],
-  minHoursToRequest: 24,
+  minNoticeDays: 3,
   repositoryUrl: 'http://repositorio.unicesar.edu.co/home',
-  minHoursToCancel: 2,
+  minHoursToCancel: 24,
+  email: { senderName: 'Biblioteca UPC', replyTo: '', signature: 'Biblioteca · Universidad Popular del Cesar' },
+  limits: { advisoryDurationMinutes: 60, advisoryMaxGroup: 5, tabletLoanHours: 3, tabletMaxLoanHours: 4, tabletMaxDaysAhead: 7, tabletPickupMinutes: 60, attendanceQrHours: 4 },
 }
 
 /** Plantillas de correo de EJEMPLO (solo modo mock). En modo API salen de `/notifications/templates/`. */

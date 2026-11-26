@@ -1,7 +1,7 @@
 import { ConfirmationRequired, type ITrainingService, type TrainingDecision } from '../contracts'
 import type { Modality, TrainingLine, TrainingRequest } from '@/types'
 import { ApiError, http } from './http'
-import { hhmm, MODALITY_FROM_BACKEND, numId, requestStatus, toHistory, type BackendHistoryEntry } from './shared'
+import { hhmm, MODALITY_FROM_BACKEND, numId, requestStatus, toHistory, type BackendHistoryEntry, requesterBody } from './shared'
 
 interface BackendLine {
   id: number
@@ -15,6 +15,9 @@ interface BackendTrainingRequest {
   status: string
   status_display: string
   training_line: { id: number; name: string }
+  quality_rating?: number | null
+  quality_comment?: string
+  notes?: string
   modality: string
   desired_date: string
   desired_time: string
@@ -70,6 +73,9 @@ const toRequest = (r: BackendTrainingRequest | BackendManagedRequest): TrainingR
     actualParticipants: managed?.actual_participants ?? undefined,
     createdAt: r.created_at,
     history,
+    qualityRating: r.quality_rating ?? null,
+    qualityComment: r.quality_comment || undefined,
+    notes: r.notes || undefined,
   }
 }
 
@@ -128,8 +134,21 @@ export const trainingService: ITrainingService = {
       objective: payload.objective,
       group_or_subject: payload.group,
       estimated_participants: payload.participants,
+      notes: payload.notes?.trim() ?? '',
+      ...requesterBody(payload.requester),
+      // Obligatorio desde 2.1.0: sin él, 400.
+      accept_terms: true,
     })
     return toRequest(created)
+  },
+
+  async listMine() {
+    return (await http.all<BackendTrainingRequest>('/trainings/requests/')).map(toRequest)
+  },
+
+  async rate(id, data) {
+    const comment = data.comment?.trim()
+    return toRequest(await http.post<BackendTrainingRequest>(`/trainings/requests/${numId(id)}/rate/`, { quality_rating: data.rating, ...(comment ? { comment } : {}) }))
   },
 
   /** HU-12: bandeja del personal. */

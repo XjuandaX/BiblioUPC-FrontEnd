@@ -49,7 +49,8 @@ export default function LoansAdminPage() {
   const [dialog, setDialog] = useState<Dialog>(null)
 
   // Entrega
-  const [tabletId, setTabletId] = useState('')
+  /** Código interno de la tablet que se entrega (del escáner de código de barras o escrito). */
+  const [tabletCode, setTabletCode] = useState('')
   const [accessories, setAccessories] = useState<string[]>([])
   const [condition, setCondition] = useState('Buen estado')
   const [notes, setNotes] = useState('')
@@ -69,7 +70,7 @@ export default function LoansAdminPage() {
   const tablets = useQuery({ queryKey: qk.tablets, queryFn: () => services.tablets.list() })
 
   const done = { invalidate: ['loans', 'tablets', 'requests'], onSuccess: () => setDialog(null) }
-  const deliver = useAction((l: TabletLoan) => services.tablets.registerDelivery(l.id, { tabletId, accessories, condition, notes, by }), { ...done, success: 'Entrega registrada.' })
+  const deliver = useAction((l: TabletLoan) => services.tablets.registerDelivery(l.id, { tabletCode, accessories, condition, notes, by }), { ...done, success: 'Entrega registrada.' })
   const giveBack = useAction((l: TabletLoan) => services.tablets.registerReturn(l.id, { condition: returnCondition, accessories: returned, notes, by }), { ...done, success: 'Devolución registrada.' })
   const [toCancel, setToCancel] = useState<TabletLoan | null>(null)
   const cancel = useAction((v: { loan: TabletLoan; reason: string }) => services.tablets.cancelLoanAsStaff(v.loan.id, v.reason), {
@@ -79,15 +80,15 @@ export default function LoansAdminPage() {
   })
 
   const freeTablets = tablets.data?.filter((t) => t.status === 'Disponible') ?? []
-  const selectedTablet = tablets.data?.find((t) => t.id === tabletId)
+  const selectedTablet = tablets.data?.find((t) => t.code.toLowerCase() === tabletCode.trim().toLowerCase())
 
   const openDialog = (type: 'entrega' | 'devolucion' | 'detalle', loan: TabletLoan) => {
     if (type === 'detalle') return setDialog({ type, loan })
     setNotes('')
     if (type === 'entrega') {
-      const first = freeTablets[0]
-      setTabletId(first?.id ?? '')
-      setAccessories(first?.accessories ?? [])
+      // La tablet concreta se elige al entregar: se escanea su código.
+      setTabletCode('')
+      setAccessories([])
       setCondition('Buen estado')
     } else {
       setReturnCondition('Buen estado')
@@ -95,9 +96,9 @@ export default function LoansAdminPage() {
     }
     setDialog({ type, loan })
   }
-  const pickTablet = (id: string) => {
-    setTabletId(id)
-    setAccessories(tablets.data?.find((t) => t.id === id)?.accessories ?? [])
+  const pickTablet = (code: string) => {
+    setTabletCode(code)
+    setAccessories(tablets.data?.find((t) => t.code.toLowerCase() === code.trim().toLowerCase())?.accessories ?? [])
   }
 
   const actions = (l: TabletLoan) => (
@@ -129,7 +130,7 @@ export default function LoansAdminPage() {
         </button>
       )}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <DashboardCard label="Por entregar" value={count('entregar') ?? '—'} icon="clock" tone="cyan" />
         <DashboardCard label="En préstamo" value={count('prestadas') ?? '—'} icon="tablet" tone="violet" />
         <DashboardCard label="Vencidos" value={overdue} icon="alert-triangle" tone="orange" />
@@ -160,7 +161,7 @@ export default function LoansAdminPage() {
                 columns={[
                   { header: 'Usuario', cell: (l) => <><p className="font-semibold">{l.userName}</p><p className="font-mono text-xs text-ink-soft">#{l.id}</p></> },
                   { header: 'Franja', cell: (l) => `${fmtShort(l.date)} · ${fmtTime(l.start)} – ${fmtTime(l.end)}` },
-                  { header: 'Equipo', cell: (l) => l.tabletCode ?? <span className="text-ink-soft">Sin asignar</span> },
+                  { header: 'Equipo', cell: (l) => l.tabletCode ?? <span className="text-ink-soft">Se asigna al entregarla</span> },
                   {
                     header: tab === 'vencidos' || tab === 'historial' ? 'Detalle' : 'Estado',
                     cell: (l) =>
@@ -204,7 +205,7 @@ export default function LoansAdminPage() {
                 ['Usuario', dialog.loan.userName],
                 ['Devolución hasta', `${fmtShort(dialog.loan.date)}, ${fmtTime(dialog.loan.end)}`],
                 ['Solicitado', fmtDateTime(dialog.loan.createdAt)],
-                ['Equipo', dialog.loan.tabletCode ?? 'Sin asignar'],
+                ['Equipo', dialog.loan.tabletCode ?? 'Se asigna al entregarla'],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>
               ))}
@@ -236,14 +237,17 @@ export default function LoansAdminPage() {
         title="Registrar entrega"
         description={dialog ? `${dialog.loan.userName} · #${dialog.loan.id} · devuelve antes de las ${fmtTime(dialog.loan.end)}` : undefined}
         onClose={() => setDialog(null)}
-        footer={<><Button variant="ghost" onClick={() => setDialog(null)}>Volver</Button><Button icon="check" disabled={!tabletId} loading={deliver.isPending} onClick={() => dialog && deliver.mutate(dialog.loan)}>Confirmar entrega</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setDialog(null)}>Volver</Button><Button icon="check" disabled={!tabletCode.trim()} loading={deliver.isPending} onClick={() => dialog && deliver.mutate(dialog.loan)}>Confirmar entrega</Button></>}
       >
-        {freeTablets.length === 0 ? (
-          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">No hay tablets disponibles en el inventario en este momento.</p>
-        ) : (
-          <div className="grid gap-4">
-            <FormField label="Tablet que se entrega" required>
-              {(p) => <Select {...p} value={tabletId} onChange={(e) => pickTablet(e.target.value)}>{freeTablets.map((t) => <option key={t.id} value={t.id}>{t.code} · {t.model}</option>)}</Select>}
+        <div className="grid gap-4">
+            {freeTablets.length === 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">El inventario no muestra tablets disponibles en este momento. Si tienes una en la mano, escanea su código: el sistema confirma si se puede entregar.</p>}
+            <FormField label="Código de la tablet que se entrega" required hint={selectedTablet ? `${selectedTablet.model} · ${selectedTablet.status}` : 'Escanea el código de barras o escríbelo (p. ej. TAB-01).'}>
+              {(p) => (
+                <>
+                  <Input {...p} autoFocus list="free-tablets" value={tabletCode} onChange={(e) => pickTablet(e.target.value)} placeholder="TAB-01" autoComplete="off" />
+                  <datalist id="free-tablets">{freeTablets.map((t) => <option key={t.id} value={t.code}>{t.model}</option>)}</datalist>
+                </>
+              )}
             </FormField>
             <fieldset>
               <legend className="mb-1.5 text-sm font-semibold">Accesorios entregados</legend>
@@ -257,8 +261,7 @@ export default function LoansAdminPage() {
               {(p) => <Select {...p} value={condition} onChange={(e) => setCondition(e.target.value)}><option>Buen estado</option><option>Con detalles menores</option></Select>}
             </FormField>
             <FormField label="Observaciones (opcional)">{(p) => <Textarea {...p} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}</FormField>
-          </div>
-        )}
+        </div>
       </Modal>
 
       {/* Devolución */}

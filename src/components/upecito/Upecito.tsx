@@ -19,11 +19,14 @@ const IMAGE_BY_EXPRESSION: Record<UpecitoExpression, string> = {
  */
 export function Upecito({ expression = 'feliz', pose: _pose = 'abajo', label, className }: { expression?: UpecitoExpression; pose?: UpecitoPose; label?: string; className?: string }) {
   const src = IMAGE_BY_EXPRESSION[expression]
+  // `cn` solo concatena: si quien lo usa fija un ancho (w-20, sm:w-28…), el `w-full` por defecto no debe ganarle,
+  // o la imagen ocupa toda la fila y aplasta el globo de texto en móvil.
+  const hasWidth = /(^|\s)([\w-]+:)*w-/.test(className ?? '')
   return (
     <img
       src={src}
       alt={label ?? ''}
-      className={cn('block h-auto w-full object-contain', className)}
+      className={cn('block h-auto max-w-full object-contain', !hasWidth && 'w-full', className)}
       role={label ? 'img' : 'presentation'}
       aria-hidden={label ? undefined : true}
       draggable={false}

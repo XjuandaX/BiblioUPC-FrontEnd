@@ -49,9 +49,12 @@ function assertFree(space: Space, date: string, start: string, end: string, igno
   }
   if (isBlocked(space.id, date, start, end)) throw new Error('El espacio está bloqueado en ese horario.')
   if (activeReservations(space.id, date, ignoreId).some((r) => overlaps(r.start, r.end, start, end))) {
-    throw new Error('El horario ya no está disponible. Elige otra franja.')
+    throw coded('El horario ya no está disponible. Elige otra franja.', 'SCHEDULE_CONFLICT')
   }
 }
+
+/** Error con el `error_code` del backend (las páginas lo leen con `errorCodeOf`). */
+const coded = (message: string, code: string) => Object.assign(new Error(message), { code })
 
 export const spacesService: ISpacesService = {
   async list() {
@@ -136,8 +139,14 @@ export const spacesService: ISpacesService = {
     const space = getSpace(payload.spaceId)
     const requester = db.users.find((u) => u.id === (payload.onBehalfOf ?? requesterId))
     if (!requester) throw new Error('Solicitante no encontrado')
-    if (payload.attendees < 1 || payload.attendees > space.capacity) {
-      throw new Error(`El número de asistentes debe estar entre 1 y ${space.capacity}.`)
+    // Solo docentes y administrativos reservan; el personal que reserva a nombre de otro no exige la anticipación.
+    if (requester.userType === 'Estudiante') throw coded('Los espacios los reservan docentes y administrativos, no estudiantes.', 'USER_TYPE_NOT_ALLOWED')
+    if (!payload.onBehalfOf && payload.date >= today() && payload.date < addDaysISO(today(), db.settings.minNoticeDays)) {
+      throw coded(`La reserva se pide con al menos ${db.settings.minNoticeDays} días de anticipación.`, 'TOO_SOON')
+    }
+    // La capacidad ya no limita: los asistentes son solo informativos.
+    if (payload.attendees < 1) {
+      throw new Error('Indica al menos 1 asistente.')
     }
     assertFree(space, payload.date, payload.start, payload.end)
     const now = new Date().toISOString()
@@ -153,7 +162,8 @@ export const spacesService: ISpacesService = {
       end: payload.end,
       purpose: payload.purpose,
       attendees: payload.attendees,
-      status: byStaff ? 'Aprobada' : 'Pendiente',
+      // Toda reserva queda Pendiente: la aprueba el gestor de espacios.
+      status: 'Pendiente',
       history: [{ at: now, by: byStaff ? 'Personal de Biblioteca' : requester.name, action: byStaff ? 'Reserva creada por el personal' : 'Solicitud creada' }],
     }
     db.reservations.unshift(res)
@@ -168,7 +178,7 @@ export const spacesService: ISpacesService = {
       scheduledFor: res.date,
       detail: `${res.purpose} · ${res.attendees} personas`,
     })
-    notify(requester.id, byStaff ? 'aprobada' : 'creada', { servicio: space.name, fecha: when(res) }, '/mi-espacio/reservas')
+    notify(requester.id, 'creada', { servicio: space.name, fecha: when(res) }, '/mi-espacio/reservas')
     return clone(res)
   },
   async cancelOwn(id, reason) {

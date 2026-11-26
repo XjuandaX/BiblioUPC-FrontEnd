@@ -2,16 +2,16 @@ import type { Space } from '@/types'
 import { cn } from '@/utils/misc'
 import { Icon } from '@/components/ui/Icon'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { SafeImage } from '@/components/ui/SafeImage'
 
-/** Foto del espacio; mientras no haya fotografía real muestra un marcador. */
+/** Foto del espacio; sin fotografía (o si no carga) muestra un marcador. */
 export function SpacePhoto({ space, className }: { space: Pick<Space, 'photo' | 'name'>; className?: string }) {
-  return space.photo ? (
-    <img src={space.photo} alt={space.name} className={cn('object-cover', className)} />
-  ) : (
+  const placeholder = (
     <div className={cn('grid place-items-center bg-gradient-to-br from-brand-100 to-lime-soft text-brand-700', className)} role="img" aria-label={`Sin fotografía: ${space.name}`}>
       <Icon name="door-open" size={32} />
     </div>
   )
+  return <SafeImage src={space.photo || undefined} alt={space.name} className={cn('object-cover', className)} fallback={placeholder} />
 }
 
 interface Props {

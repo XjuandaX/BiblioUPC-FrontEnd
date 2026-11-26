@@ -3,29 +3,25 @@ import type { User } from '@/types'
 import { ApiError, http, tokenStore } from './http'
 import { db } from '../mock/db'
 import { toUser, type BackendUser } from './roleMapping'
+import { sessionAccess, type Access } from './session'
 import { normalizePhone } from '@/utils/validation'
 
-interface Access {
-  roles: string[]
-  permissions: string[]
-  is_superuser: boolean
-}
-
-const photoKey = (id: string) => `biblioteca.photo.${id}`
-const readPhoto = (id: string) => {
+/** Las fotos que antes se guardaban en este navegador ya no se usan: el backend guarda la foto (2.1.0). */
+const forgetLocalPhotos = () => {
   try {
-    return localStorage.getItem(photoKey(id)) ?? undefined
+    Object.keys(localStorage).filter((k) => k.startsWith('biblioteca.photo.')).forEach((k) => localStorage.removeItem(k))
   } catch {
-    return undefined
+    /* sin almacenamiento: nada que limpiar */
   }
 }
+forgetLocalPhotos()
 
-/** Perfil + roles del usuario autenticado. */
-async function fetchUser(): Promise<User> {
-  const [profile, access] = await Promise.all([http.get<BackendUser>('/me/'), http.get<Access>('/me/access/')])
-  const user = toUser(profile, access.roles, access.is_superuser, access.permissions)
-  // La API aún no guarda foto de perfil: se conserva en este navegador.
-  const full = { ...user, photo: readPhoto(user.id) }
+/** Perfil + roles del usuario autenticado. `profile` evita volver a pedir `/me/` cuando ya se tiene. */
+async function fetchUser(profile?: BackendUser): Promise<User> {
+  const accessRequest = http.get<Access>('/me/access/')
+  sessionAccess.track(accessRequest)
+  const [me, access] = await Promise.all([profile ?? http.get<BackendUser>('/me/'), accessRequest])
+  const full = toUser(me, access.roles, access.is_superuser, access.permissions)
   // Los módulos que aún usan datos de ejemplo (espacios, asesorías…) necesitan conocer al usuario de la sesión.
   const i = db.users.findIndex((u) => u.id === full.id)
   if (i >= 0) db.users[i] = full
@@ -51,6 +47,7 @@ export const authService: IAuthService = {
       return await fetchUser()
     } catch {
       tokenStore.clear()
+      sessionAccess.clear()
       return null
     }
   },
@@ -62,57 +59,62 @@ export const authService: IAuthService = {
 
   async signOut() {
     tokenStore.clear()
+    sessionAccess.clear()
   },
 
-  async updateProfile(userId, patch) {
-    // El backend solo permite editar teléfono, programa, dependencia (aquí, la facultad) y semestre;
-    // nombre, correo y tipo de usuario son institucionales.
+  async updateProfile(_userId, patch) {
+    // Solo los campos complementarios: nombre, correo y tipo de usuario son institucionales.
     const body: Record<string, string> = {}
     // Solo los 10 dígitos: el backend rechaza los paréntesis que el formulario sí admite.
     if (patch.phone !== undefined) body.phone = normalizePhone(patch.phone)
     if (patch.program !== undefined) body.program = patch.program
-    if (patch.faculty !== undefined) body.department = patch.faculty
+    // La facultad va en `faculty` (2.1.0) y en `department`, que es la que usan las estadísticas.
+    if (patch.faculty !== undefined) body.department = body.faculty = patch.faculty
     if (patch.semester !== undefined) body.semester = patch.semester
-    if (Object.keys(body).length) await http.patch('/me/', body)
-    if ('photo' in patch) {
-      try {
-        patch.photo ? localStorage.setItem(photoKey(userId), patch.photo) : localStorage.removeItem(photoKey(userId))
-      } catch {
-        /* sin almacenamiento: la foto no se conserva */
-      }
+    if (patch.campus !== undefined) body.campus = patch.campus
+    if (patch.position !== undefined) body.position = patch.position
+    let profile: BackendUser | undefined
+    if (patch.photo !== undefined) {
+      // La foto va en multipart; `photo` vacío la quita.
+      const form = new FormData()
+      Object.entries(body).forEach(([k, v]) => form.append(k, v))
+      form.append('photo', patch.photo ?? '')
+      profile = await http.patch<BackendUser>('/me/', form)
+    } else if (Object.keys(body).length) {
+      profile = await http.patch<BackendUser>('/me/', body)
     }
-    return fetchUser()
+    return fetchUser(profile)
   },
 
   /**
-   * Registro de cuentas. El backend aún no tiene este endpoint: la propuesta (ver el documento de correcciones)
-   * es `POST /auth/register/` en multipart (por el carné), que deja toda cuenta pendiente hasta que el
-   * administrador la acepte.
+   * Registro de la comunidad (`POST /register/`, sin sesión). Solo se acepta el dominio @unicesar.edu.co; la cuenta
+   * queda activa y sin rol, y se registra la aceptación de la política de datos. Después se inicia sesión.
    */
   async register(p) {
-    const form = new FormData()
-    const fields: Record<string, string> = {
-      first_name: p.firstName.trim(),
-      last_name: p.lastName.trim(),
-      email: p.email.trim().toLowerCase(),
-      password: p.password,
-      user_type: USER_TYPE_TO_BACKEND[p.userType],
-      phone: p.phone.trim(),
-      terms_accepted: String(p.termsAccepted),
-      ...(p.userType === 'Estudiante' ? { department: p.faculty ?? '', program: p.program ?? '', semester: p.semester ?? '' } : {}),
-    }
-    Object.entries(fields).forEach(([k, v]) => form.append(k, v))
-    if (p.studentCard) {
-      const blob = await (await fetch(p.studentCard)).blob()
-      form.append('student_card', blob, `carne.${blob.type.split('/')[1] || 'jpg'}`)
-    }
-    try {
-      const res = await http.post<{ status?: string }>('/auth/register/', form, { auth: false })
-      return { pending: res.status ? res.status !== 'ACTIVE' : true }
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 404 || e.status === 405)) throw notAvailable('El registro de cuentas')
-      throw e
-    }
+    const student = p.userType === 'Estudiante'
+    await http.post(
+      '/register/',
+      {
+        email: p.email.trim().toLowerCase(),
+        password: p.password,
+        institutional_id: p.institutionalId.trim(),
+        first_name: p.firstName.trim(),
+        last_name: p.lastName.trim(),
+        user_type: USER_TYPE_TO_BACKEND[p.userType],
+        phone: normalizePhone(p.phone),
+        department: p.faculty ?? '',
+        faculty: p.faculty ?? '',
+        ...(p.campus ? { campus: p.campus } : {}),
+        ...(student ? { program: p.program ?? '', semester: p.semester ?? '' } : {}),
+        accept_privacy: p.privacyAccepted,
+      },
+      { auth: false },
+    )
+  },
+
+  /** Cuentas anteriores al registro o cambio de versión de la política (`privacy_acceptance_required`). */
+  async acceptPrivacy() {
+    return fetchUser(await http.post<BackendUser>('/me/privacy-acceptance/'))
   },
 }
 

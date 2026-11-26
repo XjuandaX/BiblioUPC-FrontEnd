@@ -1,7 +1,7 @@
-import type { ITabletsService } from '../contracts'
-import type { TabletIncident, TabletLoan } from '@/types'
-import { isOfficeSlot } from '@/config/schedule'
-import { fmtTime, overlaps, today } from '@/utils/dates'
+import { NoTabletsAvailable, type ITabletsService } from '../contracts'
+import type { TabletIncident, TabletLoan, TabletNextSlot, TabletSlot } from '@/types'
+import { isOfficeSlot, officeBlocks } from '@/config/schedule'
+import { addDaysISO, fmtTime, minutesToTime, overlaps, timeToMinutes, today } from '@/utils/dates'
 import { clone, delay, nextId } from '@/utils/misc'
 import { parseISO } from 'date-fns'
 import { db, pushRequest, syncRequest } from './db'
@@ -17,6 +17,21 @@ function availabilityOf(date: string, start: string, end: string, ignoreId?: str
   const booked = db.loans.filter((l) => HOLDING.includes(l.status) && l.date === date && l.id !== ignoreId && overlaps(l.start, l.end, start, end)).length
   const total = operational()
   return { total, available: Math.max(0, total - booked) }
+}
+
+/** Horas de inicio cada 30 minutos de un préstamo de `hours` horas que termina antes del cierre (como el backend). */
+function daySlots(date: string, hours: number): TabletSlot[] {
+  const now = new Date()
+  const out: TabletSlot[] = []
+  for (const [open, close] of officeBlocks(parseISO(date).getDay())) {
+    for (let m = timeToMinutes(open); m + hours * 60 <= timeToMinutes(close); m += 30) {
+      const start = minutesToTime(m)
+      const end = minutesToTime(m + hours * 60)
+      if (new Date(`${date}T${start}`) < now) continue
+      out.push({ start, end, available: availabilityOf(date, start, end).available })
+    }
+  }
+  return out
 }
 
 const getLoan = (id: string) => {
@@ -73,23 +88,32 @@ export const tabletsService: ITabletsService = {
     return clone(t)
   },
 
-  async availability(date, start, end) {
+  async availability(date, hours) {
     await delay(150)
-    return availabilityOf(date, start, end)
+    return daySlots(date, hours)
   },
 
-  async requestLoan(userId, payload) {
+  async requestLoan(userId, { date, start, hours }) {
     await delay(600)
     const user = db.users.find((u) => u.id === userId)
     if (!user) throw new Error('Usuario no encontrado')
-    if (payload.date < today()) throw new Error('No se pueden reservar fechas pasadas.')
-    if (payload.end <= payload.start) throw new Error('La hora final debe ser posterior a la inicial.')
-    if (!isOfficeSlot(parseISO(payload.date).getDay(), payload.start, payload.end)) throw new Error('El horario debe estar dentro del horario de atención de la Biblioteca.')
-    if (db.loans.some((l) => l.userId === userId && l.date === payload.date && HOLDING.includes(l.status))) throw new Error('Ya tienes un préstamo de tablet para ese día.')
-    if (availabilityOf(payload.date, payload.start, payload.end).available < 1) throw new Error('Ya no quedan tablets disponibles en esa franja. Elige otra.')
+    const { tabletMaxLoanHours, tabletMaxDaysAhead } = db.settings.limits
+    const end = minutesToTime(timeToMinutes(start) + hours * 60)
+    if (new Date(`${date}T${start}`) < new Date()) throw new Error('Esa hora ya pasó. Elige otra.')
+    if (date > addDaysISO(today(), tabletMaxDaysAhead)) throw new Error(`Una tablet se pide con máximo ${tabletMaxDaysAhead} días de anticipación.`)
+    if (hours > tabletMaxLoanHours) throw new Error(`Un préstamo dura máximo ${tabletMaxLoanHours} horas.`)
+    if (!isOfficeSlot(parseISO(date).getDay(), start, end)) throw new Error('El préstamo debe quedar dentro del horario de atención de la Biblioteca.')
+    if (db.loans.some((l) => l.userId === userId && l.date === date && HOLDING.includes(l.status))) throw new Error('Ya tienes un préstamo de tablet para ese día.')
+    if (availabilityOf(date, start, end).available < 1) {
+      const next: TabletNextSlot[] = []
+      for (let d = date; d <= addDaysISO(today(), tabletMaxDaysAhead) && next.length < 3; d = addDaysISO(d, 1)) {
+        for (const s of daySlots(d, hours)) if (s.available && (d > date || s.start > start) && next.length < 3) next.push({ date: d, ...s })
+      }
+      throw new NoTabletsAvailable('No hay tablets disponibles a esa hora.', next)
+    }
 
     const now = new Date().toISOString()
-    const loan: TabletLoan = { id: nextId('TB'), userId, userName: user.name, ...payload, status: 'Reservada', createdAt: now }
+    const loan: TabletLoan = { id: nextId('TB'), userId, userName: user.name, date, start, end, status: 'Reservada', createdAt: now }
     db.loans.unshift(loan)
     pushRequest({ id: loan.id, userId, kind: 'tablet', title: 'Préstamo de tablet', status: 'Aprobada', createdAt: now, updatedAt: now, scheduledFor: loan.date, detail: `${fmtTime(loan.start)} – ${fmtTime(loan.end)}` })
     notify(userId, 'creada', { servicio: 'Préstamo de tablet', fecha: `${loan.date}, ${fmtTime(loan.start)}` })
@@ -139,8 +163,8 @@ export const tabletsService: ITabletsService = {
     await delay(500)
     const loan = getLoan(id)
     if (loan.status !== 'Reservada') throw new Error('Este préstamo ya no está pendiente de entrega.')
-    const tablet = db.tablets.find((t) => t.id === data.tabletId)
-    if (!tablet) throw new Error('Selecciona la tablet que se entrega.')
+    const tablet = db.tablets.find((t) => t.code.toLowerCase() === data.tabletCode.trim().toLowerCase())
+    if (!tablet) throw new Error('Tablet: no existe una tablet con ese código.')
     if (tablet.status !== 'Disponible') throw new Error(`La tablet ${tablet.code} no está disponible (${tablet.status}).`)
     tablet.status = 'Prestada'
     loan.status = 'Entregada'

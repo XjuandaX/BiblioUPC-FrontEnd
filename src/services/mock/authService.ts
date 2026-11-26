@@ -2,7 +2,7 @@ import type { IAuthService } from '../contracts'
 import { demoUserByRole } from '@/mocks/users'
 import type { RegistrationPayload, User } from '@/types'
 import { clone, delay, nextId } from '@/utils/misc'
-import { db } from './db'
+import { db, sessionUserId } from './db'
 
 export const authService: IAuthService = {
   async signIn(email, password) {
@@ -11,9 +11,6 @@ export const authService: IAuthService = {
     if (!mail.endsWith('@unicesar.edu.co')) throw new Error('Usa tu correo institucional (@unicesar.edu.co).')
     // Maqueta: cualquier contraseña no vacía es válida para un usuario existente.
     const user = db.users.find((u) => u.email === mail)
-    const request = db.registrationRequests.find((r) => r.email === mail && r.status !== 'Aprobada')
-    if (!user && request?.status === 'Pendiente') throw new Error('Tu solicitud de cuenta está pendiente: espera a que el administrador la acepte.')
-    if (!user && request?.status === 'Rechazada') throw new Error(`Tu solicitud de cuenta fue rechazada${request.reason ? `: ${request.reason}` : '.'}`)
     if (!user || !password) throw new Error('Correo o contraseña incorrectos.')
     if (!user.active) throw new Error('Tu cuenta está inactiva. Comunícate con la Biblioteca.')
     return clone(user)
@@ -43,24 +40,30 @@ export const authService: IAuthService = {
     await delay()
     const user = db.users.find((u) => u.id === userId)
     if (!user) throw new Error('Usuario no encontrado')
-    Object.assign(user, patch)
+    const { photo, campus, ...rest } = patch
+    Object.assign(user, rest)
+    if (campus !== undefined) user.campus = campus || undefined
+    // La demostración no tiene servidor de archivos: la foto se guarda como data URL en memoria.
+    if (photo !== undefined) user.photo = photo ? await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(photo) }) : undefined
     return clone(user)
   },
   async register(payload) {
     await delay(700)
     const email = payload.email.trim().toLowerCase()
-    if (db.users.some((u) => u.email === email) || db.registrationRequests.some((r) => r.email === email && r.status === 'Pendiente')) {
-      throw new Error('Ya existe una cuenta o una solicitud con este correo institucional.')
-    }
-    if (!payload.termsAccepted) throw new Error('Debes aceptar el reglamento para registrarte.')
-    if (payload.userType === 'Estudiante' && !payload.studentCard) throw new Error('Adjunta la imagen de tu carné estudiantil.')
-    const name = `${payload.firstName.trim()} ${payload.lastName.trim()}`
-    // Toda cuenta nueva queda pendiente: el administrador revisa los datos (y el carné de los estudiantes) y la acepta.
-    db.registrationRequests.unshift({
-      id: nextId('rr'), name, email, userType: payload.userType, phone: payload.phone, createdAt: new Date().toISOString(), status: 'Pendiente',
-      faculty: payload.faculty, program: payload.program, semester: payload.semester, studentCard: payload.studentCard, payload,
-    })
-    return { pending: true }
+    if (!email.endsWith('@unicesar.edu.co')) throw new Error('Correo: usa tu correo institucional (@unicesar.edu.co).')
+    if (db.users.some((u) => u.email === email)) throw new Error('Correo: ya existe una cuenta con ese correo.')
+    if (db.users.some((u) => u.institutionalId && u.institutionalId === payload.institutionalId.trim())) throw new Error('Identificación: ya existe una cuenta con esa identificación.')
+    if (!payload.privacyAccepted) throw new Error('Debes aceptar la política de tratamiento de datos personales.')
+    // La cuenta queda activa de inmediato y sin rol.
+    db.users.push({ ...newUser(email, `${payload.firstName.trim()} ${payload.lastName.trim()}`, payload), id: nextId('u') })
+  },
+  async acceptPrivacy() {
+    await delay(300)
+    const user = db.users.find((u) => u.id === sessionUserId())
+    if (!user) throw new Error('Inicia sesión de nuevo.')
+    user.privacyRequired = false
+    user.privacyAcceptedAt = new Date().toISOString()
+    return clone(user)
   },
 }
 
@@ -74,6 +77,7 @@ export const newUser = (email: string, name: string, p: RegistrationPayload): Om
   faculty: p.faculty,
   semester: p.semester,
   phone: p.phone,
+  institutionalId: p.institutionalId,
   active: true,
   areas: [],
 })

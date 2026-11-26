@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '@/context/AuthContext'
-import { roleLabels } from '@/config/roles'
+import { roleLabels, staffRoles } from '@/config/roles'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
@@ -14,9 +14,11 @@ import { services } from '@/services'
 import { AvatarUploader } from '@/components/domain/AvatarUploader'
 import { useToast } from '@/components/ui/Toast'
 import { Link } from 'react-router-dom'
-import { fmt, fmtDateTime, fmtTime, today } from '@/utils/dates'
-import { faculties, facultyNames, semesters } from '@/config/academics'
+import { fmtDateTime } from '@/utils/dates'
+import { campuses, campusLabel, faculties, facultyNames, semesters } from '@/config/academics'
+import type { Campus, User } from '@/types'
 import { isAdministrative, phoneSchema } from '@/utils/validation'
+import { canReserveSpaces } from '@/utils/misc'
 
 /** Facultad y programa son obligatorios para los estudiantes; el personal puede dejarlos vacíos. */
 const schemaFor = (required: boolean) =>
@@ -25,8 +27,19 @@ const schemaFor = (required: boolean) =>
     faculty: required ? z.string().min(1, 'Selecciona tu facultad.') : z.string(),
     program: required ? z.string().min(1, 'Selecciona tu programa académico.') : z.string(),
     semester: z.string(),
+    campus: z.string(),
+    position: z.string().max(120, 'Máximo 120 caracteres.'),
   })
 type Values = z.infer<ReturnType<typeof schemaFor>>
+
+const profileValues = (u: User | null): Values => ({
+  phone: u?.phone ?? '',
+  faculty: u?.faculty ?? '',
+  program: u?.faculty ? u.program : '',
+  semester: u?.semester ?? '',
+  campus: u?.campus ?? '',
+  position: u?.position ?? '',
+})
 
 const semesterLabel = (s?: string) => (!s ? 'No aplica' : /^\d+$/.test(s) ? `${s}.º semestre` : s)
 
@@ -35,21 +48,25 @@ export default function AccountPage() {
   const { user, setUser, role } = useAuth()
   const toast = useToast()
   const [editing, setEditing] = useState(false)
-  const activities = useQuery({ queryKey: qk.activities, queryFn: () => services.content.listActivities() })
   const requests = useQuery({ queryKey: qk.requests(user?.id), queryFn: () => services.requests.listForUser(user!.id), enabled: !!user })
   const activity = useQuery({ queryKey: [...qk.requests(user?.id), 'activity'], queryFn: () => services.requests.listActivity(), enabled: !!user })
   const form = useForm<Values>({
     resolver: zodResolver(schemaFor(role === 'estudiante' && !isAdministrative(user))),
-    defaultValues: { phone: user?.phone ?? '', faculty: user?.faculty ?? '', program: user?.faculty ? user.program : '', semester: user?.semester ?? '' },
+    defaultValues: profileValues(user),
   })
   const faculty = form.watch('faculty')
   // Los administrativos no son estudiantes: solo registran su teléfono.
   const administrative = isAdministrative(user)
-  const save = useAction((v: Values) => services.auth.updateProfile(user!.id, administrative ? { phone: v.phone } : v), {
+  const staff = staffRoles.includes(role)
+  const save = useAction((v: Values) => {
+    const campus = v.campus as Campus | ''
+    const common = { phone: v.phone, campus, ...(staff ? { position: v.position } : {}) }
+    return services.auth.updateProfile(user!.id, administrative ? common : { ...common, faculty: v.faculty, program: v.program, semester: v.semester })
+  }, {
     success: 'Datos actualizados.',
     onSuccess: (u) => { setUser(u); setEditing(false) },
   })
-  const savePhoto = useAction((photo: string | undefined) => services.auth.updateProfile(user!.id, { photo }), { success: 'Foto de perfil actualizada.', onSuccess: (u) => setUser(u) })
+  const savePhoto = useAction((photo: File | null) => services.auth.updateProfile(user!.id, { photo }), { success: (u) => (u.photo ? 'Foto de perfil actualizada.' : 'Foto de perfil eliminada.'), onSuccess: (u) => setUser(u) })
   if (!user) return null
 
   const active = requests.data?.filter((r) => ['Pendiente', 'En revisión', 'Aprobada'].includes(r.status)).length ?? 0
@@ -58,12 +75,13 @@ export default function AccountPage() {
     <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
       <Card className="h-fit border-t-4 border-t-brand-700">
         <div className="flex items-center gap-3">
-          <AvatarUploader name={user.name} photo={user.photo} onChange={(p) => savePhoto.mutate(p)} onError={(m) => toast(m, 'error')} />
+          <AvatarUploader name={user.name} photo={user.photo} busy={savePhoto.isPending} onChange={(p) => savePhoto.mutate(p)} onError={(m) => toast(m, 'error')} />
           <div>
             <h2 className="text-lg font-extrabold leading-tight">{user.name}</h2>
             <StatusBadge status={user.active ? 'Activo' : 'Inactivo'} />
           </div>
         </div>
+        <p className="mt-3 text-xs text-ink-soft">Toca la foto para cambiarla: JPG, PNG o WEBP de hasta 5 MB.</p>
         <dl className="mt-5 space-y-3 text-sm">
           <div className="rounded-xl bg-tint p-3"><dt className="flex justify-between text-[11px] font-bold uppercase text-ink-soft">Correo institucional <Icon name="lock" size={12} /></dt><dd className="break-all font-semibold">{user.email}</dd></div>
           <div className="rounded-xl bg-tint p-3"><dt className="flex justify-between text-[11px] font-bold uppercase text-ink-soft">Tipo de usuario <Icon name="lock" size={12} /></dt><dd className="font-semibold">{user.userType || roleLabels[role]}</dd></div>
@@ -80,6 +98,14 @@ export default function AccountPage() {
               <FormField label="Teléfono celular" required error={form.formState.errors.phone?.message}>
                 {(p) => <Input {...p} {...form.register('phone')} invalid={p['aria-invalid']} type="tel" inputMode="tel" placeholder="300 123 4567" />}
               </FormField>
+              <FormField label="Sede">
+                {(p) => <Select {...p} {...form.register('campus')}><option value="">Sin registrar</option>{campuses.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select>}
+              </FormField>
+              {staff && (
+                <FormField label="Cargo" hint="Sale en la constancia del préstamo de tablets." error={form.formState.errors.position?.message}>
+                  {(p) => <Input {...p} {...form.register('position')} invalid={p['aria-invalid']} placeholder="Ej.: Auxiliar de biblioteca" />}
+                </FormField>
+              )}
               {!administrative && <>
               <FormField label="Semestre" hint="Elige “No aplica” si no eres estudiante.">
                 {(p) => <Select {...p} {...form.register('semester')}><option value="">No aplica</option>{semesters.map((s) => <option key={s} value={s}>{semesterLabel(s)}</option>)}</Select>}
@@ -110,13 +136,15 @@ export default function AccountPage() {
             <>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Teléfono</dt><dd className="font-semibold">{user.phone || 'Sin registrar'}</dd></div>
+                <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Sede</dt><dd className="font-semibold">{campusLabel(user.campus) || 'Sin registrar'}</dd></div>
+                {staff && <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Cargo</dt><dd className="font-semibold">{user.position || 'Sin registrar'}</dd></div>}
                 {!administrative && <>
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Semestre</dt><dd className="font-semibold">{semesterLabel(user.semester)}</dd></div>
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Facultad</dt><dd className="font-semibold">{user.faculty || 'Sin registrar'}</dd></div>
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Programa académico</dt><dd className="font-semibold">{user.program || 'Sin registrar'}</dd></div>
                 </>}
               </dl>
-              <Button className="mt-4" variant="soft" icon="pencil" onClick={() => { form.reset({ phone: user.phone ?? '', faculty: user.faculty ?? '', program: user.faculty ? user.program : '', semester: user.semester ?? '' }); setEditing(true) }}>Actualizar datos</Button>
+              <Button className="mt-4" variant="soft" icon="pencil" onClick={() => { form.reset(profileValues(user)); setEditing(true) }}>Actualizar datos</Button>
             </>
           )}
         </Card>
@@ -152,22 +180,10 @@ export default function AccountPage() {
           </Card>
         )}
 
-        <Card>
-          <CardHeading icon="calendar-days" title="Próximas actividades" subtitle="Actividades de la Biblioteca" action={<Link to="/actividades" className="text-sm font-bold text-brand-700 hover:underline">Ver todas ›</Link>} />
-          <ul className="divide-y divide-line">
-            {(activities.data ?? []).filter((a) => a.date >= today()).slice(0, 3).map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div><p className="font-bold">{a.title}</p><p className="text-sm text-ink-soft">{fmt(a.date, "d 'de' MMMM")} · {fmtTime(a.time)} · {a.place}</p></div>
-                <Button to={`/actividades?ver=${a.id}`} size="sm" variant="outline">Ver detalles</Button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
         <div className="grid gap-4 sm:grid-cols-3">
           <Button to="/mi-espacio/capacitacion/nueva" variant="soft" icon="graduation-cap" full>Solicitar capacitación</Button>
-          <Button to="/asesorias" variant="soft" icon="headset" full>Agendar asesoría</Button>
-          <Button to="/mi-espacio/reservar" variant="soft" icon="door-open" full>Reservar espacio</Button>
+          <Button to="/asesorias" variant="soft" icon="headset" full>Solicitar asesoría</Button>
+          {canReserveSpaces(user) ? <Button to="/mi-espacio/reservar" variant="soft" icon="door-open" full>Reservar espacio</Button> : <Button to="/mi-espacio/tablet" variant="soft" icon="tablet" full>Pedir una tablet</Button>}
         </div>
       </div>
     </div>

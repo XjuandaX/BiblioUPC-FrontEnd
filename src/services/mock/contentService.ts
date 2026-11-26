@@ -4,82 +4,41 @@ import { mockSelfArchiveGuide } from '@/mocks/resources'
 import { externalLinks } from '@/config/externalLinks'
 import { clone, delay, nextId } from '@/utils/misc'
 import { db } from './db'
+import type { HomePhoto, LibraryGuide, ManagedService, ServiceCategoryOption } from '@/types'
+
+// Administración del portal en la demostración: datos en memoria que se reinician al recargar.
+const categories: ServiceCategoryOption[] = [
+  { id: '1', name: 'Préstamos', slug: 'prestamos' },
+  { id: '2', name: 'Espacios', slug: 'espacios' },
+  { id: '4', name: 'Asesorías', slug: 'asesorias' },
+  { id: '5', name: 'Capacitaciones', slug: 'capacitaciones' },
+]
+const categoryOf: Record<string, string> = { tablets: '1', espacios: '2', asesorias: '4', capacitaciones: '5' }
+let managedServices: ManagedService[] = mockServices.map((s) => ({
+  slug: s.id,
+  categoryId: categoryOf[s.id] ?? '1',
+  categoryName: categories.find((c) => c.id === (categoryOf[s.id] ?? '1'))!.name,
+  name: s.name,
+  summary: s.description,
+  description: s.description,
+  audience: s.audience,
+  howTo: s.howTo,
+  schedule: s.schedule,
+  accessUrl: s.to,
+  requiresLogin: !!s.requiresLogin,
+  published: true,
+  active: s.available !== false,
+}))
+let guides: LibraryGuide[] = [
+  { id: 'g1', title: 'Cómo citar en APA 7 (ejemplo)', description: 'Guía rápida de citas y referencias.', body: '1. Cita en el texto con autor y año.\n2. Arma la lista de referencias en orden alfabético.', link: '', file: null, campus: '', published: true, updatedAt: new Date().toISOString() },
+]
+let photos: HomePhoto[] = []
+const readFile = (file: File) => new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(file) })
 
 export const contentService: IContentService = {
   async listServices() {
     await delay(150)
     return clone(mockServices)
-  },
-  async listResources() {
-    await delay(300)
-    const order = (id: string) => db.resourceCategories.find((c) => c.id === id)?.order ?? 0
-    return db.resources
-      .filter((r) => r.active)
-      .sort((a, b) => order(a.categoryId) - order(b.categoryId) || a.order - b.order)
-      .map((r) => ({ id: r.id, title: r.name, category: r.categoryName, description: r.description, url: r.url, requiresLogin: false }))
-  },
-  async listResourceCategories() {
-    await delay()
-    return clone([...db.resourceCategories].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)))
-  },
-  async saveResourceCategory(item) {
-    await delay()
-    const name = item.name.trim()
-    if (db.resourceCategories.some((c) => c.id !== item.id && c.name.toLowerCase() === name.toLowerCase())) throw new Error('Ya existe una categoría con este nombre.')
-    const found = item.id ? db.resourceCategories.find((c) => c.id === item.id) : undefined
-    if (found) {
-      Object.assign(found, { ...item, name })
-      db.resources.filter((r) => r.categoryId === found.id).forEach((r) => (r.categoryName = name))
-      return clone(found)
-    }
-    const created = { id: nextId('rc'), description: '', order: db.resourceCategories.length, ...item, name }
-    db.resourceCategories.push(created)
-    return clone(created)
-  },
-  async removeResourceCategory(id) {
-    await delay()
-    if (db.resources.some((r) => r.categoryId === id)) throw new Error('No se puede eliminar la categoría porque tiene recursos. Muévelos o elimínalos primero.')
-    db.resourceCategories = db.resourceCategories.filter((c) => c.id !== id)
-  },
-  async listManagedResources() {
-    await delay()
-    return clone(db.resources)
-  },
-  async saveResource(item) {
-    await delay()
-    const categoryName = db.resourceCategories.find((c) => c.id === item.categoryId)?.name ?? ''
-    const found = item.id ? db.resources.find((r) => r.id === item.id) : undefined
-    if (found) {
-      Object.assign(found, { ...item, categoryName })
-      return clone(found)
-    }
-    const created = { id: nextId('r'), description: '', requiresLogin: false, active: true, order: db.resources.filter((r) => r.categoryId === item.categoryId).length, ...item, categoryName }
-    db.resources.push(created)
-    return clone(created)
-  },
-  async removeResource(id) {
-    await delay()
-    db.resources = db.resources.filter((r) => r.id !== id)
-  },
-  async listActivities() {
-    await delay(150)
-    return clone([...db.activities].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)))
-  },
-  async saveActivity(item) {
-    await delay()
-    if (item.id) {
-      const existing = db.activities.find((a) => a.id === item.id)
-      if (!existing) throw new Error('Actividad no encontrada')
-      Object.assign(existing, item)
-      return clone(existing)
-    }
-    const created = { id: nextId('a'), description: '', date: '', time: '09:00', place: 'Biblioteca', ...item }
-    db.activities.push(created)
-    return clone(created)
-  },
-  async removeActivity(id) {
-    await delay(200)
-    db.activities = db.activities.filter((a) => a.id !== id)
   },
   async listContents() {
     await delay()
@@ -130,6 +89,70 @@ export const contentService: IContentService = {
   async removeContent(id) {
     await delay(200)
     db.contents = db.contents.filter((c) => c.id !== id)
+  },
+  async listManagedServices() {
+    await delay()
+    return clone(managedServices)
+  },
+  async listServiceCategories() {
+    await delay(100)
+    return clone(categories)
+  },
+  async saveService(s, originalSlug) {
+    await delay()
+    if (managedServices.some((x) => x.slug === s.slug && x.slug !== originalSlug)) throw new Error('Slug: ya existe un servicio con ese identificador.')
+    const saved = { ...s, categoryName: categories.find((c) => c.id === s.categoryId)?.name ?? '' }
+    managedServices = originalSlug ? managedServices.map((x) => (x.slug === originalSlug ? saved : x)) : [...managedServices, saved]
+    return clone(saved)
+  },
+  async listGuides() {
+    await delay(150)
+    return clone(guides.filter((g) => g.published))
+  },
+  async listManagedGuides() {
+    await delay()
+    return clone(guides)
+  },
+  async saveGuide(g) {
+    await delay()
+    const old = guides.find((x) => x.id === g.id)
+    const file = g.file ? { url: await readFile(g.file), name: g.file.name, size: g.file.size } : g.file === null ? null : (old?.file ?? null)
+    if (!g.body.trim() && !g.link.trim() && !file) throw new Error('La guía necesita el texto, un enlace o un PDF.')
+    const saved: LibraryGuide = { id: g.id ?? nextId('g'), title: g.title, description: g.description, body: g.body, link: g.link, campus: g.campus, published: g.published, file, updatedAt: new Date().toISOString() }
+    guides = old ? guides.map((x) => (x.id === saved.id ? saved : x)) : [...guides, saved]
+    return clone(saved)
+  },
+  async removeGuide(id) {
+    await delay(150)
+    guides = guides.filter((g) => g.id !== id)
+  },
+  async listHomePhotos() {
+    await delay(100)
+    return clone(photos.filter((p) => p.published).sort((a, b) => a.order - b.order))
+  },
+  async listManagedHomePhotos() {
+    await delay()
+    return clone([...photos].sort((a, b) => a.order - b.order))
+  },
+  async saveHomePhoto(p) {
+    await delay()
+    const old = photos.find((x) => x.id === p.id)
+    if (p.published && !old?.published && photos.filter((x) => x.published).length >= 5) throw new Error('Ya hay 5 fotos publicadas; oculta una antes de publicar otra.')
+    const saved: HomePhoto = { id: p.id ?? nextId('hp'), image: p.image || old?.image || '', description: p.description, published: p.published, order: old?.order ?? photos.length }
+    photos = old ? photos.map((x) => (x.id === saved.id ? saved : x)) : [...photos, saved]
+    return clone(saved)
+  },
+  async removeHomePhoto(id) {
+    await delay(150)
+    photos = photos.filter((p) => p.id !== id)
+  },
+  async reorderHomePhotos(ids) {
+    await delay(150)
+    photos = photos.map((p) => ({ ...p, order: ids.indexOf(p.id) }))
+  },
+  async getPage() {
+    await delay(150)
+    return null
   },
   async getSelfArchive() {
     await delay(200)

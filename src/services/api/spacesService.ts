@@ -5,8 +5,9 @@ import { API_URL } from '@/config/env'
 import { SPACE_SLOTS, officeBlocks, slotKey } from '@/config/schedule'
 import { spaceKindCodes, spaceLocationCodes } from '@/config/spaces'
 import { addDaysISO, toISODate, today } from '@/utils/dates'
-import { ApiError, http, tokenStore } from './http'
-import { absoluteUrl, dowToBackend, hhmm, numId, requestStatus, type BackendHistoryEntry } from './shared'
+import { http } from './http'
+import { sessionAccess } from './session'
+import { absoluteUrl, dowToBackend, hhmm, numId, requestStatus, type BackendHistoryEntry, requesterBody } from './shared'
 
 // ---------------------------------------------------------------- espacios (HU-16)
 
@@ -23,7 +24,6 @@ interface BackendSpace {
   capacity: number
   photo: string | null
   status?: 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE'
-  requires_approval?: boolean
   schedules?: (BackendSchedule & { is_active?: boolean })[]
   /** Vacíos ("") si no se han definido. Se envía el código; se muestra el `*_display`. */
   kind?: string
@@ -50,7 +50,8 @@ const toSpace = (s: BackendSpace): Space => {
     openTime: opens[0] ?? '08:00',
     closeTime: closes[closes.length - 1] ?? '18:00',
     status: STATUS_FROM_BACKEND[s.status ?? 'ACTIVE'] ?? 'Activo',
-    features: s.requires_approval === false ? ['Reserva con aprobación automática'] : [],
+    // Toda reserva queda Pendiente hasta que la aprueba el gestor de espacios (ya no hay aprobación automática).
+    features: [],
   }
 }
 
@@ -119,8 +120,18 @@ function cellOf(day: BackendDay | undefined, start: string, end: string): CellSt
   return 'Disponible'
 }
 
+/**
+ * Lo que ya pasó no se puede reservar (el backend responde PAST_DATE): un día anterior a hoy, o una franja de hoy que
+ * ya empezó, se muestra como no disponible en lugar de «Disponible». Lo reservado o bloqueado se sigue mostrando.
+ */
+const isPast = (date: string, start: string) => date < today() || (date === today() && start <= new Date().toTimeString().slice(0, 5))
+const slotState = (day: BackendDay | undefined, date: string, start: string, end: string): CellState => {
+  const state = cellOf(day, start, end)
+  return state === 'Disponible' && isPast(date, start) ? 'Cerrado' : state
+}
+
 const dayState = (day: BackendDay): CellState => {
-  const states = SPACE_SLOTS.map(([s, e]) => cellOf(day, s, e))
+  const states = SPACE_SLOTS.map(([s, e]) => slotState(day, day.date, s, e))
   return states.includes('Disponible') ? 'Disponible' : states.includes('Bloqueado') ? 'Bloqueado' : states.includes('Reservado') ? 'Reservado' : 'Cerrado'
 }
 
@@ -239,13 +250,10 @@ const overlaps = (aStart: string, aEnd: string, bStart: string, bEnd: string) =>
 
 export const spacesService: ISpacesService = {
   async list() {
-    // El personal ve todos los espacios (también inactivos); el público, solo los activos.
-    if (tokenStore.get()) {
-      try {
-        return (await http.all<BackendSpace>('/spaces/manage/')).map(toSpace)
-      } catch (e) {
-        if (!(e instanceof ApiError) || (e.status !== 403 && e.status !== 401)) throw e
-      }
+    // Quien administra el catálogo ve todos los espacios (también inactivos); los demás, solo los activos. Se
+    // pregunta por el permiso antes de llamar, para no dejar un 403 en la consola en cada carga.
+    if (await sessionAccess.can('spaces.manage_spaces')) {
+      return (await http.all<BackendSpace>('/spaces/manage/')).map(toSpace)
     }
     const res = await http.get<{ spaces: BackendSpace[] }>('/spaces/', { auth: false })
     return res.spaces.map(toSpace)
@@ -293,7 +301,7 @@ export const spacesService: ISpacesService = {
     const week: Record<string, Record<string, CellState>> = {}
     for (let i = 0; i < 6; i++) {
       const date = addDaysISO(weekStart, i)
-      week[date] = Object.fromEntries(SPACE_SLOTS.map(([s, e]) => [slotKey(s, e), cellOf(byDate.get(date), s, e)]))
+      week[date] = Object.fromEntries(SPACE_SLOTS.map(([s, e]) => [slotKey(s, e), slotState(byDate.get(date), date, s, e)]))
     }
     return week
   },
@@ -333,14 +341,17 @@ export const spacesService: ISpacesService = {
       purpose: payload.purpose,
       estimated_attendees: payload.attendees,
     }
+    // 2.1.0: recursos de apoyo y novedades; «Tus datos» y `accept_terms` solo en la solicitud propia.
+    const extra = { support_resources: payload.supportResources ?? [], additional_requirements: payload.notes?.trim() ?? '' }
     if (payload.onBehalfOf) {
       // El personal registra la reserva a nombre de otra persona (identificada por su correo).
       const users = await http.all<{ id: string; email: string }>('/users/')
       const email = users.find((u) => u.id === payload.onBehalfOf)?.email ?? payload.onBehalfOf
-      const created = await http.post<BackendReservation>('/spaces/manage/reservations/', { ...common, requester_email: email })
+      const created = await http.post<BackendReservation>('/spaces/manage/reservations/', { ...common, ...extra, requester_email: email })
       return toReservation(created, payload.onBehalfOf)
     }
-    return ownReservation(await http.post<BackendReservation>('/spaces/reservations/', common), requesterId)
+    // `accept_terms: true` es obligatorio desde 2.1.0: sin él, 400.
+    return ownReservation(await http.post<BackendReservation>('/spaces/reservations/', { ...common, ...extra, ...requesterBody(payload.requester), accept_terms: true }), requesterId)
   },
 
   async cancelOwn(id, reason) {
@@ -414,7 +425,7 @@ export const spacesService: ISpacesService = {
       for (const day of res.days) {
         if (day.date < first) continue
         for (const [start, end] of SPACE_SLOTS) {
-          if (cellOf(day, start, end) === 'Disponible') out.push({ date: day.date, start, end })
+          if (slotState(day, day.date, start, end) === 'Disponible') out.push({ date: day.date, start, end })
           if (out.length >= limit) return out
         }
       }

@@ -163,7 +163,7 @@ function ReservationList({ all, filter, setFilter, text, setText, onOpen }: List
   return (
     <>
       <ListToolbar search={text} onSearch={setText} placeholder="Buscar por radicado, solicitante, espacio o propósito…">
-        <Segmented label="Filtrar por estado" value={filter} onChange={setFilter} className="justify-center" options={[{ value: 'Todas', label: 'Todas', count: all.length }, ...((['Pendiente', 'Aprobada', 'Rechazada', 'Cancelada'] as const).map((s) => ({ value: s, label: s, count: count(s) })))]} />
+        <Segmented label="Filtrar por estado" value={filter} onChange={setFilter} className="sm:justify-center" options={[{ value: 'Todas', label: 'Todas', count: all.length }, ...((['Pendiente', 'Aprobada', 'Rechazada', 'Cancelada'] as const).map((s) => ({ value: s, label: s, count: count(s) })))]} />
       </ListToolbar>
       {!rows.length ? (
         <EmptyState icon="door-open" title="Sin reservas" description="No hay reservas con ese estado o búsqueda." />

@@ -1,47 +1,66 @@
 import { useState } from 'react'
-import { useQueries } from '@tanstack/react-query'
-import { parseISO } from 'date-fns'
-import type { TabletLoan } from '@/types'
+import type { TabletLoan, TabletNextSlot } from '@/types'
+import { NoTabletsAvailable } from '@/services/contracts'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { FormField, Input } from '@/components/ui/FormField'
+import { FormField, Input, Select } from '@/components/ui/FormField'
+import { LoadingState } from '@/components/ui/States'
 import { useAuth } from '@/context/AuthContext'
-import { qk, useAction } from '@/hooks/useData'
+import { useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
-import { SPACE_SLOTS, isOfficeSlot, slotKey } from '@/config/schedule'
-import { fmt, fmtTime, today } from '@/utils/dates'
+import { addDaysISO, fmt, fmtTime, today } from '@/utils/dates'
 import { cn } from '@/utils/misc'
+import { RequesterDataFields, useRequesterData } from '@/components/domain/RequesterDataFields'
+import { TabletConditionsList, useTabletConditions } from '@/components/domain/TabletConditions'
 
+/**
+ * Duraciones que se ofrecen (los valores del backend por defecto: 3 horas, máximo 4). Si la Biblioteca cambia el
+ * máximo, el backend responde con el motivo y el portal lo muestra.
+ */
+const HOUR_OPTIONS = [1, 2, 3, 4]
+
+/** Condiciones de respaldo de este formulario mientras la Biblioteca no publique `condiciones-tablets`. */
 const conditions = [
   'Uso exclusivo dentro del campus para fines académicos.',
-  'Tiempo máximo de uso: el de la franja reservada (la devolución es el mismo día).',
-  'Debes presentar tu carné institucional o tu correo institucional activo al retirar el equipo.',
+  'Eliges la duración del préstamo; la devolución es el mismo día, a la hora indicada.',
+  'La tablet concreta se asigna al recogerla en el mostrador, con tu carné o tu correo institucional activo.',
+  'Si no la recoges poco después de la hora de inicio, el préstamo se cancela solo y te avisamos por correo.',
   'Estar a paz y salvo en el sistema bibliotecario. Los retrasos generan recordatorios y novedades.',
 ]
+const DEFAULT_HOURS = 3
 
-/** HU-22: consulta de disponibilidad y solicitud (reserva) de una tablet para una fecha y franja. */
+
+/** HU-22: préstamo de tablet por horas. La hora de inicio es libre (cada 30 minutos) dentro del horario de la Biblioteca. */
 export default function TabletRequestPage() {
   const { user } = useAuth()
   const [date, setDate] = useState('')
-  const [slot, setSlot] = useState('')
+  const [hours, setHours] = useState(DEFAULT_HOURS)
+  const [start, setStart] = useState('')
   const [accept, setAccept] = useState(false)
+  const requester = useRequesterData(user)
+  const { official } = useTabletConditions(conditions)
   const [done, setDone] = useState<TabletLoan | null>(null)
+  const [next, setNext] = useState<TabletNextSlot[] | null>(null)
 
-  const dow = date ? parseISO(date).getDay() : -1
-  const slots = SPACE_SLOTS.filter(([s, e]) => isOfficeSlot(dow, s, e))
-  const availability = useQueries({
-    queries: slots.map(([s, e]) => ({ queryKey: qk.tabletAvailability(date, s, e), queryFn: () => services.tablets.availability(date, s, e), enabled: !!date })),
-  })
+  const slots = useQuery({ queryKey: ['loans', 'availability', date, hours], queryFn: () => services.tablets.availability(date, hours), enabled: !!date })
+  const chosen = slots.data?.find((s) => s.start === start)
 
-  const request = useAction(
-    () => {
-      const [start, end] = slot.split('-')
-      return services.tablets.requestLoan(user!.id, { date, start, end })
+  const request = useAction(() => services.tablets.requestLoan(user!.id, { date, start, hours, requester: requester.data }), {
+    success: 'Tablet reservada.',
+    invalidate: ['loans', 'requests'],
+    onSuccess: (l) => { setNext(null); setDone(l) },
+    // Sin tablets libres (409): se ofrecen las siguientes horas con equipos.
+    onError: (e) => {
+      if (e instanceof NoTabletsAvailable) {
+        setNext(e.nextSlots)
+        void slots.refetch()
+        return false
+      }
     },
-    { success: 'Tablet reservada.', invalidate: ['loans', 'requests'], onSuccess: setDone },
-  )
+  })
+  const pickNext = (s: TabletNextSlot) => { setDate(s.date); setStart(s.start); setNext(null) }
 
   if (done) {
     return (
@@ -50,10 +69,10 @@ export default function TabletRequestPage() {
         <h1 className="mt-4 text-2xl font-extrabold">¡Tablet reservada!</h1>
         <p className="mt-2 text-ink-soft">Radicado <strong className="font-mono">{done.id}</strong></p>
         <p className="mt-3 text-sm text-ink-soft first-letter:uppercase">{fmt(done.date, "EEEE d 'de' MMMM")} · {fmtTime(done.start)} – {fmtTime(done.end)}</p>
-        <p className="mt-3 rounded-xl bg-tint p-3 text-sm">Retírala en el mostrador con tu carné y devuélvela antes de las <strong>{fmtTime(done.end)}</strong>. Te avisaremos si el préstamo vence.</p>
+        <p className="mt-3 rounded-xl bg-tint p-3 text-sm">La tablet <strong>se asigna al recogerla</strong> en el mostrador con tu carné. Recógela a la hora de inicio y devuélvela antes de las <strong>{fmtTime(done.end)}</strong>. Si no la recoges a tiempo, el préstamo se cancela solo y te avisamos por correo.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button to="/mi-espacio/solicitudes">Ver Mis solicitudes</Button>
-          <Button variant="soft" onClick={() => { setDone(null); setSlot(''); setAccept(false) }}>Hacer otra reserva</Button>
+          <Button variant="soft" onClick={() => { setDone(null); setStart(''); setAccept(false) }}>Hacer otra reserva</Button>
         </div>
       </Card>
     )
@@ -64,60 +83,93 @@ export default function TabletRequestPage() {
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Préstamo de tablets', to: '/tablets' }, { label: 'Solicitar tablet' }]}
         title="Solicitar una tablet"
-        description="Elige la fecha y la franja. Te mostramos cuántos equipos quedan disponibles antes de confirmar."
+        description="Elige la fecha, cuántas horas la necesitas y la hora de inicio. Te mostramos cuántos equipos quedan libres antes de confirmar."
       />
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
           <Card data-upecito="fecha">
-            <CardHeading icon="calendar" title="1. Fecha y franja" />
-            <FormField label="Fecha" className="max-w-xs">{(p) => <Input {...p} type="date" min={today()} value={date} onChange={(e) => { setDate(e.target.value); setSlot('') }} />}</FormField>
+            <CardHeading icon="calendar" title="1. Fecha, duración y hora" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Fecha" hint="Para hoy o hasta dentro de 7 días.">{(p) => <Input {...p} type="date" min={today()} max={addDaysISO(today(), 7)} value={date} onChange={(e) => { setDate(e.target.value); setStart(''); setNext(null) }} />}</FormField>
+              <FormField label="Duración">
+                {(p) => (
+                  <Select {...p} value={hours} onChange={(e) => { setHours(Number(e.target.value)); setStart('') }}>
+                    {HOUR_OPTIONS.map((h) => <option key={h} value={h}>{h} hora{h === 1 ? '' : 's'}{h === DEFAULT_HOURS ? ' (recomendado)' : ''}</option>)}
+                  </Select>
+                )}
+              </FormField>
+            </div>
             {date && (
               <div className="mt-5">
-                {slots.length === 0 ? (
-                  <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">La Biblioteca no atiende ese día. Elige otra fecha.</p>
+                {slots.isLoading ? <LoadingState label="Consultando disponibilidad…" /> : slots.isError ? (
+                  <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{slots.error instanceof Error ? slots.error.message : 'No se pudo consultar la disponibilidad.'}</p>
+                ) : !slots.data?.length ? (
+                  <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">No hay horas disponibles ese día para un préstamo de {hours} hora{hours === 1 ? '' : 's'} (día sin servicio, horario terminado o fuera del horario). Elige otra fecha o una duración más corta.</p>
                 ) : (
-                  <ul className="grid gap-2 sm:grid-cols-2" aria-label="Franjas del día">
-                    {slots.map(([s, e], i) => {
-                      const key = slotKey(s, e)
-                      const info = availability[i]?.data
-                      const free = info ? info.available : null
-                      const disabled = free === null || free < 1
-                      return (
-                        <li key={key}>
-                          <button type="button" disabled={disabled} aria-pressed={slot === key} onClick={() => setSlot(key)} className={cn('flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-bold disabled:cursor-not-allowed', slot === key ? 'bg-lime ring-2 ring-brand-700' : disabled ? 'bg-slate-100 text-slate-400' : 'bg-emerald-100 text-brand-900 hover:bg-emerald-200')}>
-                            {s} – {e}
-                            <span className="text-xs font-semibold">{free === null ? 'Consultando…' : free < 1 ? 'Sin equipos' : `${free} disponible${free === 1 ? '' : 's'}`}</span>
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
+                  <>
+                    <p className="mb-2 text-sm font-semibold">Hora de inicio</p>
+                    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Horas de inicio del día">
+                      {slots.data.map((s) => {
+                        const disabled = s.available < 1
+                        return (
+                          <li key={s.start}>
+                            <button type="button" disabled={disabled} aria-pressed={start === s.start} onClick={() => setStart(s.start)} className={cn('flex w-full flex-col items-start rounded-xl px-3 py-2 text-left text-sm font-bold disabled:cursor-not-allowed', start === s.start ? 'bg-lime ring-2 ring-brand-700' : disabled ? 'bg-slate-100 text-slate-400' : 'bg-emerald-100 text-brand-900 hover:bg-emerald-200')}>
+                              {fmtTime(s.start)} – {fmtTime(s.end)}
+                              <span className="text-xs font-semibold">{disabled ? 'Sin equipos' : `${s.available} disponible${s.available === 1 ? '' : 's'}`}</span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </>
                 )}
               </div>
             )}
           </Card>
 
+          {next && (
+            <Card className="border-amber-300 bg-amber-50/60">
+              <CardHeading icon="clock" title="No quedan tablets a esa hora" subtitle="Estas son las siguientes horas con equipos libres." />
+              {next.length === 0 ? <p className="text-sm text-ink-soft">No encontramos horas libres en los próximos días.</p> : (
+                <ul className="grid gap-2 sm:grid-cols-3">
+                  {next.map((s) => (
+                    <li key={`${s.date}${s.start}`}>
+                      <button type="button" onClick={() => pickNext(s)} className="flex w-full flex-col rounded-xl bg-white px-3 py-2 text-left text-sm font-bold shadow-sm hover:ring-2 hover:ring-brand-600">
+                        <span className="first-letter:uppercase">{fmt(s.date, "EEE d 'de' MMM")}</span>
+                        <span className="text-brand-700">{fmtTime(s.start)} – {fmtTime(s.end)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+
           <Card data-upecito="confirmar">
             <CardHeading icon="tablet" title="2. Confirma tu reserva" />
             <div className="rounded-xl border-l-4 border-orange bg-tint p-3 text-sm">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Fecha y franja seleccionadas</p>
-              <p className={cn('font-semibold first-letter:uppercase', !(date && slot) && 'font-normal text-ink-soft')}>
-                {date && slot ? `${fmt(date, "EEEE d 'de' MMMM")}, ${fmtTime(slot.split('-')[0])} – ${fmtTime(slot.split('-')[1])}` : 'Elige la fecha y una franja con equipos disponibles'}
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Préstamo seleccionado</p>
+              <p className={cn('font-semibold first-letter:uppercase', !(date && start) && 'font-normal text-ink-soft')}>
+                {date && start ? `${fmt(date, "EEEE d 'de' MMMM")}, ${fmtTime(start)} – ${fmtTime(chosen?.end ?? start)} (${hours} h)` : 'Elige la fecha, la duración y una hora con equipos disponibles'}
               </p>
+              <p className="mt-1 text-xs text-ink-soft">La tablet se asigna al recogerla.</p>
+            </div>
+            <div className="mt-5">
+              <h3 className="mb-1 font-bold">Tus datos</h3>
+              <p className="mb-3 text-sm text-ink-soft">Vienen de tu perfil. Si corriges algo, el cambio queda solo en este préstamo.</p>
+              <RequesterDataFields value={requester.data} onChange={requester.setData} phoneError={requester.phoneError} />
             </div>
             <label className="mt-5 flex gap-3 text-sm">
               <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-brand-700" />
               <span>Acepto las condiciones de uso del préstamo de tablets.</span>
             </label>
-            <Button className="mt-5" icon="check" loading={request.isPending} disabled={!date || !slot || !accept} onClick={() => request.mutate(undefined)}>Reservar tablet</Button>
+            <Button className="mt-5" icon="check" loading={request.isPending} disabled={!date || !start || !accept || !requester.valid} onClick={() => request.mutate(undefined)}>Reservar tablet</Button>
           </Card>
         </div>
 
         <Card className="h-fit" data-upecito="condiciones">
-          <CardHeading icon="info" title="Condiciones de uso" subtitle="Texto de ejemplo; las oficiales las define la Biblioteca" />
-          <ul className="space-y-2 text-sm text-ink-soft">
-            {conditions.map((c) => <li key={c} className="flex gap-2"><Icon name="check-circle" size={16} className="mt-0.5 shrink-0 text-brand-600" />{c}</li>)}
-          </ul>
+          <CardHeading icon="info" title="Condiciones de uso" subtitle={official ? 'Publicadas por la Biblioteca' : 'Las oficiales las publica la Biblioteca'} />
+          <TabletConditionsList fallback={conditions} />
         </Card>
       </div>
     </>

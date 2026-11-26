@@ -56,7 +56,7 @@ export default function TabletsAdminPage() {
   return (
     <>
       <PageHeader title="Inventario de tablets" description="Registra y administra los equipos disponibles para préstamo. Haz clic en un equipo para ver su detalle y gestionarlo." actions={<Button icon="plus" onClick={() => openForm({ type: 'nuevo' })}>Registrar tablet</Button>} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
         {statuses.map((s, i) => <DashboardCard key={s} label={s} value={all.filter((t) => t.status === s).length} icon={(['check-circle', 'tablet', 'settings', 'alert-triangle', 'ban'] as const)[i]} tone={(['brand', 'cyan', 'orange', 'violet', 'lime'] as const)[i]} />)}
       </div>
 

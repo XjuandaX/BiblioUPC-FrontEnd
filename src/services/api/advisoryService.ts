@@ -1,13 +1,14 @@
-import { eachDayOfInterval, endOfMonth, parseISO, startOfMonth } from 'date-fns'
 import type { IAdvisoryService } from '../contracts'
-import type { AdvisorySlot, AdvisoryTopic, Appointment, CellState, Modality } from '@/types'
-import { ALL_ADVISORY_TIMES, advisoryStartTimes } from '@/config/schedule'
-import { addDaysISO, mondayOf, toISODate } from '@/utils/dates'
-import { ApiError, http } from './http'
-import { notAvailable } from './authService'
-import { MODALITY_FROM_BACKEND, dowFromBackend, dowToBackend, hhmm, numId } from './shared'
+import type { AdvisoryTopic, Appointment, AppointmentStatus, EducationLevel } from '@/types'
+import { addDaysISO, mondayOf } from '@/utils/dates'
+import { http } from './http'
+import { MODALITY_FROM_BACKEND, hhmm, numId, toHistory, type BackendHistoryEntry } from './shared'
 
-// ---------------------------------------------------------------- temas y jornadas (HU-13)
+/**
+ * Asesorías (respuestas de la bibliotecóloga, noviembre de 2026). El usuario pide una fecha y hora deseadas y la
+ * solicitud queda Pendiente; la Biblioteca la aprueba asignando la fecha real (o la rechaza), el facilitador registra
+ * la asistencia y quien la pidió la califica después (`rate/`, backend 2.0.1). Ya no existen jornadas ni franjas (`/slots/` y `/manage/schedules/`).
+ */
 
 interface BackendTopic {
   id: number
@@ -15,327 +16,219 @@ interface BackendTopic {
   description: string
   is_active?: boolean
 }
-interface BackendSchedule {
-  id: number
-  topic: number
-  facilitator: string
-  facilitator_name: string
-  days: number[]
-  start_date: string
-  end_date: string
-  start_time: string
-  end_time: string
-  slot_duration: number
-  capacity: number
-  modality: 'IN_PERSON' | 'VIRTUAL' | 'HYBRID'
-  is_active: boolean
-}
-interface BackendException {
-  id: number
-  date: string
-  exception_type: 'FULL_DAY' | 'PARTIAL'
-}
-
-const MORNING: [string, string] = ['08:00', '12:00']
-const AFTERNOON: [string, string] = ['14:00', '18:00']
-
-const modalitiesOf = (m: BackendSchedule['modality']): Modality[] => (m === 'HYBRID' ? ['Presencial', 'Virtual'] : [MODALITY_FROM_BACKEND[m]])
-const modalityToBackend = (list: Modality[]): BackendSchedule['modality'] => (list.length > 1 ? 'HYBRID' : list[0] === 'Virtual' ? 'VIRTUAL' : 'IN_PERSON')
-
-/** Franjas de oficina que ninguna jornada del tema cubre → "<díaSemana>-<HH:mm>" (el portal las muestra como bloqueadas). */
-function blockedFrom(schedules: BackendSchedule[]): string[] {
-  const blocked: string[] = []
-  for (let dow = 1; dow <= 6; dow++) {
-    for (const time of advisoryStartTimes(dow)) {
-      const end = `${String(Number(time.slice(0, 2)) + 1).padStart(2, '0')}:00`
-      const covered = schedules.some((s) => s.days.includes(dowToBackend(dow)) && hhmm(s.start_time) <= time && hhmm(s.end_time) >= end)
-      if (!covered) blocked.push(`${dow}-${time}`)
-    }
-  }
-  return blocked
-}
-
-/** Inverso: a partir de las franjas bloqueadas, los días que se atienden en la mañana y en la tarde. */
-function daysOf(blocked: string[], block: [string, string]): number[] {
-  const out: number[] = []
-  for (let dow = 1; dow <= 6; dow++) {
-    const times = advisoryStartTimes(dow).filter((t) => t >= block[0] && t < block[1])
-    if (times.some((t) => !blocked.includes(`${dow}-${t}`))) out.push(dowToBackend(dow))
-  }
-  return out
-}
-
-const publicTopic = (t: BackendTopic): AdvisoryTopic => ({
-  id: String(t.id),
-  name: t.name,
-  description: t.description,
-  icon: 'headset',
-  facilitatorId: '',
-  facilitatorName: '',
-  blockedSlots: [],
-  capacity: 1,
-  modalities: ['Presencial', 'Virtual'],
-  validFrom: '',
-  validTo: '',
-  exceptions: [],
-  active: t.is_active ?? true,
-})
-
-const withSchedules = (t: BackendTopic, schedules: BackendSchedule[], exceptions: string[]): AdvisoryTopic => {
-  const first = schedules[0]
-  return {
-    ...publicTopic(t),
-    facilitatorId: first?.facilitator ?? '',
-    facilitatorName: first?.facilitator_name ?? '',
-    capacity: first?.capacity ?? 1,
-    modalities: first ? modalitiesOf(first.modality) : ['Presencial', 'Virtual'],
-    validFrom: first ? first.start_date : '',
-    validTo: first ? first.end_date : '',
-    blockedSlots: schedules.length ? blockedFrom(schedules) : [],
-    exceptions,
-  }
-}
-
-const exceptionsOf = (scheduleId: number) => http.all<BackendException>(`/advisories/manage/schedules/${scheduleId}/exceptions/`)
-
-/** Ajusta las jornadas del tema (mañana y tarde) a lo que el administrador configuró. */
-async function syncSchedules(topicId: number, topic: Partial<AdvisoryTopic>) {
-  if (!topic.facilitatorId || !topic.validFrom || !topic.validTo) return
-  const blocked = topic.blockedSlots ?? []
-  const existing = (await http.all<BackendSchedule>('/advisories/manage/schedules/', { topic: topicId })).sort((a, b) => hhmm(a.start_time).localeCompare(hhmm(b.start_time)))
-  const wanted = [
-    { block: MORNING, days: daysOf(blocked, MORNING) },
-    { block: AFTERNOON, days: daysOf(blocked, AFTERNOON) },
-  ]
-  const common = {
-    topic: topicId,
-    facilitator: topic.facilitatorId,
-    start_date: topic.validFrom,
-    end_date: topic.validTo,
-    slot_duration: 60,
-    capacity: topic.capacity ?? 1,
-    modality: modalityToBackend(topic.modalities?.length ? topic.modalities : ['Presencial']),
-    is_active: topic.active ?? true,
-  }
-  const touched: BackendSchedule[] = []
-  for (const w of wanted) {
-    const current = existing.find((s) => hhmm(s.start_time) === w.block[0])
-    if (!w.days.length) {
-      if (current) await http.delete(`/advisories/manage/schedules/${current.id}/`)
-      continue
-    }
-    const body = { ...common, days: w.days, start_time: w.block[0], end_time: w.block[1] }
-    touched.push(current ? await http.patch<BackendSchedule>(`/advisories/manage/schedules/${current.id}/`, body) : await http.post<BackendSchedule>('/advisories/manage/schedules/', body))
-  }
-  // Excepciones: fechas completas sin atención.
-  if (topic.exceptions) {
-    for (const schedule of touched) {
-      const current = await exceptionsOf(schedule.id)
-      for (const date of topic.exceptions) {
-        if (!current.some((e) => e.date === date) && date >= schedule.start_date && date <= schedule.end_date) {
-          await http.post(`/advisories/manage/schedules/${schedule.id}/exceptions/`, { date, exception_type: 'FULL_DAY' })
-        }
-      }
-      for (const e of current) if (!topic.exceptions.includes(e.date)) await http.delete(`/advisories/manage/schedules/${schedule.id}/exceptions/${e.id}/`)
-    }
-  }
-}
-
-// ---------------------------------------------------------------- franjas y citas (HU-14, HU-15)
-
-interface BackendSlot {
-  id: number
-  date: string
-  start_time: string
-  end_time: string
-  free: number
-}
-
-const slotsBetween = async (topicId: string, from: string, to: string) =>
-  (await http.get<{ slots: BackendSlot[] }>(`/advisories/topics/${numId(topicId)}/slots/`, { query: { from, to } })).slots
 
 interface BackendAppointment {
   id: number
+  request_id?: number
   status: string
+  status_display?: string
+  topic_id?: number
   topic: string
-  facilitator?: string
-  date: string
-  start_time: string
-  modality: 'IN_PERSON' | 'VIRTUAL' | 'HYBRID'
+  modality: 'IN_PERSON' | 'VIRTUAL'
   need_description?: string
-  requester?: string
+  desired_date?: string
+  desired_time?: string
+  scheduled_date?: string | null
+  /** En la agenda, la fecha asignada llega como `date`. */
+  date?: string | null
+  start_time?: string | null
+  end_time?: string | null
+  facilitator?: string | null
+  virtual_link?: string
+  education_level?: EducationLevel | ''
+  faculty?: string
+  program?: string
+  semester?: string
+  subject?: string
+  group_size?: number
+  members?: string[]
+  contact_phone?: string
+  rescheduled_from?: number | null
+  created_at?: string
+  /** Bandeja: objeto con los datos del solicitante. Agenda: el nombre. */
+  requester?: { name: string; email: string; user_type: string; user_type_display?: string; phone: string } | string
   requester_email?: string
-  requester_program?: string
   attended?: boolean | null
+  quality_rating?: number | null
+  quality_comment?: string
   result?: string
+  history?: BackendHistoryEntry[]
 }
 
-function appointmentStatus(status: string, attended?: boolean | null): Appointment['status'] {
-  if (status === 'REJECTED') return 'Rechazada'
-  if (status === 'CANCELLED') return 'Cancelada'
-  if (status === 'COMPLETED') return attended === false ? 'Inasistencia' : 'Completada'
-  return 'Agendada'
+const STATUS: Record<string, AppointmentStatus> = {
+  PENDING: 'Pendiente',
+  APPROVED: 'Aprobada',
+  IN_PROGRESS: 'Aprobada',
+  REJECTED: 'Rechazada',
+  CANCELLED: 'Cancelada',
+  COMPLETED: 'Completada',
+}
+const STATUS_TO_BACKEND: Record<AppointmentStatus, string> = {
+  Pendiente: 'PENDING',
+  Aprobada: 'APPROVED',
+  Completada: 'COMPLETED',
+  Inasistencia: 'COMPLETED',
+  Rechazada: 'REJECTED',
+  Cancelada: 'CANCELLED',
 }
 
-const toAppointment = (a: BackendAppointment, mine: boolean): Appointment => ({
-  id: `AS-${a.id}`,
-  topicId: '',
-  topicName: a.topic,
-  facilitatorId: '',
-  date: a.date,
-  time: hhmm(a.start_time),
-  modality: a.modality ? MODALITY_FROM_BACKEND[a.modality] : 'Presencial',
-  requesterId: '',
-  requesterName: mine ? '' : (a.requester ?? ''),
-  requesterProgram: a.requester_program ?? '',
-  requesterEmail: a.requester_email ?? '',
-  need: a.need_description ?? '',
-  status: appointmentStatus(a.status, a.attended),
-  result: a.result || undefined,
-})
+const appointmentStatus = (status: string, attended?: boolean | null): AppointmentStatus =>
+  status === 'COMPLETED' && attended === false ? 'Inasistencia' : (STATUS[status] ?? 'Pendiente')
 
-/** Semanas de la agenda del facilitador que se consultan: la anterior y las próximas ocho. */
-const AGENDA_WEEKS = { back: 1, ahead: 8 }
+const toTopic = (t: BackendTopic): AdvisoryTopic => ({ id: String(t.id), name: t.name, description: t.description, icon: 'headset', active: t.is_active ?? true })
 
-/**
- * Citas de la agenda en las semanas que cubren [from, to]. El listado de `/advisories/agenda/` no trae la necesidad
- * ni la asistencia: se consulta el detalle de cada cita. El id del tema se busca por nombre (lo necesita "Cambiar fecha").
- * `scope=all` es la propuesta para que el administrador vea todas las citas; si el backend no lo reconoce, lo ignora.
- */
-async function agendaBetween(from: string, to: string, all: boolean) {
-  const weeks: string[] = []
-  for (let w = mondayOf(from); w <= to; w = addDaysISO(w, 7)) weeks.push(w)
-  const [results, topics] = await Promise.all([
-    Promise.all(weeks.map((date) => http.get<{ appointments: BackendAppointment[] }>('/advisories/agenda/', { query: { view: 'week', date, ...(all ? { scope: 'all' } : {}) } }))),
-    http.all<BackendTopic>('/advisories/topics/', undefined, false).catch(() => [] as BackendTopic[]),
-  ])
-  const list = results.flatMap((r) => r.appointments).filter((a) => a.date >= from && a.date <= to)
-  const detailed = await Promise.all(list.map((a) => http.get<BackendAppointment>(`/advisories/agenda/appointments/${a.id}/`).catch(() => a)))
-  const topicId = new Map(topics.map((t) => [t.name, String(t.id)]))
-  return detailed
-    .map((a) => ({ ...toAppointment(a, false), topicId: topicId.get(a.topic) ?? '' }))
-    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
-}
-
-/** Acciones del personal sobre una cita que el backend todavía no expone (responden 404/405). */
-async function staffAction(id: string, action: 'reschedule' | 'reject', body: object, what: string) {
-  try {
-    return toAppointment(await http.post<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/${action}/`, body), false)
-  } catch (e) {
-    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) throw notAvailable(what)
-    throw e
+export const toAppointment = (a: BackendAppointment): Appointment => {
+  const requester = typeof a.requester === 'object' && a.requester
+    ? { name: a.requester.name, email: a.requester.email, userType: a.requester.user_type_display || a.requester.user_type, phone: a.requester.phone }
+    : typeof a.requester === 'string'
+      ? { name: a.requester, email: a.requester_email ?? '', userType: '', phone: '' }
+      : undefined
+  return {
+    id: `AS-${a.id}`,
+    requestId: a.request_id,
+    topicId: a.topic_id ? String(a.topic_id) : '',
+    topicName: a.topic,
+    status: appointmentStatus(a.status, a.attended),
+    modality: MODALITY_FROM_BACKEND[a.modality] ?? 'Presencial',
+    need: a.need_description ?? '',
+    desiredDate: a.desired_date ?? '',
+    desiredTime: hhmm(a.desired_time),
+    date: a.scheduled_date ?? a.date ?? '',
+    time: hhmm(a.start_time),
+    endTime: hhmm(a.end_time),
+    facilitatorName: a.facilitator || undefined,
+    virtualLink: a.virtual_link || undefined,
+    educationLevel: a.education_level || undefined,
+    faculty: a.faculty || undefined,
+    program: a.program || undefined,
+    semester: a.semester || undefined,
+    subject: a.subject || undefined,
+    groupSize: a.group_size ?? 1,
+    members: a.members ?? [],
+    contactPhone: a.contact_phone || undefined,
+    rescheduledFrom: a.rescheduled_from ? `AS-${a.rescheduled_from}` : undefined,
+    requester,
+    attended: a.attended,
+    qualityRating: a.quality_rating,
+    qualityComment: a.quality_comment || undefined,
+    result: a.result || undefined,
+    createdAt: a.created_at,
+    history: a.history ? toHistory(a.history) : undefined,
   }
 }
 
-/** Completa cada tema con sus jornadas y sus excepciones de día completo. */
-const topicsWithSchedules = (topics: BackendTopic[], schedules: BackendSchedule[]) =>
-  Promise.all(
-    topics.map(async (t) => {
-      const own = schedules.filter((s) => s.topic === t.id)
-      const exceptions = [...new Set((await Promise.all(own.map((s) => exceptionsOf(s.id)))).flat().filter((e) => e.exception_type === 'FULL_DAY').map((e) => e.date))]
-      return withSchedules(t, own, exceptions)
-    }),
-  )
+const manage = (id: string) => `/advisories/manage/appointments/${numId(id)}`
 
 export const advisoryService: IAdvisoryService = {
   async listTopics(onlyActive) {
-    if (onlyActive) {
-      const topics = await http.all<BackendTopic>('/advisories/topics/', undefined, false)
-      return topics.map(publicTopic)
-    }
-    const [topics, schedules] = await Promise.all([http.all<BackendTopic>('/advisories/manage/topics/'), http.all<BackendSchedule>('/advisories/manage/schedules/')])
-    return topicsWithSchedules(topics, schedules)
+    const topics = onlyActive ? await http.all<BackendTopic>('/advisories/topics/', undefined, false) : await http.all<BackendTopic>('/advisories/manage/topics/')
+    return topics.map(toTopic)
   },
 
   async listTopicsPage(query) {
-    const [page, schedules] = await Promise.all([http.page<BackendTopic>('/advisories/manage/topics/', query), http.all<BackendSchedule>('/advisories/manage/schedules/')])
-    return { items: await topicsWithSchedules(page.items, schedules), count: page.count }
+    const page = await http.page<BackendTopic>('/advisories/manage/topics/', query)
+    return { items: page.items.map(toTopic), count: page.count }
   },
 
   async saveTopic(topic) {
     const body = { name: topic.name, ...(topic.description !== undefined ? { description: topic.description } : {}), ...(topic.active !== undefined ? { is_active: topic.active } : {}) }
     const saved = topic.id ? await http.patch<BackendTopic>(`/advisories/manage/topics/${numId(topic.id)}/`, body) : await http.post<BackendTopic>('/advisories/manage/topics/', body)
-    await syncSchedules(saved.id, topic)
-    const schedules = await http.all<BackendSchedule>('/advisories/manage/schedules/', { topic: saved.id })
-    const exceptions = [...new Set((await Promise.all(schedules.map((s) => exceptionsOf(s.id)))).flat().filter((e) => e.exception_type === 'FULL_DAY').map((e) => e.date))]
-    return withSchedules(saved, schedules, exceptions)
+    return toTopic(saved)
   },
 
-  async getSlots(topicId, weekStart) {
-    const slots = await slotsBetween(topicId, weekStart, addDaysISO(weekStart, 5))
-    const free = new Set(slots.map((s) => `${s.date}|${hhmm(s.start_time)}`))
-    const out: AdvisorySlot[] = []
-    for (let i = 0; i < 6; i++) {
-      const date = addDaysISO(weekStart, i)
-      for (const time of ALL_ADVISORY_TIMES) out.push({ date, time, state: free.has(`${date}|${time}`) ? 'Disponible' : 'No disponible' })
-    }
-    return out
+  async request(p) {
+    const created = await http.post<BackendAppointment>('/advisories/appointments/', {
+      topic: numId(p.topicId),
+      modality: p.modality === 'Virtual' ? 'VIRTUAL' : 'IN_PERSON',
+      need_description: p.need.trim(),
+      desired_date: p.desiredDate,
+      desired_time: p.desiredTime,
+      education_level: p.educationLevel,
+      faculty: p.faculty,
+      program: p.program,
+      semester: p.semester,
+      subject: p.subject.trim(),
+      group_size: p.groupSize,
+      members: p.members.map((m) => m.trim()).filter(Boolean),
+      contact_phone: p.contactPhone.replace(/\D/g, ''),
+      ...(p.campus ? { campus: p.campus } : {}),
+      notes: p.notes?.trim() ?? '',
+      accept_terms: true,
+    })
+    return toAppointment(created)
   },
 
-  async getMonth(topicId, month) {
-    const first = startOfMonth(parseISO(`${month}-01`))
-    const days = eachDayOfInterval({ start: first, end: endOfMonth(first) }).map(toISODate)
-    const slots = await slotsBetween(topicId, days[0], days[days.length - 1])
-    const withRoom = new Set(slots.map((s) => s.date))
-    return Object.fromEntries(days.map((d) => [d, (withRoom.has(d) ? 'Disponible' : 'Cerrado') as CellState]))
+  async listMine() {
+    return (await http.all<BackendAppointment>('/advisories/appointments/')).map(toAppointment)
   },
 
-  async book(_userId, payload) {
-    const slots = await slotsBetween(payload.topicId, payload.date, payload.date)
-    const slot = slots.find((s) => hhmm(s.start_time) === payload.time)
-    if (!slot) throw new ApiError('Esa franja ya no está disponible. Elige otra.', 409)
-    const created = await http.post<BackendAppointment>('/advisories/appointments/', { slot: slot.id, need_description: payload.need })
-    return { ...toAppointment(created, true), topicId: payload.topicId, modality: payload.modality }
-  },
-
-  async listAppointments(filter) {
-    if (filter?.agenda || filter?.facilitatorId) {
-      const start = mondayOf(new Date())
-      return agendaBetween(addDaysISO(start, -7 * AGENDA_WEEKS.back), addDaysISO(start, 7 * (AGENDA_WEEKS.ahead + 1) - 1), !filter.facilitatorId)
-    }
-    const list = await http.all<BackendAppointment>('/advisories/appointments/')
-    return list.map((a) => toAppointment(a, true))
-  },
-
-  listAgenda(from, to, facilitatorId) {
-    return agendaBetween(from, to, !facilitatorId)
-  },
-
-  async rescheduleAsStaff(id, target, reason) {
-    // El backend pide el id de la franja: se busca entre las del tema de la cita.
-    const current = (await http.get<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/`)).topic
-    const topic = (await http.all<BackendTopic>('/advisories/topics/', undefined, false)).find((t) => t.name === current)
-    if (!topic) throw new ApiError('No se encontró el tema de la cita.', 404)
-    const slot = (await slotsBetween(String(topic.id), target.date, target.date)).find((s) => hhmm(s.start_time) === target.time)
-    if (!slot) throw new ApiError('Esa franja no está disponible. Elige otra.', 409)
-    return staffAction(id, 'reschedule', { slot: slot.id, reason: reason ?? '' }, 'Cambiar la fecha de una cita desde la agenda')
-  },
-
-  rejectAppointment(id, reason) {
-    return staffAction(id, 'reject', { reason }, 'Rechazar una cita desde la agenda')
-  },
-
-  async recordResult(id, result) {
-    return toAppointment(await http.post<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/record/`, { attended: true, result }), false)
-  },
-
-  async markNoShow(id, note) {
-    return toAppointment(await http.post<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/record/`, { attended: false, result: note ?? '' }), false)
-  },
-
-  async cancelAppointment(id) {
-    return toAppointment(await http.post<BackendAppointment>(`/advisories/appointments/${numId(id)}/cancel/`, {}), true)
+  async cancelMine(id, reason) {
+    return toAppointment(await http.post<BackendAppointment>(`/advisories/appointments/${numId(id)}/cancel/`, reason?.trim() ? { reason: reason.trim() } : {}))
   },
 
   async reschedule(id, target) {
-    // La nueva franja se busca entre las del mismo tema (el backend pide el id de la franja).
-    const mine = await http.all<BackendAppointment>('/advisories/appointments/')
-    const current = mine.find((a) => a.id === numId(id))
-    const topics = await http.all<BackendTopic>('/advisories/topics/', undefined, false)
-    const topic = topics.find((t) => t.name === current?.topic)
-    if (!topic) throw new ApiError('No se encontró el tema de la cita.', 404)
-    const slot = (await slotsBetween(String(topic.id), target.date, target.date)).find((s) => hhmm(s.start_time) === target.time)
-    if (!slot) throw new ApiError('Esa franja no está disponible. Elige otra.', 409)
-    return toAppointment(await http.post<BackendAppointment>(`/advisories/appointments/${numId(id)}/reschedule/`, { slot: slot.id }), true)
+    return toAppointment(await http.post<BackendAppointment>(`/advisories/appointments/${numId(id)}/reschedule/`, { desired_date: target.date, desired_time: target.time }))
+  },
+
+  async listInbox({ status, topicId, from, to, ...query }) {
+    const page = await http.page<BackendAppointment>('/advisories/manage/appointments/', query, {
+      status: status ? STATUS_TO_BACKEND[status] : undefined,
+      topic: topicId ? numId(topicId) : undefined,
+      from,
+      to,
+    })
+    return { items: page.items.map(toAppointment), count: page.count }
+  },
+
+  async getManaged(id) {
+    return toAppointment(await http.get<BackendAppointment>(`${manage(id)}/`))
+  },
+
+  async approve(id, a) {
+    return toAppointment(
+      await http.post<BackendAppointment>(`${manage(id)}/approve/`, {
+        scheduled_date: a.date,
+        start_time: a.start,
+        ...(a.end ? { end_time: a.end } : {}),
+        ...(a.facilitatorId ? { facilitator: a.facilitatorId } : {}),
+        ...(a.virtualLink?.trim() ? { virtual_link: a.virtualLink.trim() } : {}),
+        ...(a.reason?.trim() ? { reason: a.reason.trim() } : {}),
+      }),
+    )
+  },
+
+  async reject(id, reason) {
+    return toAppointment(await http.post<BackendAppointment>(`${manage(id)}/reject/`, { reason }))
+  },
+
+  async cancelAsStaff(id, reason) {
+    return toAppointment(await http.post<BackendAppointment>(`${manage(id)}/cancel/`, { reason }))
+  },
+
+  /** La agenda se consulta por semanas (lunes a domingo) y se recorta a [from, to]. */
+  async listAgenda(from, to) {
+    const weeks: string[] = []
+    for (let w = mondayOf(from); w <= to; w = addDaysISO(w, 7)) weeks.push(w)
+    const results = await Promise.all(weeks.map((date) => http.get<{ appointments: BackendAppointment[] }>('/advisories/agenda/', { query: { view: 'week', date } })))
+    return results
+      .flatMap((r) => r.appointments)
+      .map(toAppointment)
+      .filter((a) => a.date >= from && a.date <= to)
+      .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
+  },
+
+  async getAgendaDetail(id) {
+    return toAppointment(await http.get<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/`))
+  },
+
+  async record(id, data) {
+    return toAppointment(await http.post<BackendAppointment>(`/advisories/agenda/appointments/${numId(id)}/record/`, { attended: data.attended, result: data.result }))
+  },
+
+  /** 400: no asistió, ya calificó o nota fuera de rango; 409: aún no está finalizada. */
+  async rate(id, data) {
+    return toAppointment(
+      await http.post<BackendAppointment>(`/advisories/appointments/${numId(id)}/rate/`, { quality_rating: data.rating, ...(data.comment?.trim() ? { comment: data.comment.trim() } : {}) }),
+    )
   },
 }

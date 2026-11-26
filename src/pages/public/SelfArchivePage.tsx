@@ -2,8 +2,8 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { StatusBadge } from '@/components/ui/StatusBadge'
-import { LoadingState, QueryBoundary } from '@/components/ui/States'
+import { QueryBoundary } from '@/components/ui/States'
+import { externalLinks } from '@/config/externalLinks'
 import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtDateTime } from '@/utils/dates'
@@ -94,15 +94,15 @@ function GuiaAutoarchivo({ body }: { body: string }) {
 /** HU-11: guía de autoarchivo y acceso al depósito del Repositorio Institucional. */
 export default function SelfArchivePage() {
   const info = useQuery({ queryKey: qk.selfArchive, queryFn: () => services.content.getSelfArchive() })
-  const status = useQuery({ queryKey: qk.repositoryStatus, queryFn: () => services.content.getRepositoryStatus() })
-  const depositUrl = status.data?.url ?? info.data?.repositoryUrl ?? null
+  // El depósito se hace en el Repositorio Institucional (sitio externo), no en BiblioUPC.
+  const depositUrl = info.data?.repositoryUrl || externalLinks.repository
 
   return (
     <>
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Recursos', to: '/recursos' }, { label: 'Autoarchivo' }]}
         title={<>Autoarchivo <span className="text-brand-700">en el Repositorio</span></>}
-        description="Cómo depositar tu trabajo de grado o tu producción académica en el Repositorio Institucional: requisitos, formatos y metadatos."
+        description="Cómo depositar tu trabajo de grado o tu producción académica en el Repositorio Institucional: requisitos, formatos y metadatos. El depósito se realiza desde el propio Repositorio."
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.7fr_1fr]">
@@ -128,24 +128,10 @@ export default function SelfArchivePage() {
         <aside className="space-y-4">
           <Card className="border-t-4 border-t-brand-600">
             <CardHeading icon="library" title="Repositorio Institucional" subtitle="Depósito de trabajos y producción académica" />
-            {status.isLoading ? (
-              <LoadingState label="Verificando disponibilidad…" />
-            ) : (
-              <>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={status.data?.available ? 'Disponible' : 'No disponible'} />
-                  <button type="button" onClick={() => void status.refetch()} className="text-xs font-semibold text-brand-700 hover:underline" disabled={status.isFetching}>
-                    {status.isFetching ? 'Verificando…' : 'Verificar de nuevo'}
-                  </button>
-                </div>
-                {!status.data?.available && <p className="mt-3 text-sm text-ink-soft">{status.data?.message ?? 'No fue posible verificar el repositorio.'}</p>}
-                {depositUrl ? (
-                  <Button href={depositUrl} className="mt-4 w-full" iconRight="external-link" variant={status.data?.available ? 'primary' : 'outline'}>Ir a depositar</Button>
-                ) : (
-                  <p className="mt-3 text-xs text-ink-soft">La Biblioteca aún no ha configurado la dirección de depósito.</p>
-                )}
-              </>
-            )}
+            <p className="text-sm text-ink-soft">
+              El autoarchivo no se hace en BiblioUPC: el depósito se diligencia directamente en el Repositorio Institucional de la Universidad, siguiendo esta guía.
+            </p>
+            <Button href={depositUrl} className="mt-4 w-full" iconRight="external-link">Ir al Repositorio Institucional</Button>
           </Card>
           <Card>
             <CardHeading icon="headset" title="¿Necesitas ayuda?" />
