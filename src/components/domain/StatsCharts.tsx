@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { StatsPoint } from '@/types'
 import { Card, CardHeading } from '@/components/ui/Card'
@@ -26,14 +26,14 @@ const pct = (v: number, total: number) => (total ? `${((v / total) * 100).toFixe
 const tooltipStyle = { borderRadius: 12, border: `1px solid ${GRID}`, fontSize: 12, boxShadow: '0 4px 16px rgba(19,27,46,0.08)' }
 
 /** Dona de participación por servicio, con leyenda que nombra cada porción y su valor (la identidad no depende solo del color). */
-export function ServiceDonut({ data, total }: { data: StatsPoint[]; total: number }) {
+export function ServiceDonut({ data, total, action, compact = false }: { data: StatsPoint[]; total: number; action?: ReactNode; compact?: boolean }) {
   const rows = SERVICES.map((s) => ({ ...s, value: data.find((p) => p.label === s.label)?.value ?? 0 })).filter((s) => s.value > 0)
   const top = [...rows].sort((a, b) => b.value - a.value)[0]
   return (
     <Card className="h-full">
-      <CardHeading icon="pie-chart" title="Participación por servicio" subtitle={top ? `${top.title} concentra el ${pct(top.value, total)} de los usos` : 'Sin usos en el periodo'} />
-      <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,13rem)_1fr]">
-        <div className="relative mx-auto h-52 w-full max-w-[13rem]" role="img" aria-label={`Dona: usos por servicio. ${rows.map((r) => `${r.title}: ${r.value}`).join(', ')}`}>
+      <CardHeading action={action} icon="pie-chart" title="Participación por servicio" subtitle={top ? `${top.title} concentra el ${pct(top.value, total)} de los usos` : 'Sin usos en el periodo'} />
+      <div className={cn('grid items-center gap-4', !compact && 'sm:grid-cols-[minmax(0,13rem)_1fr]')}>
+        <div className={cn('relative mx-auto w-full', compact ? 'h-36 max-w-36' : 'h-52 max-w-[13rem]')} role="img" aria-label={`Dona: usos por servicio. ${rows.map((r) => `${r.title}: ${r.value}`).join(', ')}`}>
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie isAnimationActive={false} data={rows} dataKey="value" nameKey="title" innerRadius="64%" outerRadius="96%" paddingAngle={1.5} stroke="#fff" strokeWidth={2} startAngle={90} endAngle={-270}>
