@@ -8,6 +8,89 @@ import { qk, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtDateTime } from '@/utils/dates'
 
+const TITULOS: Record<string, string> = {
+  Procedimiento: 'Pasos',
+  Requisitos: 'Antes de depositar',
+  Formatos: 'Formatos',
+  Metadatos: 'Datos que te pedirán (metadatos)',
+}
+
+type SeccionGuia = { titulo: string; items: string[] }
+
+function leerGuia(body: string) {
+  const secciones: SeccionGuia[] = []
+  let actual: SeccionGuia | undefined
+  let pdf: string | undefined
+
+  for (const linea of body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+    const encabezado = /^##\s+(.+)$/.exec(linea)
+    if (encabezado) {
+      actual = { titulo: encabezado[1], items: [] }
+      if (actual.titulo !== 'Instructivo') secciones.push(actual)
+      continue
+    }
+
+    const item = linea.replace(/^[-•]\s+/, '')
+    if (actual?.titulo === 'Instructivo') {
+      if (/^https:\/\/\S+$/.test(item)) pdf = item
+      continue
+    }
+    actual?.items.push(item)
+  }
+
+  return { secciones: secciones.filter((seccion) => seccion.items.length), pdf }
+}
+
+function Enlazado({ texto }: { texto: string }) {
+  const partes = texto.split(/(https:\/\/[^\s)]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g)
+
+  return (
+    <>
+      {partes.map((parte, i) => {
+        if (i % 2 === 0) return parte
+        if (parte.startsWith('https://')) {
+          return <a key={i} href={parte} target="_blank" rel="noreferrer" className="text-brand-700 underline">{parte}</a>
+        }
+        return <a key={i} href={'mailto:' + parte} className="text-brand-700 underline">{parte}</a>
+      })}
+    </>
+  )
+}
+
+function GuiaAutoarchivo({ body }: { body: string }) {
+  const { secciones, pdf } = leerGuia(body)
+  if (!secciones.length && !pdf) {
+    return <div className="whitespace-pre-line leading-relaxed text-ink">{body}</div>
+  }
+
+  return (
+    <div className="space-y-5">
+      {secciones.map(({ titulo, items }, indice) => {
+        const Lista = titulo === 'Procedimiento' ? 'ol' : 'ul'
+        return (
+          <section key={indice}>
+            <h3 className="mb-2 font-semibold text-ink">{TITULOS[titulo] ?? titulo}</h3>
+            {titulo === 'Metadatos' ? (
+              <div className="flex flex-wrap gap-2">
+                {items.map((item, i) => <span key={i} className="rounded-full bg-tint px-3 py-1 text-sm">{item}</span>)}
+              </div>
+            ) : (
+              <Lista className={Lista === 'ol' ? 'list-decimal space-y-1 pl-5 text-ink' : 'list-disc space-y-1 pl-5 text-ink'}>
+                {items.map((item, i) => <li key={i}><Enlazado texto={item} /></li>)}
+              </Lista>
+            )}
+          </section>
+        )
+      })}
+      {pdf && (
+        <Button href={pdf} variant="soft" icon="file-text" className="max-w-full !h-auto min-h-10 !whitespace-normal py-2">
+          Descargar el instructivo completo (PDF)
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** HU-11: guía de autoarchivo y acceso al depósito del Repositorio Institucional. */
 export default function SelfArchivePage() {
   const info = useQuery({ queryKey: qk.selfArchive, queryFn: () => services.content.getSelfArchive() })
@@ -29,7 +112,7 @@ export default function SelfArchivePage() {
               data.guide ? (
                 <>
                   <CardHeading icon="file-text" title={data.guide.title} subtitle={data.guide.updatedAt ? `Actualizada: ${fmtDateTime(data.guide.updatedAt)}` : undefined} />
-                  <div className="whitespace-pre-line leading-relaxed text-ink">{data.guide.body}</div>
+                  <GuiaAutoarchivo body={data.guide.body} />
                 </>
               ) : (
                 <div className="rounded-2xl bg-tint p-8 text-center">
