@@ -45,12 +45,16 @@ export default function ReservePage() {
   const [acceptError, setAcceptError] = useState(false)
   const requester = useRequesterData(user)
 
-  const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list() })
+  const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list(), select: (list) => list.filter((s) => s.status === 'Activo') })
   const space = spaces.data?.find((s) => s.id === spaceId)
-  useEffect(() => { if (!spaceId && spaces.data?.length) setSpaceId(spaces.data.find((s) => s.status === 'Activo')?.id ?? '') }, [spaces.data, spaceId])
+  useEffect(() => {
+    if (!spaces.data || space) return
+    setSpaceId(spaces.data[0]?.id ?? '')
+    if (spaceId) setSlot('')
+  }, [spaces.data, space, spaceId])
 
   const weekStart = date ? mondayOf(date) : ''
-  const week = useQuery({ queryKey: qk.week(spaceId, weekStart), queryFn: () => services.spaces.getWeek(spaceId, weekStart), enabled: !!spaceId && !!date })
+  const week = useQuery({ queryKey: qk.week(spaceId, weekStart), queryFn: () => services.spaces.getWeek(spaceId, weekStart), enabled: !!space && !!date })
   // Si la franja elegida deja de estar libre (p. ej. otra persona la reservó), se limpia.
   useEffect(() => {
     if (week.data) setSlot((s) => (week.data[date]?.[s] === 'Disponible' ? s : ''))
@@ -58,7 +62,7 @@ export default function ReservePage() {
 
   // HU-18: si ese día no tiene franjas libres, o la franja elegida se ocupó mientras se llenaba el formulario, se ofrecen alternativas.
   const dayFull = !!week.data?.[date] && SPACE_SLOTS.every(([s, e]) => week.data![date][slotKey(s, e)] !== 'Disponible')
-  const showAlternatives = !!spaceId && !!date && (dayFull || conflict)
+  const showAlternatives = !!space && !!date && (dayFull || conflict)
   const alternatives = useQuery({ queryKey: qk.alternatives(spaceId, date), queryFn: () => services.spaces.suggestAlternatives(spaceId, date, 4), enabled: showAlternatives })
   useEffect(() => setConflict(false), [spaceId, date])
   const pickAlternative = (a: { date: string; start: string; end: string }) => { setConflict(false); setDate(a.date); setSlot(slotKey(a.start, a.end)) }
@@ -126,7 +130,7 @@ export default function ReservePage() {
           <QueryBoundary query={spaces}>
             {(list) => (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {list.filter((s) => s.status === 'Activo').map((s) => <SpaceCard key={s.id} space={s} selected={s.id === spaceId} onSelect={() => { setSpaceId(s.id); setSlot('') }} />)}
+                {list.map((s) => <SpaceCard key={s.id} space={s} selected={s.id === spaceId} onSelect={() => { setSpaceId(s.id); setSlot('') }} />)}
               </div>
             )}
           </QueryBoundary>
@@ -186,7 +190,7 @@ export default function ReservePage() {
             onSubmit={form.handleSubmit(
               (v) => {
                 if (!accept) return setAcceptError(true)
-                if (!requester.valid) return
+                if (!requester.valid || !space || !date || !slot) return
                 reserve.mutate(v)
               },
               () => !accept && setAcceptError(true),
@@ -235,7 +239,7 @@ export default function ReservePage() {
               <TermsCheck checked={accept} onChange={(v) => { setAccept(v); setAcceptError(false) }} error={acceptError} />
             </div>
             <div className="flex flex-wrap gap-3 sm:col-span-2">
-              <Button type="submit" icon="check" loading={reserve.isPending} disabled={!spaceId || !date || !slot}>Confirmar reserva</Button>
+              <Button type="submit" icon="check" loading={reserve.isPending} disabled={!space || !date || !slot}>Confirmar reserva</Button>
               <Button to="/espacios" variant="ghost">Cancelar</Button>
             </div>
           </form>

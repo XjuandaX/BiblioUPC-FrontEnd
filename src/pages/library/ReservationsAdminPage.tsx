@@ -33,7 +33,8 @@ export default function ReservationsAdminPage() {
   const [form, setForm] = useState({ onBehalfOf: '', spaceId: '', date: today(), start: '08:00', end: '10:00', purpose: spacePurposes[0], attendees: 2 })
 
   const query = useQuery({ queryKey: qk.reservations(), queryFn: () => services.spaces.listReservations() })
-  const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list() })
+  const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list(), select: (list) => list.filter((s) => s.status === 'Activo') })
+  const selectedSpace = spaces.data?.find((s) => s.id === form.spaceId)
   const users = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
   // HU-19: el historial completo se pide al abrir el detalle; mientras llega (o si falla) se muestra el de la lista.
   const detailId = dialog?.type === 'detalle' ? dialog.res.id : ''
@@ -124,13 +125,13 @@ export default function ReservationsAdminPage() {
         )}
       </Modal>
 
-      <Modal open={creating} title="Nueva reserva (en nombre de un tercero)" onClose={() => setCreating(false)} size="lg" footer={<><Button variant="ghost" onClick={() => setCreating(false)}>Volver</Button><Button loading={create.isPending} disabled={!form.onBehalfOf || !form.spaceId} onClick={() => create.mutate(undefined)}>Crear reserva</Button></>}>
+      <Modal open={creating} title="Nueva reserva (en nombre de un tercero)" onClose={() => setCreating(false)} size="lg" footer={<><Button variant="ghost" onClick={() => setCreating(false)}>Volver</Button><Button loading={create.isPending} disabled={!form.onBehalfOf || !selectedSpace} onClick={() => create.mutate(undefined)}>Crear reserva</Button></>}>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Solicitante" required>
             {(p) => <Select {...p} value={form.onBehalfOf} onChange={(e) => setForm({ ...form, onBehalfOf: e.target.value })}><option value="">Selecciona…</option>{users.data?.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
           </FormField>
           <FormField label="Espacio" required>
-            {(p) => <Select {...p} value={form.spaceId} onChange={(e) => setForm({ ...form, spaceId: e.target.value })}><option value="">Selecciona…</option>{spaces.data?.filter((s) => s.status === 'Activo').map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}
+            {(p) => <Select {...p} value={selectedSpace?.id ?? ''} onChange={(e) => setForm({ ...form, spaceId: e.target.value })}><option value="">Selecciona…</option>{spaces.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}
           </FormField>
           <FormField label="Fecha">{(p) => <Input {...p} type="date" min={today()} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />}</FormField>
           <FormField label="Asistentes">{(p) => <Input {...p} type="number" min={1} value={form.attendees} onChange={(e) => setForm({ ...form, attendees: Number(e.target.value) })} />}</FormField>

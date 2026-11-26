@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { EmptyState, QueryBoundary } from '@/components/ui/States'
 import { Icon } from '@/components/ui/Icon'
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import { EvolutionChart } from '@/components/domain/EvolutionChart'
+import { ServiceDonut } from '@/components/domain/StatsCharts'
 import { useAuth } from '@/context/AuthContext'
 import { areaLabels, canManageSpaceCatalog } from '@/config/roles'
 import { qk, useQuery } from '@/hooks/useData'
@@ -47,6 +47,8 @@ export default function LibraryDashboardPage() {
     )
   }
 
+  const statsLink = <Button to="/admin/estadisticas" size="sm" variant="ghost" iconRight="arrow-right">Ver estadísticas</Button>
+
   return (
     <>
       <PageHeader title="Panel principal" description={`Bienvenido/a, ${user?.name}. Estas son tus áreas de gestión: ${areas.map((a) => areaLabels[a]).join(', ')}.`} />
@@ -56,23 +58,13 @@ export default function LibraryDashboardPage() {
         </Link>
       )}
 
-      <div className={isAdmin ? 'mb-6 grid gap-6 xl:grid-cols-[1.35fr_1fr]' : 'mb-6'}>
-        {isAdmin && (
-          <Card>
-            <CardHeading icon="bar-chart" title="Solicitudes por mes" subtitle="Todos los servicios · últimos 6 meses" action={<Button to="/admin/estadisticas" size="sm" variant="ghost" iconRight="arrow-right">Ver estadísticas</Button>} />
-            <QueryBoundary query={stats}>{(r) => <EvolutionChart byMonth={r.byMonth} height="h-64" />}</QueryBoundary>
-          </Card>
-        )}
-        {/* Junto al gráfico, las tarjetas se reparten toda su altura para que ambos bordes queden alineados. */}
-        <div className={isAdmin ? 'grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2' : 'grid content-start grid-cols-2 gap-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2'}>
+      <div className={isAdmin ? 'grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]' : 'grid gap-6 xl:grid-cols-[1.5fr_1fr]'}>
+        <div className={isAdmin ? 'grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2' : 'grid content-start grid-cols-2 gap-3 sm:gap-4 xl:col-span-2 [&>*:last-child:nth-child(odd)]:col-span-2'}>
           {canArea('capacitaciones') && <DashboardCard label="Capacitaciones por revisar" value={pendingTraining.length} icon="graduation-cap" tone="violet" />}
           {canArea('espacios') && <DashboardCard label="Reservas por aprobar" value={pendingRes.length} icon="door-open" tone="lime" />}
           {canArea('asesorias') && <DashboardCard label={isAdmin ? 'Asesorías por aprobar' : 'Asesorías de hoy'} value={advisoryCount.data ?? 0} icon="headset" tone="cyan" />}
           {canArea('tablets') && <DashboardCard label="Tablets disponibles" value={available} icon="tablet" tone="orange" />}
         </div>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Card>
           <CardHeading title="Solicitudes pendientes" subtitle="Pendientes de decisión en tus áreas" />
           <ul className="divide-y divide-line">
@@ -95,7 +87,7 @@ export default function LibraryDashboardPage() {
         </Card>
         <Card className="border-brand-100 bg-brand-50/70">
           <CardHeading title="Accesos rápidos" />
-          <div className="space-y-2">
+          <div className={isAdmin ? 'grid grid-cols-2 gap-2 lg:grid-cols-4 [&>a]:min-h-10 [&>a]:h-auto! [&>a]:px-2! [&>a]:py-2 [&>a]:text-center [&>a]:whitespace-normal! [&>a>svg]:shrink-0' : 'space-y-2'}>
             {isAdmin && <Button to="/admin/asesorias" variant="soft" icon="headset" full>Solicitudes de asesoría</Button>}
             {canArea('asesorias') && <Button to="/facilitador/agenda" variant="soft" icon="calendar-days" full>Agenda de asesorías</Button>}
             {canArea('capacitaciones') && <Button to="/biblioteca/capacitaciones" variant="soft" icon="graduation-cap" full>Solicitudes de capacitación</Button>}
@@ -106,6 +98,16 @@ export default function LibraryDashboardPage() {
             {canArea('tablets') && <Button to="/biblioteca/tablets" variant="soft" icon="tablet" full>Inventario de tablets</Button>}
           </div>
         </Card>
+        {isAdmin && (
+          stats.data && !stats.isError ? (
+            <ServiceDonut data={stats.data.byService} total={stats.data.total} action={statsLink} compact />
+          ) : (
+            <Card>
+              <CardHeading icon="pie-chart" title="Participación por servicio" action={statsLink} />
+              <QueryBoundary query={stats}>{() => null}</QueryBoundary>
+            </Card>
+          )
+        )}
       </div>
     </>
   )

@@ -30,16 +30,16 @@ export default function SpacesPage() {
   const [month, setMonth] = useState(today().slice(0, 7))
   const [pick, setPick] = useState<{ date: string; slot: string } | null>(null)
 
-  const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list() })
-  useEffect(() => { if (!spaceId && spaces.data?.length) setSpaceId(spaces.data[0].id) }, [spaces.data, spaceId])
+  const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list(), select: (list) => list.filter((s) => s.status !== 'Inactivo') })
+  useEffect(() => { if (spaces.data && !spaces.data.some((s) => s.id === spaceId)) setSpaceId(spaces.data[0]?.id) }, [spaces.data, spaceId])
   useEffect(() => setPick(null), [spaceId, week, view])
 
   const space = spaces.data?.find((s) => s.id === spaceId)
-  const weekQ = useQuery({ queryKey: qk.week(spaceId ?? '', week), queryFn: () => services.spaces.getWeek(spaceId!, week), enabled: !!spaceId && view === 'semana' })
-  const monthQ = useQuery({ queryKey: qk.month(spaceId ?? '', month), queryFn: () => services.spaces.getMonth(spaceId!, month), enabled: !!spaceId && view === 'mes' })
+  const weekQ = useQuery({ queryKey: qk.week(spaceId ?? '', week), queryFn: () => services.spaces.getWeek(spaceId!, week), enabled: !!space && view === 'semana' })
+  const monthQ = useQuery({ queryKey: qk.month(spaceId ?? '', month), queryFn: () => services.spaces.getMonth(spaceId!, month), enabled: !!space && view === 'mes' })
 
   // Vista mensual: al elegir un día se consultan las franjas de esa semana para mostrar el detalle del día.
-  const dayQ = useQuery({ queryKey: qk.week(spaceId ?? '', pick ? mondayOf(pick.date) : ''), queryFn: () => services.spaces.getWeek(spaceId!, mondayOf(pick!.date)), enabled: !!spaceId && view === 'mes' && !!pick })
+  const dayQ = useQuery({ queryKey: qk.week(spaceId ?? '', pick ? mondayOf(pick.date) : ''), queryFn: () => services.spaces.getWeek(spaceId!, mondayOf(pick!.date)), enabled: !!space && view === 'mes' && !!pick })
 
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDaysISO(week, i)), [week])
   const reserveHref = pick
