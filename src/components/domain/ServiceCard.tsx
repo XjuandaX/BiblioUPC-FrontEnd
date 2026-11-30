@@ -28,9 +28,7 @@ const footerTone: Record<Tone, string> = {
 
 function KohaAccess() {
   const koha = useKoha()
-  return koha.available
-    ? <a href={koha.url} target="_blank" rel="noreferrer" className={cn(footer, footerTone.prestamo)}>Consultar catálogo Koha <Icon name="external-link" size={16} /></a>
-    : <p className={cn(footer, 'bg-tint text-ink-soft')}>{koha.message || 'Catálogo Koha temporalmente no disponible'}</p>
+  return <a href={koha.url} target="_blank" rel="noreferrer" className={cn(footer, footerTone.prestamo)}>Consultar catálogo Koha <Icon name="external-link" size={16} /></a>
 }
 
 /** Pie de la tarjeta: acceso al servicio, aviso de inactivo, inicio de sesión o atención presencial (HU-01, CA3). */
