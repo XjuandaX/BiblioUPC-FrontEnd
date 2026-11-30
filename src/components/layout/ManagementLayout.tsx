@@ -153,7 +153,7 @@ export function ManagementLayout() {
       )}
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-t-4 border-t-lime border-b border-b-line bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6 sm:py-3">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-t-4 border-t-espacios border-b border-b-line bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6 sm:py-3">
           <button type="button" aria-label="Abrir menú" aria-expanded={open} onClick={() => setOpen(true)} className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint lg:hidden">
             <Icon name="menu" />
           </button>

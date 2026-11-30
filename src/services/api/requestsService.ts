@@ -1,3 +1,4 @@
+import { requestStatusLabel } from '@/config/requestStatus'
 import type { IRequestsService } from '../contracts'
 import type { ServiceKind, ServiceRequest } from '@/types'
 import { fmtShort } from '@/utils/dates'
@@ -91,7 +92,7 @@ export const requestsService: IRequestsService = {
         kind,
         title: r.title,
         status: requestStatus(r.status),
-        statusLabel: r.status_label,
+        statusLabel: requestStatusLabel(r.status, r.status_label, kind === 'tablet'),
         createdAt: r.created_at,
         updatedAt: r.created_at,
         scheduledFor: r.scheduled_for?.slice(0, 10),
@@ -111,7 +112,7 @@ export const requestsService: IRequestsService = {
     const proposedDate = d.details.proposed_date
     return {
       fields,
-      history: toHistory(d.history),
+      history: toHistory(d.history, request.kind === 'tablet'),
       closedAt: d.closed_at ?? undefined,
       proposal: d.status === 'RESCHEDULE_PROPOSED' && typeof proposedDate === 'string' ? { date: proposedDate, time: hhmm(String(d.details.proposed_time ?? '')) } : undefined,
     }

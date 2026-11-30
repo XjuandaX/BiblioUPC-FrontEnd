@@ -93,6 +93,7 @@ export interface Page<T> {
 export type StaffRole = Extract<Role, 'administrador' | 'facilitador' | 'gestor_espacios'>
 
 export interface IUsersService {
+  lookup(search: string): Promise<{ id: string; name: string; email: string }[]>
   /** Todos los usuarios o, con `role`, solo quienes tienen ese rol del personal. */
   list(options?: { role?: StaffRole }): Promise<User[]>
   /** HU-07: búsqueda en el servidor por correo, identificación, nombres o apellidos, y filtro por rol. */
@@ -238,6 +239,7 @@ export interface IAdvisoryService {
 
 /** Asistencia con QR en asesorías y capacitaciones. `requestId` es el de la solicitud, no el del módulo. */
 export interface IAttendanceService {
+  registerPerson(requestId: number, userId: string): Promise<void>
   /** Token que el portal dibuja como QR (facilitador de la asesoría o personal que gestiona el servicio). */
   getQr(requestId: number): Promise<AttendanceQr>
   list(requestId: number): Promise<AttendanceRecord[]>
@@ -300,13 +302,14 @@ export interface ITabletsService {
   save(tablet: Partial<Tablet> & Pick<Tablet, 'code'>): Promise<Tablet>
   setStatus(id: string, status: TabletStatus): Promise<Tablet>
   /** HU-22: horas de inicio del día (cada 30 min) para un préstamo de `hours` horas, con las tablets libres. */
-  availability(date: string, hours: number): Promise<TabletSlot[]>
+  availability(date: string, hours: number): Promise<{ slots: TabletSlot[]; total?: number }>
   /**
    * Reserva un préstamo de `hours` horas. La tablet concreta se asigna al entregarla. Si no hay tablets libres lanza
    * `NoTabletsAvailable` con los siguientes horarios libres.
    */
   requestLoan(userId: string, payload: { date: string; start: string; hours: number; requester?: RequesterData }): Promise<TabletLoan>
   /** Lista los préstamos y, al consultarlos, revisa cuáles están vencidos y avisa (HU-24). */
+  getManagedLoan(id: string): Promise<TabletLoan>
   listLoans(filter?: { userId?: string }): Promise<TabletLoan[]>
   /** HU-23: bandeja del personal; el servidor pagina, busca (radicado, usuario o código de tablet) y filtra. */
   listLoansPage(query: LoanPageQuery): Promise<Page<TabletLoan>>
@@ -327,6 +330,7 @@ export interface IStatisticsService {
 }
 
 export interface ISettingsService {
+  rules(): Promise<{ min_notice_days: number; cancel_min_hours: number; tablet_loan_hours: number; tablet_max_loan_hours: number; tablet_max_days_ahead: number; tablet_pickup_minutes: number }>
   get(): Promise<GeneralSettings>
   save(settings: GeneralSettings): Promise<GeneralSettings>
   /** Festivos registrados entre dos fechas, ambas incluidas (lectura pública). */

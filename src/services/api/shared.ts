@@ -1,3 +1,4 @@
+import { requestStatusLabel } from '@/config/requestStatus'
 import type { Modality, RequestHistoryEntry, RequesterData, RequestStatus } from '@/types'
 
 /**
@@ -75,5 +76,5 @@ export interface BackendHistoryEntry {
   changed_by_name?: string | null
   created_at: string
 }
-export const toHistory = (entries: BackendHistoryEntry[] = []): RequestHistoryEntry[] =>
-  entries.map((h) => ({ at: h.created_at, status: h.new_status_display, by: h.changed_by ?? undefined, reason: h.reason || undefined }))
+export const toHistory = (entries: BackendHistoryEntry[] = [], isTablet = false): RequestHistoryEntry[] =>
+  entries.map((h) => ({ at: h.created_at, status: requestStatusLabel(h.new_status, h.new_status_display, isTablet), by: h.changed_by ?? undefined, reason: h.reason || undefined }))

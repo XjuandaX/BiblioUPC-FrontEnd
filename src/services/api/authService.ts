@@ -80,8 +80,9 @@ export const authService: IAuthService = {
       Object.entries(body).forEach(([k, v]) => form.append(k, v))
       form.append('photo', patch.photo ?? '')
       profile = await http.patch<BackendUser>('/me/', form)
-    } else if (Object.keys(body).length) {
-      profile = await http.patch<BackendUser>('/me/', body)
+    }
+    if (patch.signature !== undefined || (patch.photo === undefined && Object.keys(body).length)) {
+      profile = await http.patch<BackendUser>('/me/', { ...(patch.photo === undefined ? body : {}), signature: patch.signature })
     }
     return fetchUser(profile)
   },

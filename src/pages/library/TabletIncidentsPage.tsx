@@ -49,9 +49,9 @@ export default function TabletIncidentsPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <DashboardCard label="Novedades" value={all.length} icon="clipboard-list" tone="brand" hint="Con los filtros de tipo y fecha" />
-        <DashboardCard label="Vencidos o tardíos" value={count(['OVERDUE', 'LATE_RETURN'])} icon="clock" tone="orange" />
-        <DashboardCard label="Daños o pérdidas" value={count(['DAMAGE', 'LOSS'])} icon="alert-triangle" tone="violet" />
-        <DashboardCard label="Accesorios faltantes" value={count(['MISSING_ACCESSORY'])} icon="tablet" tone="cyan" />
+        <DashboardCard label="Vencidos o tardíos" value={count(['OVERDUE', 'LATE_RETURN'])} icon="clock" tone="tablets" />
+        <DashboardCard label="Daños o pérdidas" value={count(['DAMAGE', 'LOSS'])} icon="alert-triangle" tone="capacitaciones" />
+        <DashboardCard label="Accesorios faltantes" value={count(['MISSING_ACCESSORY'])} icon="tablet" tone="asesorias" />
       </div>
 
       <Card padded={false} className="p-2 sm:p-4">

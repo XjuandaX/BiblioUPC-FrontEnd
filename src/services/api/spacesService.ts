@@ -1,3 +1,4 @@
+import { requestStatusLabel } from '@/config/requestStatus'
 import { eachDayOfInterval, endOfMonth, parseISO, startOfMonth } from 'date-fns'
 import type { ISpacesService } from '../contracts'
 import type { BlockKind, CellState, Reservation, Space, SpaceBlock, SpaceStatus, SlotSuggestion } from '@/types'
@@ -165,6 +166,7 @@ const toReservation = (r: BackendReservation, requesterId = ''): Reservation => 
     end: hhmm(r.end_time),
     purpose: r.purpose,
     attendees: r.estimated_attendees,
+    statusLabel: requestStatusLabel(r.status, r.status),
     status: requestStatus(r.status),
     history: r.created_at ? [{ at: r.created_at, by: r.requester?.full_name ?? '', action: 'Solicitud creada' }] : [],
   }
@@ -207,6 +209,7 @@ async function myReservations(userId: string): Promise<Reservation[]> {
     end: hhmm(d.details.end_time),
     purpose: d.details.purpose ?? '',
     attendees: d.details.estimated_attendees ?? 0,
+    statusLabel: requestStatusLabel(d.status, d.status),
     status: requestStatus(d.status),
     history: d.history.map((h) => ({ at: h.created_at, by: h.changed_by ?? '', action: h.new_status_display, reason: h.reason || undefined })),
   }))

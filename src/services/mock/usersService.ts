@@ -14,6 +14,10 @@ const find = (id: string) => {
 const extra = new Map<string, ExtraPermission[]>()
 
 export const usersService: IUsersService = {
+  async lookup(search) {
+    const term = search.trim().toLowerCase()
+    return db.users.filter((u) => u.active && [u.name, u.email, u.institutionalId].some((v) => v?.toLowerCase().includes(term)))
+  },
   async getExtraPermissions(userId) {
     await delay(100)
     return [...(extra.get(userId) ?? [])]

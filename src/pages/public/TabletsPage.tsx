@@ -1,3 +1,4 @@
+import { useRules } from '@/hooks/useRules'
 import type { Tablet, User } from '@/types'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeading } from '@/components/ui/Card'
@@ -18,8 +19,6 @@ import { fmtTime, today } from '@/utils/dates'
 const canSeeInventory = (user: Pick<User, 'role' | 'permissions'>) =>
   user.permissions ? user.permissions.includes('tablets.manage_loans') : user.role === 'administrador'
 
-/** Duración con la que se consulta la disponibilidad (la recomendada al pedir una tablet). */
-const DEFAULT_HOURS = 3
 
 /** Personal de tablets: resumen del inventario (`tablets/manage/`, solo para el personal). */
 function InventorySummary() {
@@ -45,19 +44,23 @@ function InventorySummary() {
 
 /** Comunidad con sesión: cuántas tablets quedan libres hoy (`tablets/availability/`, pide sesión pero no permisos). */
 function TodayAvailability() {
+  const rules = useRules()
+  const hours = rules.data?.tablet_loan_hours ?? 3
   const date = today()
-  const query = useQuery({ queryKey: ['loans', 'availability', date, DEFAULT_HOURS], queryFn: () => services.tablets.availability(date, DEFAULT_HOURS) })
+  const query = useQuery({ queryKey: ['loans', 'availability', date, hours], queryFn: () => services.tablets.availability(date, hours) })
   return (
     <>
-      <CardHeading icon="tablet" title="Disponibilidad de hoy" subtitle={`Tablets libres por hora de inicio, para un préstamo de ${DEFAULT_HOURS} horas`} />
+      <CardHeading icon="tablet" title="Disponibilidad de hoy" subtitle={`Tablets libres por hora de inicio, para un préstamo de ${hours} horas`} />
       <QueryBoundary query={query}>
-        {(slots) => {
+        {({ slots, total }) => {
           const now = new Date().toTimeString().slice(0, 5)
           const upcoming = slots.filter((s) => s.start >= now)
-          if (!upcoming.length) return <p className="rounded-xl bg-slate-50 p-4 text-sm text-ink-soft">Hoy ya no quedan horas de inicio (día sin servicio o fuera del horario). Puedes apartar una tablet para otro día de la semana.</p>
+          const inventory = total !== undefined && <p className="mb-2 font-semibold">Tablets en operación: {total}</p>
+          if (!upcoming.length) return <>{inventory}<p className="rounded-xl bg-slate-50 p-4 text-sm text-ink-soft">Hoy ya no quedan horas de inicio (día sin servicio o fuera del horario). Puedes apartar una tablet para otro día de la semana.</p></>
           const free = upcoming.filter((s) => s.available > 0)
           return (
             <>
+              {inventory}
               <p className="mb-3 text-sm"><span className="text-3xl font-extrabold text-brand-700">{Math.max(...upcoming.map((s) => s.available))}</span> <span className="font-semibold text-ink-soft">tablet(s) libres como máximo en las próximas horas</span></p>
               <ul className="flex flex-wrap gap-2">
                 {upcoming.slice(0, 8).map((s) => (
@@ -98,7 +101,7 @@ export default function TabletsPage() {
         </Card>
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
-        {user && <Button to="/mi-espacio/tablet" icon="tablet" variant="orange">Solicitar una tablet</Button>}
+        {user && <Button to="/mi-espacio/tablet" icon="tablet" variant="tablets">Solicitar una tablet</Button>}
         {staff && <Button to="/biblioteca/prestamos" variant="soft" icon="clipboard-list">Gestionar préstamos</Button>}
         {staff && <Button to="/biblioteca/tablets" variant="ghost" icon="settings">Inventario</Button>}
       </div>

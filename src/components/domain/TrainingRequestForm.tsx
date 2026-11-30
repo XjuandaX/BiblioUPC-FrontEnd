@@ -1,3 +1,4 @@
+import { useRules } from '@/hooks/useRules'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -37,6 +38,7 @@ export function TrainingRequestForm({ showCancel }: { showCancel?: boolean }) {
   // Las capacitaciones las piden estudiantes, docentes y administrativos; el administrativo la pide para su dependencia.
   const administrative = isAdministrative(user)
   const [done, setDone] = useState<TrainingRequest | null>(null)
+  const rules = useRules()
   const lines = useQuery({ queryKey: qk.trainingLines(true), queryFn: () => services.training.listLines(true) })
   const { register, handleSubmit, formState: { errors }, reset } = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
@@ -96,7 +98,7 @@ export function TrainingRequestForm({ showCancel }: { showCancel?: boolean }) {
           </QueryBoundary>
         )}
       </FormField>
-      <FormField label="Fecha deseada" required error={errors.date?.message}>
+      <FormField label="Fecha deseada" hint={rules.data && `Anticipación mínima: ${rules.data.min_notice_days} días hábiles.`} required error={errors.date?.message}>
         {(p) => <Input {...p} type="date" min={daysFromToday(1)} {...register('date')} invalid={p['aria-invalid']} />}
       </FormField>
       <FormField label="Hora deseada" required error={errors.time?.message}>

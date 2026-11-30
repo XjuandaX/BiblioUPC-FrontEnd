@@ -113,8 +113,8 @@ function UsersSection() {
     <>
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
         <DashboardCard label="Usuarios registrados" value={all.length} icon="users" tone="brand" />
-        <DashboardCard label="Facilitadores" value={all.filter((u) => positionOf(u) === 'facilitador').length} icon="headset" tone="cyan" hint="Asesorías y capacitaciones" />
-        <DashboardCard label="Gestores de espacios" value={all.filter((u) => positionOf(u) === 'gestor_espacios').length} icon="door-open" tone="lime" hint="Catálogo, reservas y bloqueos" />
+        <DashboardCard label="Facilitadores" value={all.filter((u) => positionOf(u) === 'facilitador').length} icon="headset" tone="asesorias" hint="Asesorías y capacitaciones" />
+        <DashboardCard label="Gestores de espacios" value={all.filter((u) => positionOf(u) === 'gestor_espacios').length} icon="door-open" tone="espacios" hint="Catálogo, reservas y bloqueos" />
       </div>
 
       <Card className="mb-4 grid gap-3 sm:grid-cols-2">
@@ -130,7 +130,7 @@ function UsersSection() {
               rows={pg.rows}
               rowKey={(u) => u.id}
               columns={[
-                { header: 'Usuario', cell: (u) => <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{initials(u.name)}</span><div><p className="font-semibold">{u.name}{u.id === me?.id && <span className="ml-2 rounded bg-violet-soft px-1.5 py-0.5 text-[10px] font-bold text-violet">Tu cuenta</span>}</p><p className="font-mono text-xs text-ink-soft">{u.email}</p></div></div> },
+                { header: 'Usuario', cell: (u) => <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{initials(u.name)}</span><div><p className="font-semibold">{u.name}{u.id === me?.id && <span className="ml-2 rounded bg-capacitaciones-soft px-1.5 py-0.5 text-[10px] font-bold text-capacitaciones">Tu cuenta</span>}</p><p className="font-mono text-xs text-ink-soft">{u.email}</p></div></div> },
                 { header: 'Tipo', cell: (u) => <span className="text-sm">{u.userType || '—'}</span> },
                 { header: 'Rol', cell: (u) => <span className="flex flex-wrap gap-1">{positionLabels(u).map((x) => <span key={x} className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', positionOf(u) === 'ninguno' ? 'bg-tint text-ink-soft' : 'bg-brand-50 text-brand-800')}>{x}</span>)}</span> },
                 { header: 'Estado', cell: (u) => <StatusBadge status={u.active ? 'Activo' : 'Inactivo'} /> },

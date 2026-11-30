@@ -1,3 +1,4 @@
+import { requestStatusLabel } from '@/config/requestStatus'
 import type { IAdvisoryService } from '../contracts'
 import type { AdvisoryTopic, Appointment, AppointmentStatus, EducationLevel } from '@/types'
 import { addDaysISO, mondayOf } from '@/utils/dates'
@@ -88,6 +89,7 @@ export const toAppointment = (a: BackendAppointment): Appointment => {
     requestId: a.request_id,
     topicId: a.topic_id ? String(a.topic_id) : '',
     topicName: a.topic,
+    statusLabel: requestStatusLabel(a.status, a.status_display ?? a.status),
     status: appointmentStatus(a.status, a.attended),
     modality: MODALITY_FROM_BACKEND[a.modality] ?? 'Presencial',
     need: a.need_description ?? '',

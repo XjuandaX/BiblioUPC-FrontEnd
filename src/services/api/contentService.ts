@@ -27,24 +27,14 @@ interface BackendServiceCategory {
   services: BackendService[]
 }
 
-/**
- * Servicios que el portal ya no ofrece: la Hemeroteca dejó de prestarse y el Repositorio Institucional se consulta
- * desde Recursos. Se ocultan aunque el backend los siga publicando (ver docs/Pendientes_backend.md).
- */
-const RETIRED_SERVICES = new Set(['hemeroteca', 'repositorio-institucional'])
-const RETIRED_CATEGORIES = new Set(['repositorio'])
-export const isRetiredService = (slug: string, categorySlug?: string) => RETIRED_SERVICES.has(slug) || (!!categorySlug && RETIRED_CATEGORIES.has(categorySlug))
-
 const LOOK_BY_CATEGORY: Record<string, { tone: Tone; icon: string }> = {
-  prestamos: { tone: 'orange', icon: 'tablet' },
-  espacios: { tone: 'lime', icon: 'door-open' },
-  repositorio: { tone: 'brand', icon: 'library' },
-  asesorias: { tone: 'cyan', icon: 'headset' },
-  capacitaciones: { tone: 'violet', icon: 'graduation-cap' },
+  prestamos: { tone: 'tablets', icon: 'tablet' },
+  espacios: { tone: 'espacios', icon: 'door-open' },
+  repositorio: { tone: 'repositorio', icon: 'library' },
+  asesorias: { tone: 'asesorias', icon: 'headset' },
+  capacitaciones: { tone: 'capacitaciones', icon: 'graduation-cap' },
 }
 
-// El nombre es el del backend (p. ej. "Préstamo Virtualteca"). Como ese nombre no dice que se trata de tablets,
-// el servicio que lleva a /tablets se etiqueta "Préstamo de tablets" en lugar del nombre de la categoría.
 const tagOf = (s: BackendService, category: { name: string }) => (s.access_url === '/tablets' ? 'Préstamo de tablets' : category.name)
 
 /** Quita las marcas de borrador del backend ("[PENDIENTE: confirmar con la Biblioteca] …"): las fechas y horarios ya están confirmados. */
@@ -61,7 +51,7 @@ const toServiceInfo = (s: BackendService, category: { name: string; slug: string
   to: s.access_url,
   available: s.is_available,
   requiresLogin: s.requires_authentication,
-  ...(LOOK_BY_CATEGORY[category.slug] ?? { tone: 'brand' as Tone, icon: 'layout-grid' }),
+  ...((s.slug === 'prestamo' ? { tone: 'prestamo' as const, icon: 'book-open' } : LOOK_BY_CATEGORY[category.slug]) ?? { tone: 'brand' as Tone, icon: 'layout-grid' }),
 })
 
 // ---------------------------------------------------------------- contenidos (HU-04)
@@ -193,7 +183,7 @@ export const contentService: IContentService = {
   async listServices() {
     // Sin servicios publicados el backend devuelve `categories` vacío: la página muestra el aviso (no hay ejemplos).
     const res = await http.get<{ categories: BackendServiceCategory[] }>('/portal/services/', { auth: false })
-    const entries = res.categories.flatMap((c) => c.services.filter((s) => !isRetiredService(s.slug, c.slug)).map((s) => ({ s, c })))
+    const entries = res.categories.flatMap((c) => c.services.map((s) => ({ s, c })))
     const details = await Promise.all(
       entries.map(({ s }) => http.get<BackendServiceDetail>(`/portal/services/${s.slug}/`, { auth: false }).catch(() => undefined)),
     )
@@ -249,13 +239,12 @@ export const contentService: IContentService = {
   // --- Servicios del portal: `/portal/manage/services/` (por slug) y sus categorías.
   async listManagedServices() {
     const list = await http.all<BackendServiceWrite>('/portal/manage/services/')
-    // La Hemeroteca y el Repositorio Institucional ya no son servicios del portal.
-    return list.filter((s) => !isRetiredService(s.slug)).map(toManagedService)
+    return list.map(toManagedService)
   },
 
   async listServiceCategories() {
     const list = await http.all<{ id: number; name: string; slug: string }>('/portal/manage/service-categories/')
-    return list.filter((c) => !isRetiredService('', c.slug)).map((c) => ({ id: String(c.id), name: c.name, slug: c.slug }))
+    return list.map((c) => ({ id: String(c.id), name: c.name, slug: c.slug }))
   },
 
   async saveService(s, originalSlug) {

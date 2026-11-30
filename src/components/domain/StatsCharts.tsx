@@ -10,17 +10,17 @@ import { cn } from '@/utils/misc'
  * con el validador de paletas: Capacitaciones → Espacios → Asesorías → Tablets. Nunca se asignan por posición.
  */
 export const SERVICES = [
-  { label: 'Capacitación', title: 'Capacitaciones', color: '#a43ac1', icon: 'graduation-cap', tone: 'violet' },
-  { label: 'Reserva de espacio', title: 'Reservas de espacios', color: '#337f33', icon: 'door-open', tone: 'lime' },
-  { label: 'Asesoría', title: 'Asesorías', color: '#2477a4', icon: 'headset', tone: 'cyan' },
-  { label: 'Préstamo de tablet', title: 'Préstamos de tablets', color: '#d4212c', icon: 'tablet', tone: 'orange' },
+  { label: 'Capacitación', title: 'Capacitaciones', color: '#a43ac1', icon: 'graduation-cap', tone: 'capacitaciones' },
+  { label: 'Reserva de espacio', title: 'Reservas de espacios', color: '#337f33', icon: 'door-open', tone: 'espacios' },
+  { label: 'Asesoría', title: 'Asesorías', color: '#2477a4', icon: 'headset', tone: 'asesorias' },
+  { label: 'Préstamo de tablet', title: 'Préstamos de tablets', color: '#d4212c', icon: 'tablet', tone: 'tablets' },
 ] as const
 export type ServiceLabel = (typeof SERVICES)[number]['label']
 
 const INK = '#131b2e'
 const MUTED = '#5b6375'
 const GRID = '#e1e7e1'
-const BRAND = '#3c7f1e'
+const BRAND = '#107b42'
 const pct = (v: number, total: number) => (total ? `${((v / total) * 100).toFixed(v / total < 0.1 ? 1 : 0)} %` : '0 %')
 
 const tooltipStyle = { borderRadius: 12, border: `1px solid ${GRID}`, fontSize: 12, boxShadow: '0 4px 16px rgba(19,27,46,0.08)' }

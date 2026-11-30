@@ -17,6 +17,9 @@ const toRecord = (r: BackendRecord): AttendanceRecord => ({ requestId: r.request
  * hasta `attendance-qr-hours` después; el portal lo dibuja como QR con la URL `/asistencia?token=…`.
  */
 export const attendanceService: IAttendanceService = {
+  async registerPerson(requestId, userId) {
+    await http.post(`/attendance/${requestId}/manual/`, { user: userId })
+  },
   async getQr(requestId) {
     const r = await http.get<{ request_id: number; token: string; valid_from: string; valid_until: string }>(`/attendance/${requestId}/qr/`)
     return { requestId: r.request_id, token: r.token, validFrom: r.valid_from, validUntil: r.valid_until }

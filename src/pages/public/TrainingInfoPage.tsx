@@ -18,12 +18,12 @@ export default function TrainingInfoPage() {
     <>
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Servicios', to: '/servicios' }, { label: 'Capacitaciones' }]}
-        title={<>Capacitaciones <span className="text-violet">y formación</span></>}
+        title={<>Capacitaciones <span className="text-capacitaciones">y formación</span></>}
         description="Estudiantes, docentes y administrativos pueden solicitar una capacitación para su grupo, curso, semillero o dependencia y fortalecer sus competencias informacionales e investigativas."
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.7fr_1fr]">
-        <Card className="border-t-4 border-t-violet">
+        <Card className="border-t-4 border-t-capacitaciones">
           <CardHeading icon="send" title="Solicitar una capacitación" subtitle="Cuéntanos qué necesitas y el equipo de la Biblioteca revisará tu solicitud." />
           {user ? (
             <TrainingRequestForm />
@@ -40,9 +40,9 @@ export default function TrainingInfoPage() {
             ) : (
               <ul className="space-y-3">
                 {list.map((l) => (
-                  <li key={l.id} className="rounded-2xl border border-line/70 border-l-4 border-l-violet bg-white p-4">
+                  <li key={l.id} className="rounded-2xl border border-line/70 border-l-4 border-l-capacitaciones bg-white p-4">
                     <div className="flex items-start gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-soft text-violet"><Icon name="graduation-cap" size={18} /></span>
+                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-capacitaciones-soft text-capacitaciones"><Icon name="graduation-cap" size={18} /></span>
                       <div>
                         <h3 className="font-bold leading-tight">{l.name}</h3>
                         <p className="mt-1 text-sm text-ink-soft">{l.description}</p>

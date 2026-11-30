@@ -4,7 +4,7 @@ import { isOfficeSlot, officeBlocks } from '@/config/schedule'
 import { addDaysISO, fmtTime, minutesToTime, overlaps, timeToMinutes, today } from '@/utils/dates'
 import { clone, delay, nextId } from '@/utils/misc'
 import { parseISO } from 'date-fns'
-import { db, pushRequest, syncRequest } from './db'
+import { db, pushRequest, syncRequest, sessionUserId } from './db'
 import { notify } from './notify'
 import { matches, paginate } from './paginate'
 
@@ -90,7 +90,7 @@ export const tabletsService: ITabletsService = {
 
   async availability(date, hours) {
     await delay(150)
-    return daySlots(date, hours)
+    return { slots: daySlots(date, hours), total: operational() }
   },
 
   async requestLoan(userId, { date, start, hours }) {
@@ -120,6 +120,7 @@ export const tabletsService: ITabletsService = {
     return clone(loan)
   },
 
+  async getManagedLoan(id) { return clone(getLoan(id)) },
   async listLoans(filter) {
     await delay(200)
     reviewOverdue()
@@ -170,7 +171,7 @@ export const tabletsService: ITabletsService = {
     loan.status = 'Entregada'
     loan.tabletId = tablet.id
     loan.tabletCode = tablet.code
-    loan.delivery = { at: new Date().toISOString(), by: data.by, accessories: data.accessories, condition: data.condition, notes: data.notes?.trim() || undefined }
+    loan.delivery = { at: new Date().toISOString(), by: data.by, signature: db.users.find((u) => u.id === sessionUserId())?.signature, accessories: data.accessories, condition: data.condition, notes: data.notes?.trim() || undefined }
     syncRequest(id, 'Aprobada')
     return clone(loan)
   },
@@ -184,7 +185,7 @@ export const tabletsService: ITabletsService = {
     // Con novedad el equipo pasa a mantenimiento hasta que se revise.
     if (tablet) tablet.status = data.condition === 'Con novedad' ? 'En mantenimiento' : 'Disponible'
     loan.status = 'Devuelta'
-    loan.return = { at: new Date().toISOString(), by: data.by, condition: data.condition, accessories: data.accessories, notes: data.notes?.trim() || undefined }
+    loan.return = { at: new Date().toISOString(), by: data.by, signature: db.users.find((u) => u.id === sessionUserId())?.signature, condition: data.condition, accessories: data.accessories, notes: data.notes?.trim() || undefined }
     syncRequest(id, 'Completada')
     return clone(loan)
   },

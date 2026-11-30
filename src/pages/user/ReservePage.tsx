@@ -1,3 +1,4 @@
+import { useRules } from '@/hooks/useRules'
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -33,6 +34,7 @@ const SUPPORT_RESOURCES: { value: SupportResource; label: string }[] = [
 /** RF18: espacio → fecha → disponibilidad → horario → datos → confirmación (validando disponibilidad). */
 export default function ReservePage() {
   const { user } = useAuth()
+  const rules = useRules()
   const qc = useQueryClient()
   const [params] = useSearchParams()
   const [spaceId, setSpaceId] = useState(params.get('space') ?? '')
@@ -121,7 +123,7 @@ export default function ReservePage() {
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Espacios', to: '/espacios' }, { label: 'Reservar espacio' }]}
         title="Reservar un espacio"
-        description="Elige el espacio, la fecha y una franja disponible. La reserva se pide con algunos días de anticipación y queda pendiente hasta que la Biblioteca la apruebe."
+        description={rules.data ? `Solicita la reserva con ${rules.data.min_notice_days} días hábiles de anticipación. Puedes cancelar hasta ${rules.data.cancel_min_hours} horas antes.` : 'Elige el espacio, la fecha y una franja disponible. La Biblioteca revisará tu solicitud.'}
       />
 
       <div className="space-y-6">

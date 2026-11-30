@@ -40,7 +40,7 @@ export default function MyReservationsPage() {
                 { header: 'Radicado', cell: (r) => <span className="font-mono text-xs">#{r.id}</span> },
                 { header: 'Espacio', cell: (r) => <span className="font-semibold">{r.spaceName}</span> },
                 { header: 'Fecha', cell: (r) => `${fmtShort(r.date)} · ${fmtTime(r.start)} – ${fmtTime(r.end)}` },
-                { header: 'Estado', cell: (r) => <StatusBadge status={r.status} /> },
+                { header: 'Estado', cell: (r) => <StatusBadge status={r.statusLabel ?? r.status} /> },
                 {
                   header: 'Acciones',
                   hideLabelOnMobile: true,

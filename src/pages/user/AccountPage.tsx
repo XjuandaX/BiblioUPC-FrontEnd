@@ -1,3 +1,5 @@
+import { SignatureEditor, SignatureView } from '@/components/domain/StaffSignature'
+import type { StaffSignature } from '@/types'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -47,6 +49,7 @@ const semesterLabel = (s?: string) => (!s ? 'No aplica' : /^\d+$/.test(s) ? `${s
 export default function AccountPage() {
   const { user, setUser, role } = useAuth()
   const toast = useToast()
+  const [signature, setSignature] = useState<StaffSignature | null>()
   const [editing, setEditing] = useState(false)
   const requests = useQuery({ queryKey: qk.requests(user?.id), queryFn: () => services.requests.listForUser(user!.id), enabled: !!user })
   const activity = useQuery({ queryKey: [...qk.requests(user?.id), 'activity'], queryFn: () => services.requests.listActivity(), enabled: !!user })
@@ -60,7 +63,7 @@ export default function AccountPage() {
   const staff = staffRoles.includes(role)
   const save = useAction((v: Values) => {
     const campus = v.campus as Campus | ''
-    const common = { phone: v.phone, campus, ...(staff ? { position: v.position } : {}) }
+    const common = { phone: v.phone, campus, ...(staff ? { position: v.position, ...(signature !== undefined ? { signature } : {}) } : {}) }
     return services.auth.updateProfile(user!.id, administrative ? common : { ...common, faculty: v.faculty, program: v.program, semester: v.semester })
   }, {
     success: 'Datos actualizados.',
@@ -101,6 +104,7 @@ export default function AccountPage() {
               <FormField label="Sede">
                 {(p) => <Select {...p} {...form.register('campus')}><option value="">Sin registrar</option>{campuses.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select>}
               </FormField>
+              {staff && <SignatureEditor initial={user.signature} onChange={setSignature} />}
               {staff && (
                 <FormField label="Cargo" hint="Sale en la constancia del préstamo de tablets." error={form.formState.errors.position?.message}>
                   {(p) => <Input {...p} {...form.register('position')} invalid={p['aria-invalid']} placeholder="Ej.: Auxiliar de biblioteca" />}
@@ -137,6 +141,7 @@ export default function AccountPage() {
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Teléfono</dt><dd className="font-semibold">{user.phone || 'Sin registrar'}</dd></div>
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Sede</dt><dd className="font-semibold">{campusLabel(user.campus) || 'Sin registrar'}</dd></div>
+                {staff && user.signature && <SignatureView value={user.signature} />}
                 {staff && <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Cargo</dt><dd className="font-semibold">{user.position || 'Sin registrar'}</dd></div>}
                 {!administrative && <>
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Semestre</dt><dd className="font-semibold">{semesterLabel(user.semester)}</dd></div>
@@ -144,7 +149,7 @@ export default function AccountPage() {
                 <div className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">Programa académico</dt><dd className="font-semibold">{user.program || 'Sin registrar'}</dd></div>
                 </>}
               </dl>
-              <Button className="mt-4" variant="soft" icon="pencil" onClick={() => { form.reset(profileValues(user)); setEditing(true) }}>Actualizar datos</Button>
+              <Button className="mt-4" variant="soft" icon="pencil" onClick={() => { setSignature(undefined); form.reset(profileValues(user)); setEditing(true) }}>Actualizar datos</Button>
             </>
           )}
         </Card>

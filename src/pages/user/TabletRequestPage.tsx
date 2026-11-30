@@ -1,3 +1,4 @@
+import { useRules } from '@/hooks/useRules'
 import { useState } from 'react'
 import type { TabletLoan, TabletNextSlot } from '@/types'
 import { NoTabletsAvailable } from '@/services/contracts'
@@ -15,12 +16,6 @@ import { cn } from '@/utils/misc'
 import { RequesterDataFields, useRequesterData } from '@/components/domain/RequesterDataFields'
 import { TabletConditionsList, useTabletConditions } from '@/components/domain/TabletConditions'
 
-/**
- * Duraciones que se ofrecen (los valores del backend por defecto: 3 horas, máximo 4). Si la Biblioteca cambia el
- * máximo, el backend responde con el motivo y el portal lo muestra.
- */
-const HOUR_OPTIONS = [1, 2, 3, 4]
-
 /** Condiciones de respaldo de este formulario mientras la Biblioteca no publique `condiciones-tablets`. */
 const conditions = [
   'Uso exclusivo dentro del campus para fines académicos.',
@@ -29,14 +24,19 @@ const conditions = [
   'Si no la recoges poco después de la hora de inicio, el préstamo se cancela solo y te avisamos por correo.',
   'Estar a paz y salvo en el sistema bibliotecario. Los retrasos generan recordatorios y novedades.',
 ]
-const DEFAULT_HOURS = 3
+
 
 
 /** HU-22: préstamo de tablet por horas. La hora de inicio es libre (cada 30 minutos) dentro del horario de la Biblioteca. */
 export default function TabletRequestPage() {
   const { user } = useAuth()
   const [date, setDate] = useState('')
-  const [hours, setHours] = useState(DEFAULT_HOURS)
+  const rules = useRules()
+  const defaultHours = rules.data?.tablet_loan_hours ?? 3
+  const maxHours = rules.data?.tablet_max_loan_hours ?? 4
+  const maxDays = rules.data?.tablet_max_days_ahead ?? 7
+  const [selectedHours, setHours] = useState<number>()
+  const hours = Math.min(selectedHours ?? defaultHours, maxHours)
   const [start, setStart] = useState('')
   const [accept, setAccept] = useState(false)
   const requester = useRequesterData(user)
@@ -45,7 +45,7 @@ export default function TabletRequestPage() {
   const [next, setNext] = useState<TabletNextSlot[] | null>(null)
 
   const slots = useQuery({ queryKey: ['loans', 'availability', date, hours], queryFn: () => services.tablets.availability(date, hours), enabled: !!date })
-  const chosen = slots.data?.find((s) => s.start === start)
+  const chosen = slots.data?.slots.find((s) => s.start === start)
 
   const request = useAction(() => services.tablets.requestLoan(user!.id, { date, start, hours, requester: requester.data }), {
     success: 'Tablet reservada.',
@@ -69,7 +69,7 @@ export default function TabletRequestPage() {
         <h1 className="mt-4 text-2xl font-extrabold">¡Tablet reservada!</h1>
         <p className="mt-2 text-ink-soft">Radicado <strong className="font-mono">{done.id}</strong></p>
         <p className="mt-3 text-sm text-ink-soft first-letter:uppercase">{fmt(done.date, "EEEE d 'de' MMMM")} · {fmtTime(done.start)} – {fmtTime(done.end)}</p>
-        <p className="mt-3 rounded-xl bg-tint p-3 text-sm">La tablet <strong>se asigna al recogerla</strong> en el mostrador con tu carné. Recógela a la hora de inicio y devuélvela antes de las <strong>{fmtTime(done.end)}</strong>. Si no la recoges a tiempo, el préstamo se cancela solo y te avisamos por correo.</p>
+        <p className="mt-3 rounded-xl bg-tint p-3 text-sm">La tablet <strong>se asigna al recogerla</strong> en el mostrador con tu carné. Recógela a la hora de inicio y devuélvela antes de las <strong>{fmtTime(done.end)}</strong>. {rules.data && `Tienes ${rules.data.tablet_pickup_minutes} minutos para recogerla. `}Si no la recoges a tiempo, el préstamo se cancela solo y te avisamos por correo.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button to="/mi-espacio/solicitudes">Ver Mis solicitudes</Button>
           <Button variant="soft" onClick={() => { setDone(null); setStart(''); setAccept(false) }}>Hacer otra reserva</Button>
@@ -90,11 +90,11 @@ export default function TabletRequestPage() {
           <Card data-upecito="fecha">
             <CardHeading icon="calendar" title="1. Fecha, duración y hora" />
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Fecha" hint="Para hoy o hasta dentro de 7 días.">{(p) => <Input {...p} type="date" min={today()} max={addDaysISO(today(), 7)} value={date} onChange={(e) => { setDate(e.target.value); setStart(''); setNext(null) }} />}</FormField>
+              <FormField label="Fecha" hint={`Para hoy o hasta dentro de ${maxDays} días.`}>{(p) => <Input {...p} type="date" min={today()} max={addDaysISO(today(), maxDays)} value={date} onChange={(e) => { setDate(e.target.value); setStart(''); setNext(null) }} />}</FormField>
               <FormField label="Duración">
                 {(p) => (
                   <Select {...p} value={hours} onChange={(e) => { setHours(Number(e.target.value)); setStart('') }}>
-                    {HOUR_OPTIONS.map((h) => <option key={h} value={h}>{h} hora{h === 1 ? '' : 's'}{h === DEFAULT_HOURS ? ' (recomendado)' : ''}</option>)}
+                    {Array.from({ length: maxHours }, (_, i) => i + 1).map((h) => <option key={h} value={h}>{h} hora{h === 1 ? '' : 's'}{h === defaultHours ? ' (recomendado)' : ''}</option>)}
                   </Select>
                 )}
               </FormField>
@@ -103,13 +103,13 @@ export default function TabletRequestPage() {
               <div className="mt-5">
                 {slots.isLoading ? <LoadingState label="Consultando disponibilidad…" /> : slots.isError ? (
                   <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{slots.error instanceof Error ? slots.error.message : 'No se pudo consultar la disponibilidad.'}</p>
-                ) : !slots.data?.length ? (
+                ) : !slots.data?.slots.length ? (
                   <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">No hay horas disponibles ese día para un préstamo de {hours} hora{hours === 1 ? '' : 's'} (día sin servicio, horario terminado o fuera del horario). Elige otra fecha o una duración más corta.</p>
                 ) : (
                   <>
                     <p className="mb-2 text-sm font-semibold">Hora de inicio</p>
                     <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Horas de inicio del día">
-                      {slots.data.map((s) => {
+                      {slots.data.slots.map((s) => {
                         const disabled = s.available < 1
                         return (
                           <li key={s.start}>
@@ -147,7 +147,7 @@ export default function TabletRequestPage() {
 
           <Card data-upecito="confirmar">
             <CardHeading icon="tablet" title="2. Confirma tu reserva" />
-            <div className="rounded-xl border-l-4 border-orange bg-tint p-3 text-sm">
+            <div className="rounded-xl border-l-4 border-tablets bg-tint p-3 text-sm">
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Préstamo seleccionado</p>
               <p className={cn('font-semibold first-letter:uppercase', !(date && start) && 'font-normal text-ink-soft')}>
                 {date && start ? `${fmt(date, "EEEE d 'de' MMMM")}, ${fmtTime(start)} – ${fmtTime(chosen?.end ?? start)} (${hours} h)` : 'Elige la fecha, la duración y una hora con equipos disponibles'}

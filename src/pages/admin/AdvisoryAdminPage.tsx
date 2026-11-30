@@ -85,7 +85,7 @@ function Inbox() {
                   { header: 'Solicitante', cell: (a) => <><p className="font-semibold">{a.requester?.name ?? '—'}</p><p className="font-mono text-xs text-ink-soft">#{a.id}</p></> },
                   { header: 'Tema', cell: (a) => <><p>{a.topicName}</p><p className="text-xs text-ink-soft">{a.modality} · {a.groupSize} persona(s)</p></> },
                   { header: 'Fecha', cell: (a) => { const w = whenOf(a); return <><p className="font-semibold first-letter:uppercase">{w.label}</p>{w.desired && <p className="text-xs text-ink-soft">Deseada</p>}</> } },
-                  { header: 'Estado', cell: (a) => <StatusBadge status={a.status} /> },
+                  { header: 'Estado', cell: (a) => <StatusBadge status={a.statusLabel ?? a.status} /> },
                   { header: '', hideLabelOnMobile: true, cell: (a) => <Button size="sm" variant={a.status === 'Pendiente' ? 'primary' : 'soft'} onClick={() => setOpenId(a.id)}>{a.status === 'Pendiente' ? 'Revisar' : 'Ver'}</Button> },
                 ]}
               />
@@ -155,7 +155,7 @@ function RequestModal({ id, onClose }: { id: string | null; onClose: () => void 
           <EmptyState icon="info" title="No se pudo cargar la solicitud" description={detail.error instanceof Error ? detail.error.message : undefined} />
         ) : a && (
           <div className="space-y-4 text-sm">
-            <StatusBadge status={a.status} />
+            <StatusBadge status={a.statusLabel ?? a.status} />
             <dl className="grid gap-2 sm:grid-cols-2">
               {rows.filter(([, v]) => v).map(([k, v]) => (
                 <div key={k} className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">{k}</dt><dd className="break-words font-semibold">{v}</dd></div>

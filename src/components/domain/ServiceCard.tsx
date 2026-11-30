@@ -1,3 +1,4 @@
+import { useKoha } from '@/hooks/useKoha'
 import { Link } from 'react-router-dom'
 import type { ServiceInfo, Tone } from '@/types'
 import { cn } from '@/utils/misc'
@@ -16,11 +17,20 @@ const footer = '-mx-6 -mb-6 mt-5 flex items-center justify-between px-6 py-3.5 t
 
 /** Franja del pie con el color de cada servicio (el mismo de su píldora en la barra superior). */
 const footerTone: Record<Tone, string> = {
-  violet: 'bg-violet text-white hover:bg-violet/90',
-  cyan: 'bg-cyan text-white hover:bg-cyan/90',
-  lime: 'bg-lime text-brand-950 hover:bg-lime/85',
-  orange: 'bg-orange text-white hover:bg-orange/90',
+  capacitaciones: 'bg-capacitaciones text-white hover:bg-capacitaciones/90',
+  asesorias: 'bg-asesorias text-white hover:bg-asesorias/90',
+  espacios: 'bg-espacios text-white hover:bg-espacios/85',
+  tablets: 'bg-tablets text-white hover:bg-tablets/90',
+  repositorio: 'bg-repositorio text-white hover:bg-repositorio/90',
+  prestamo: 'bg-prestamo text-white hover:bg-prestamo/90',
   brand: 'bg-brand-700 text-white hover:bg-brand-800',
+}
+
+function KohaAccess() {
+  const koha = useKoha()
+  return koha.available
+    ? <a href={koha.url} target="_blank" rel="noreferrer" className={cn(footer, footerTone.prestamo)}>Consultar catálogo Koha <Icon name="external-link" size={16} /></a>
+    : <p className={cn(footer, 'bg-tint text-ink-soft')}>{koha.message || 'Catálogo Koha temporalmente no disponible'}</p>
 }
 
 /** Pie de la tarjeta: acceso al servicio, aviso de inactivo, inicio de sesión o atención presencial (HU-01, CA3). */
@@ -29,7 +39,6 @@ function ServiceAccess({ service }: { service: ServiceInfo }) {
   const external = /^https?:/.test(service.to)
   const color = footerTone[service.tone]
   if (service.available === false) return <p className={cn(footer, 'bg-tint text-ink-soft')}>Temporalmente no disponible <Icon name="ban" size={16} /></p>
-  if (!service.to) return <p className={cn(footer, 'bg-tint text-ink-soft')}>Atención presencial en la Biblioteca <Icon name="map-pin" size={16} /></p>
   if (service.requiresLogin && !user) {
     return (
       <Link to="/login" state={{ from: external ? '/servicios' : service.to }} className={cn(footer, color)}>
@@ -37,6 +46,8 @@ function ServiceAccess({ service }: { service: ServiceInfo }) {
       </Link>
     )
   }
+  if (service.id === 'prestamo' && !service.to) return <KohaAccess />
+  if (!service.to) return <p className={cn(footer, 'bg-tint text-ink-soft')}>Atención presencial en la Biblioteca <Icon name="map-pin" size={16} /></p>
   return external ? (
     <a href={service.to} target="_blank" rel="noreferrer" className={cn(footer, color)}>
       Ver servicio <Icon name="external-link" size={16} />
