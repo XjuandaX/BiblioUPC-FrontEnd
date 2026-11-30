@@ -19,8 +19,8 @@ interface BackendSummary {
   by_status: Series
   by_modality: Series
   message: string | null
-  // Propuestos al backend (HU-26); opcionales hasta que existan.
   unique_users?: number
+  // Desgloses opcionales según la versión del backend.
   by_department?: Series
   by_service_month?: Record<string, Series>
   by_service_department?: Record<string, Series>

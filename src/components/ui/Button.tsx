@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { cn } from '@/utils/misc'
 import { Icon } from './Icon'
 
-type Variant = 'primary' | 'soft' | 'outline' | 'ghost' | 'danger' | 'dangerSoft' | 'accent' | 'orange'
+type Variant = 'primary' | 'soft' | 'outline' | 'ghost' | 'danger' | 'dangerSoft' | 'accent' | 'tablets'
 type Size = 'sm' | 'md' | 'lg'
 
 const variants: Record<Variant, string> = {
@@ -14,7 +14,7 @@ const variants: Record<Variant, string> = {
   danger: 'bg-red-600 text-white hover:bg-red-700',
   dangerSoft: 'bg-red-50 text-red-700 hover:bg-red-100',
   accent: 'bg-brand-100 text-brand-900 hover:bg-brand-200',
-  orange: 'bg-orange text-white hover:bg-orange/90 shadow-sm',
+  tablets: 'bg-tablets text-white hover:bg-tablets/90 shadow-sm',
 }
 const sizes: Record<Size, string> = {
   sm: 'h-8 px-3 text-xs gap-1.5',

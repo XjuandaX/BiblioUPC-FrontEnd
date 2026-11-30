@@ -167,7 +167,7 @@ export default function StatisticsPage() {
       <QueryBoundary query={query}>
         {(r) =>
           r.total === 0 ? (
-            <EmptyState icon="bar-chart" title="Sin datos" description={`${r.message ?? 'No hay resultados para los filtros seleccionados.'} Periodo: ${fmtShort(r.from)} – ${fmtShort(r.to)}.`} />
+            <EmptyState icon="bar-chart" title="Sin datos" description={`${r.message ?? 'No hay resultados para los filtros seleccionados.'} ${r.uniqueUsers !== undefined ? `Usuarios únicos: ${r.uniqueUsers}. ` : ''}Periodo: ${fmtShort(r.from)} – ${fmtShort(r.to)}.`} />
           ) : (
             <Report r={r} filters={filters} showServices={all} cross={cross} loadingCross={all && !serverCross && perService.some((q) => q.isLoading)} />
           )
@@ -289,15 +289,15 @@ function Report({ r, filters, showServices, cross, loadingCross }: { r: StatsRep
       {/* Indicadores principales */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <DashboardCard label="Total de usos" value={r.total.toLocaleString('es-CO')} icon="clipboard-list" tone="brand" hint={`${finished} finalizados (${share(finished)})`} />
-        <DashboardCard label="Promedio mensual" value={Math.round(r.total / months).toLocaleString('es-CO')} icon="trending-up" tone="cyan" hint={peak ? `Mes pico: ${monthLabel(peak.label)} (${peak.value})` : undefined} />
-        <DashboardCard label={showServices ? 'Servicio más usado' : 'Uso por estudiantes'} value={showServices ? topService.title : share(students)} icon={showServices ? 'award' : 'graduation-cap'} tone="violet" hint={showServices ? `${topService.v} usos · ${share(topService.v)} del total` : `${students} usos de estudiantes`} />
-        <DashboardCard label="Facultad con más usos" value={faculties[0] ? faculties[0][0].replace(/^Facultad de /, '') : '—'} icon="building" tone="lime" hint={faculties[0] ? `${faculties[0][1]} usos · ${share(faculties[0][1])}` : 'Sin programas informados'} />
+        <DashboardCard label="Promedio mensual" value={Math.round(r.total / months).toLocaleString('es-CO')} icon="trending-up" tone="asesorias" hint={peak ? `Mes pico: ${monthLabel(peak.label)} (${peak.value})` : undefined} />
+        <DashboardCard label={showServices ? 'Servicio más usado' : 'Uso por estudiantes'} value={showServices ? topService.title : share(students)} icon={showServices ? 'award' : 'graduation-cap'} tone="capacitaciones" hint={showServices ? `${topService.v} usos · ${share(topService.v)} del total` : `${students} usos de estudiantes`} />
+        <DashboardCard label="Facultad con más usos" value={faculties[0] ? faculties[0][0].replace(/^Facultad de /, '') : '—'} icon="building" tone="espacios" hint={faculties[0] ? `${faculties[0][1]} usos · ${share(faculties[0][1])}` : 'Sin programas informados'} />
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <MiniStat label="Tasa de finalización" value={share(finished)} detail="Solicitudes que llegaron a «Finalizada»" />
         <MiniStat label="Cancelaciones y rechazos" value={share(dropped)} detail={`${dropped} solicitudes no se prestaron`} />
-        {r.uniqueUsers ? (
-          <MiniStat label="Usuarios únicos" value={r.uniqueUsers.toLocaleString('es-CO')} detail={`${(r.total / r.uniqueUsers).toLocaleString('es-CO', { maximumFractionDigits: 1 })} usos por persona en promedio`} />
+        {r.uniqueUsers !== undefined ? (
+          <MiniStat label="Usuarios únicos" value={r.uniqueUsers.toLocaleString('es-CO')} detail={r.uniqueUsers === 0 ? 'Sin usuarios en el periodo' : `${(r.total / r.uniqueUsers).toLocaleString('es-CO', { maximumFractionDigits: 1 })} usos por persona en promedio`} />
         ) : (
           <MiniStat label="Uso por estudiantes" value={share(students)} detail="Del total de usos con tipo de usuario" />
         )}

@@ -11,7 +11,15 @@ export type Role = 'visitante' | 'estudiante' | 'facilitador' | 'gestor_espacios
  */
 export type Area = 'asesorias' | 'capacitaciones' | 'espacios' | 'tablets'
 
+export interface StaffSignature {
+  path: string
+  width: number
+  height: number
+  signed_at: string
+}
+
 export interface User {
+  signature?: StaffSignature | null
   id: string
   name: string
   email: string
@@ -48,7 +56,7 @@ export interface User {
 export type Campus = 'VALLEDUPAR' | 'AGUACHICA'
 
 /** Lo que se puede cambiar del propio perfil (`PATCH /me/`). La foto va como archivo; null la quita. */
-export type ProfilePatch = Partial<Pick<User, 'phone' | 'program' | 'faculty' | 'semester' | 'position'>> & {
+export type ProfilePatch = Partial<Pick<User, 'phone' | 'program' | 'faculty' | 'semester' | 'position' | 'signature'>> & {
   campus?: Campus | ''
   photo?: File | null
 }
@@ -199,6 +207,7 @@ export interface AppointmentRequester {
 
 /** Solicitud de asesoría (HU-14). La fecha real (`date`, `time`) solo existe cuando la Biblioteca la aprueba. */
 export interface Appointment {
+  statusLabel?: string
   /** Radicado del portal: AS-<id>. */
   id: string
   /** Id de la solicitud en el backend (`request_id`): el de «Mis solicitudes» y el del QR de asistencia. */
@@ -319,6 +328,7 @@ export interface ReservationEvent {
 }
 
 export interface Reservation {
+  statusLabel?: string
   id: string
   spaceId: string
   spaceName: string
@@ -398,7 +408,7 @@ export interface ContentItem {
   order: number
 }
 
-export type Tone = 'violet' | 'cyan' | 'lime' | 'orange' | 'brand'
+export type Tone = 'capacitaciones' | 'asesorias' | 'espacios' | 'tablets' | 'repositorio' | 'prestamo' | 'brand'
 
 export interface ServiceInfo {
   id: string
@@ -683,6 +693,7 @@ export type LoanStatus = 'Reservada' | 'Entregada' | 'Devuelta' | 'Vencida' | 'C
 export type ReturnCondition = 'Buen estado' | 'Con novedad'
 
 export interface TabletLoan {
+  statusLabel?: string
   id: string // radicado
   userId: string
   userName: string
@@ -693,8 +704,8 @@ export interface TabletLoan {
   createdAt: string
   tabletId?: string
   tabletCode?: string
-  delivery?: { at: string; by: string; accessories: string[]; condition: string; notes?: string }
-  return?: { at: string; by: string; condition: ReturnCondition; accessories: string[]; notes?: string }
+  delivery?: { at: string; by: string; signature?: StaffSignature | null; accessories: string[]; condition: string; notes?: string }
+  return?: { at: string; by: string; signature?: StaffSignature | null; condition: ReturnCondition; accessories: string[]; notes?: string }
   /** Se avisó al usuario y al responsable del vencimiento. */
   overdueNotified?: boolean
   /** Novedades registradas en el préstamo (bandeja del personal). */

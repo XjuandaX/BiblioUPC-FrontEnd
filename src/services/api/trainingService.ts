@@ -1,3 +1,4 @@
+import { requestStatusLabel } from '@/config/requestStatus'
 import { ConfirmationRequired, type ITrainingService, type TrainingDecision } from '../contracts'
 import type { Modality, TrainingLine, TrainingRequest } from '@/types'
 import { ApiError, http } from './http'
@@ -63,7 +64,7 @@ const toRequest = (r: BackendTrainingRequest | BackendManagedRequest): TrainingR
     group: r.group_or_subject ?? '',
     participants: r.estimated_participants,
     status: requestStatus(r.status),
-    statusLabel: r.status_display,
+    statusLabel: requestStatusLabel(r.status, r.status_display),
     assignee: managed?.responsible?.name,
     assigneeId: managed?.responsible?.id,
     proposedDate: r.proposed_date ?? undefined,

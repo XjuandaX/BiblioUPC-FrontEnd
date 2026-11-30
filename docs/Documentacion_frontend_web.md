@@ -10,12 +10,12 @@ Este documento describe cómo está construido hoy el **portal web** de BiblioUP
 
 ## 1. Resumen
 
-El portal ya cubre los sprints 1 a 3 y la iteración 4 (Release 1.0). De las 36 funcionalidades que lista el README, **27 están conectadas** al backend Django, **6 son parciales** y **3 siguen con datos de demostración** (actividades, campana de notificaciones y cancelar préstamo de tablet).
+El portal consulta el backend para las reservas, las asesorías, las capacitaciones, los préstamos de tablets, las notificaciones y las estadísticas. El modo de demostración se ejecuta con `npm run dev:mock`.
 
 | Dato | Valor |
 |---|---|
 | Qué es | Portal de servicios de la Biblioteca de la Universidad Popular del Cesar: capacitaciones, asesorías, reserva de espacios, préstamo de tablets, recursos y catálogo Koha |
-| Roles | Visitante, Estudiante, Facilitador y Administrador |
+| Roles | Visitante, Comunidad universitaria, Facilitador, Gestor de espacios y Administración de la biblioteca |
 | Tamaño | 125 archivos en `src/` (≈ 11.500 líneas) |
 | Pantallas | 36 páginas en `src/pages/` |
 | Componentes compartidos | 33 en `src/components/` |
@@ -58,7 +58,6 @@ biblioteca-upc-frontend/
    │  ├─ navigation.ts     Menús: barra pública, píldoras, sidebar y Mi espacio
    │  ├─ externalLinks.ts  URLs de Koha, repositorio y Vortal
    │  ├─ academics.ts      Facultades y programas
-   │  ├─ activities.ts     Lugares de actividades
    │  └─ schedule.ts       Horario de oficina
    ├─ context/
    │  └─ AuthContext.tsx   Sesión del usuario: useAuth()
@@ -125,7 +124,6 @@ Las rutas se protegen con `ProtectedRoute` (por rol o por área asignada) y `Pro
 | `/` | Inicio | `public/HomePage.tsx` |
 | `/servicios` | Servicios | `public/ServicesPage.tsx` |
 | `/recursos` | Recursos y catálogo | `public/ResourcesPage.tsx` |
-| `/actividades` | Actividades | `public/ActivitiesPage.tsx` |
 | `/capacitaciones` | Información de capacitaciones | `public/TrainingInfoPage.tsx` |
 | `/autoarchivo` | Guía de autoarchivo | `public/SelfArchivePage.tsx` |
 | `/asesorias` | Asesorías | `public/AdvisoryPage.tsx` |
@@ -134,7 +132,7 @@ Las rutas se protegen con `ProtectedRoute` (por rol o por área asignada) y `Pro
 | `/login` | Inicio de sesión | `public/LoginPage.tsx` |
 | cualquier otra | Página no encontrada | `public/NotFoundPage.tsx` |
 
-### 4.2 Mi espacio (Estudiante, Facilitador y Administrador)
+### 4.2 Mi espacio (usuarios con sesión)
 
 | Ruta | Pantalla | Archivo |
 |---|---|---|
@@ -157,7 +155,6 @@ Las cuatro primeras van dentro de `user/AccountLayout.tsx`, que pinta las pesta�
 | `/facilitador` | Panel del facilitador | Área **asesorías** |
 | `/facilitador/agenda` | Agenda de asesorías | Área **asesorías** |
 | `/biblioteca/capacitaciones` | Solicitudes de capacitación | Área **capacitaciones** |
-| `/biblioteca/actividades` | Gestión de actividades | Área **actividades** |
 | `/biblioteca/reservas` | Reservas de espacios | Área **espacios** |
 | `/biblioteca/bloqueos` | Bloqueos institucionales | Área **espacios** |
 | `/biblioteca/tablets` | Inventario de tablets | Área **tablets** |
@@ -165,7 +162,7 @@ Las cuatro primeras van dentro de `user/AccountLayout.tsx`, que pinta las pesta�
 | `/admin/contenidos` | Contenidos del portal | Solo Administrador |
 | `/admin/usuarios` | Usuarios y permisos | Solo Administrador |
 | `/admin/lineas-formacion` | Líneas de formación | Solo Administrador |
-| `/admin/asesorias` | Asesorías y jornadas | Solo Administrador |
+| `/admin/asesorias` | Solicitudes y temas de asesoría | Área **asesorías** |
 | `/admin/espacios` | Catálogo de espacios | Solo Administrador |
 | `/admin/estadisticas` | Estadísticas | Solo Administrador |
 | `/admin/parametros` | Parámetros generales | Solo Administrador |
@@ -174,7 +171,7 @@ Las cuatro primeras van dentro de `user/AccountLayout.tsx`, que pinta las pesta�
 
 | Menú | Dónde aparece | Ítems |
 |---|---|---|
-| `publicNav` | Barra superior | Inicio, Servicios, Recursos, Actividades |
+| `publicNav` | Barra superior | Inicio, Servicios y Recursos |
 | `servicePills` | Cinta de píldoras bajo la barra | Capacitaciones, Asesorías, Reserva de espacios, Préstamo de tablets, Recursos y catálogo |
 | `managementNav` | Sidebar de gestión | Grupos: Gestión central, Operación y Administración |
 | `accountNav` | Pestañas de Mi espacio | Mi información, Mis solicitudes, Mis reservas, Notificaciones y Gestión |
@@ -186,11 +183,12 @@ Cada ítem declara `roles` o `area`; la función `canSee()` decide si se muestra
 | Rol | Qué puede hacer | Pantalla inicial |
 |---|---|---|
 | Visitante | Ver el portal público | `/` |
-| Estudiante | Portal + Mi espacio (solicitar, reservar, ver sus solicitudes) | `/mi-espacio` |
-| Facilitador | Lo del estudiante + gestión, **solo en las áreas que le asigna el administrador** | `/biblioteca` |
+| Comunidad universitaria | Portal + Mi espacio (solicitar, reservar, ver sus solicitudes) | `/mi-espacio` |
+| Facilitador | Asesorías y capacitaciones | `/biblioteca` |
+| Gestor de espacios | Reservas y catálogo según sus permisos | `/biblioteca` |
 | Administrador | Acceso total, incluida la Administración | `/biblioteca` |
 
-Las **áreas de gestión** son cinco: asesorías, capacitaciones, actividades, espacios y tablets. El backend maneja otros nombres de rol (Administrador, Facilitador, Personal autorizado, Responsable de préstamos y Usuario); `services/api/roleMapping.ts` los traduce a rol + áreas del frontend.
+Las cuatro áreas de gestión son asesorías, capacitaciones, espacios y tablets. Administración gestiona las cuatro. Los permisos adicionales del usuario habilitan contenidos, fotos del inicio y parámetros.
 
 ## 6. Tema visual
 
@@ -201,13 +199,13 @@ Todo el tema vive en `src/styles/index.css`, dentro del bloque `@theme` de Tailw
 | Token web | Hex | Nombre en la app móvil | Uso en la web |
 |---|---|---|---|
 | `brand-50` | `#E8F4E8` | `primarioSuave` | Fondos suaves, tono de Recursos |
-| `brand-100` | `#D4E7DD` | — (solo web) | Fondos de apoyo |
-| `brand-200` | `#A9CFBB` | — (solo web) | Bordes suaves |
-| `brand-500` | `#42A542` | `verdeUpc` | Solo decorativo, **no para texto** |
+| `brand-100` | `#DCECCE` | — (solo web) | Fondos de apoyo |
+| `brand-200` | `#B8D99C` | — (solo web) | Bordes suaves |
+| `brand-500` | `#67A623` | `verde web` | Solo decorativo, **no para texto** |
 | `brand-600` / `brand-700` | `#107B42` | `verdeOscuroUpc` / `primario` | Botón principal, enlaces, foco del teclado |
 | `brand-800` | `#0B5A30` | `primarioOscuro` | Botón principal al pasar el mouse |
-| `brand-900` | `#084424` | — (solo web) | Texto sobre fondos verdes claros |
-| `brand-950` | `#07381E` | — (solo web) | Bloques muy oscuros |
+| `brand-900` | `#22490F` | — (solo web) | Texto sobre fondos verdes claros |
+| `brand-950` | `#10350A` | — (solo web) | Bloques muy oscuros |
 
 ### 6.2 Neutros
 
@@ -225,14 +223,14 @@ El foco del teclado (`:focus-visible`) es un contorno de 2 px en `#107B42`.
 
 ### 6.3 Colores por servicio (tipo `Tone`)
 
-| Servicio | Tono en el código | Acento | Fondo | ¿Igual a la app? |
-|---|---|---|---|---|
-| Capacitaciones | `violet` | `#A43AC1` | `#F6EBF9` | ✅ |
-| Asesorías | `cyan` | `#2477A4` | `#E9F1F6` | ✅ |
-| Espacios | `lime` | `#337F33` (`lime-ink`) | `#EBF2EB` | ✅ (`#8CCE6B` solo decorativo) |
-| Tablets | `orange` | `#D4212C` | `#FBE9EA` | ✅ (el tono se llama *orange* pero es el rojo) |
-| Recursos y catálogo | `brand` | `#107B42` | `#E8F4E8` | ⚠️ la app usa `#E7F2EC` como fondo de Repositorio |
-| Préstamo | — | — | — | ❌ la web no tiene este servicio (app: `#1B5E86` / `#E8EFF3`) |
+| Servicio | Tono | Acento | Fondo |
+|---|---|---|---|
+| Capacitaciones | `capacitaciones` | #A43AC1 | #F6EBF9 |
+| Asesorías | `asesorias` | #2477A4 | #E9F1F6 |
+| Espacios | `espacios` | #337F33 | #EBF2EB |
+| Tablets | `tablets` | #D4212C | #FBE9EA |
+| Repositorio | `repositorio` | #107B42 | #E7F2EC |
+| Libros (Koha) | `prestamo` | #1B5E86 | #E8EFF3 |
 
 `components/ui/Card.tsx` (`toneStyles`) aplica estos tonos a tarjetas, barras superiores y bordes.
 
@@ -253,7 +251,7 @@ Igual que en la app, el estado siempre lleva su nombre escrito (con un punto de 
 
 ### 6.5 Tipografía
 
-La web carga **Plus Jakarta Sans** (pesos 400 a 800) desde Google Fonts en `index.html` y la define como `--font-sans`. La app móvil usa **Open Sans**, que es la del manual UPC 2024 (pp. 15–16). Ver el punto 1 de la sección 10.
+La web carga Open Sans para texto y títulos en `index.html`, de acuerdo con la tipografía del manual UPC.
 
 ## 7. Componentes reutilizables
 
@@ -261,7 +259,7 @@ La web carga **Plus Jakarta Sans** (pesos 400 a 800) desde Google Fonts en `inde
 
 | Componente | Qué hace |
 |---|---|
-| `Button` | Botón único de la app. Variantes: primary, soft, outline, ghost, danger, dangerSoft, accent y orange. Con `to` navega dentro de la app; con `href` abre un enlace externo |
+| `Button` | Botón único de la app. Variantes: primary, soft, outline, ghost, danger, dangerSoft, accent y tablets. Con `to` navega dentro de la app; con `href` abre un enlace externo |
 | `Card` | Tarjeta blanca con borde; exporta `toneStyles` (colores por servicio) |
 | `Modal` | Diálogo basado en `<dialog>`: el navegador maneja foco, Esc y fondo inerte |
 | `ConfirmDialog` | Confirmación con motivo opcional (rechazar, cancelar…) |
@@ -303,7 +301,7 @@ La web carga **Plus Jakarta Sans** (pesos 400 a 800) desde Google Fonts en `inde
 | `ResourceCard` | Resultado de búsqueda de recursos |
 | `SpaceCard` | Foto del espacio, con marcador mientras no haya foto real |
 | `TrainingRequestForm` | Formulario de solicitud de capacitación con confirmación (RF10) |
-| `RescheduleModal` | Reprogramar una asesoría eligiendo otra franja (HU-14) |
+| `RescheduleModal` | Reprogramar una asesoría proponiendo fecha y hora (HU-14) |
 | `RequestTimeline` | Historial de estados de una solicitud (HU-08) |
 | `NotificationBell` | Campana con contador de no leídas (HU-27) |
 | `EvolutionChart` | Gráfica de solicitudes por mes (Recharts) |
@@ -324,9 +322,7 @@ services                                          services/index.ts
   └─ no → services/mock/*Service.ts → src/mocks (en memoria)
 ```
 
-- **Contratos** (`services/contracts/index.ts`): 11 interfaces agrupadas en `Services` — auth, users, content, requests, training, advisory, spaces, notifications, tablets, statistics y settings. Las páginas solo conocen estas interfaces; por eso **no cambian** al pasar de mock a API.
-- **Modo mixto** (`services/api/index.ts`): parte de la implementación mock y reemplaza los 10 servicios que el backend ya expone. Notificaciones y actividades siguen con datos de ejemplo.
-- **Datos de muestra en gestión** (`services/api/fallback.ts`): mientras el backend no tenga temas de asesoría, tablets o préstamos, esas listas se completan en memoria (los usuarios siempre son los reales). Cuando llegan datos reales, no interviene.
+- Los contratos de `services/contracts/index.ts` se implementan en modo API y en modo demostración. Reservas y notificaciones usan el backend en modo API.
 - **Cliente HTTP** (`services/api/http.ts`): guarda los tokens JWT (`biblioteca.tokens` en `localStorage`), renueva el token, traduce los errores a mensajes en español con nombres de campo amigables (`ApiError`) y maneja la paginación.
 - **Tipos** (`types/index.ts`): todos los modelos (`User`, `ServiceRequest`, `TrainingRequest`, `Appointment`, `Space`, `Reservation`, `Tablet`, `TabletLoan`, `ContentItem`, `StatsReport`, `GeneralSettings`, `AppNotification`…) y las uniones de estado (`RequestStatus`, `LoanStatus`, `TabletStatus`…).
 
@@ -341,19 +337,13 @@ services                                          services/index.ts
 
 ### 8.3 Estado de conexión por módulo
 
-27 de 36 funcionalidades están ✅. Estas son las que faltan (el detalle de cada una está en el README):
-
-| Funcionalidad | Estado | Qué falta |
-|---|---|---|
-| Perfil del usuario (HU-06) | 🟡 | Back: campos de sede, correo de respaldo, reglamento y foto |
-| Catálogo Koha (HU-02) | 🟡 | Front: consultar `GET /portal/koha-opac/` y avisar si no está disponible |
-| Parámetros generales (HU-28) | 🟡 | Back: `cancel-min-hours`; unificar el formato de variables de las plantillas |
-| Mis reservas | 🟡 | Back: listar y cancelar las reservas del usuario |
-| Bloqueos institucionales (HU-20) | 🟡 | Back: listar y eliminar bloqueos |
-| Préstamos vencidos (HU-24) | 🟡 | DevOps: programar `check_overdue_loans`; Front: pantalla de novedades |
-| Actividades | ❌ | Back: módulo completo (modelo, endpoints y rol) |
-| Notificaciones (HU-27) | ❌ | Back: `GET /notifications/` y marcar como leída |
-| Cancelar préstamo de tablet | ❌ | Back: `POST /tablets/loans/<id>/cancel/` |
+| Módulo | Comportamiento en modo API |
+|---|---|
+| Mis reservas | La comunidad consulta sus reservas y puede cancelar las que admite el backend. |
+| Asesorías | La persona propone fecha y hora. Administración revisa la solicitud y confirma la programación. |
+| Notificaciones | La campana y la bandeja permiten leer avisos y marcar todos como leídos. |
+| Préstamos de tablets | La comunidad consulta disponibilidad y cancela reservas. El personal registra entregas y devoluciones, y consulta incidencias y firmas. |
+| Actividades | Oculto mientras el backend carezca del módulo. |
 
 ## 9. Cómo correr el proyecto y convenciones
 
@@ -382,22 +372,24 @@ El backend (Release 1.0) se levanta con Docker desde una carpeta fuera de OneDri
 
 ## 10. Para comparar con la app móvil
 
-Puntos que conviene revisar juntos:
+Ambos clientes usan el catálogo publicado. El servicio `prestamo` corresponde a libros en Koha. El portal consulta las páginas `autoarchivo` y `condiciones-tablets`. La referencia visual compartida es la [paleta de la app](https://github.com/Marysa2006/biblioteca-upc-movil/blob/main/docs/paleta-colores.md).
 
-1. **Tipografía:** la web usa Plus Jakarta Sans y la app Open Sans, que es la del manual. Propuesta: cambiar la web a Open Sans (400, 600 y 700) en `index.html` y `--font-sans`.
-2. **Servicio Préstamo:** la app tiene el acento `#1B5E86` / `#E8EFF3` para *prestamo*; la web no tiene ese servicio. Confirmar si es el préstamo de tablets (en la web va en rojo `#D4212C`) o un servicio distinto.
-3. **Fondo de Recursos / Repositorio:** la web usa `#E8F4E8` (`primarioSuave`) y la app `#E7F2EC`. Elegir uno.
-4. **Nombres de los tonos:** la web los llama por color (`violet`, `cyan`, `lime`, `orange`, `brand`) y la app por servicio (`capacitaciones`, `asesorias`…). `orange` para el rojo de Tablets confunde; conviene renombrarlos por servicio en ambos lados.
-5. **Verdes extra:** `brand-100`, `brand-200`, `brand-900` y `brand-950` solo existen en la web. Agregarlos a la paleta compartida o retirarlos.
-6. **Elevación:** la app usa sombras verdes de Paper (`#F3F7F3` a `#E3EDE3`); la web usa las sombras grises de Tailwind (`shadow-sm`).
-7. **Estados extra:** la web tiene más etiquetas que los 6 estados de la app (Agendada, Inasistencia, Vencida, Devuelta, Entregada…). Usar el mismo mapeo etiqueta → color en los dos lados (tabla 6.4).
+| Código | Solicitud | Préstamo de tablet |
+|---|---|---|
+| PENDING | Pendiente | Reservado |
+| APPROVED | Aprobada | Reservado |
+| RESCHEDULE_PROPOSED | Nueva fecha propuesta | — |
+| IN_PROGRESS | En curso | Entregado |
+| OVERDUE | Vencida | Vencido |
+| COMPLETED | Finalizada | Devuelto |
+| REJECTED | Rechazada | — |
+| CANCELLED | Cancelada | Cancelado |
+
+La web toma de `/statistics/summary/` los usuarios únicos, uso por servicio, estados, tiempos de respuesta, calificaciones, asistentes por servicio y duración de préstamos de tablet. Para la tasa de finalización y las cancelaciones y rechazos usa el total del mismo periodo y filtros. La duración media se refiere a préstamos devueltos.
 
 ## 11. Pendientes y próximos pasos
 
 - [ ] Autenticación institucional (SSO/LDAP) y retiro de `RoleSwitcher` y del usuario demo.
-- [ ] Conectar actividades y notificaciones cuando el backend publique sus endpoints.
-- [ ] Cerrar los 6 módulos 🟡 de la tabla 8.3.
-- [ ] Pasar a contenido administrable los textos fijos: reglamento, condiciones de tablets, datos de contacto, sedes y tipos de usuario.
+- [ ] Pasar a contenido administrable los textos fijos: reglamento, datos de contacto, sedes y tipos de usuario.
 - [ ] Fotografías oficiales (portada y espacios) exportadas desde Figma.
-- [ ] Unificar con la app móvil los puntos de la sección 10.
 - [ ] Meta del proyecto: que al terminar no quede **ningún dato de demostración**.

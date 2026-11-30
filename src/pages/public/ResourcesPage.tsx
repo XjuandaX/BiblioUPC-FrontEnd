@@ -54,7 +54,7 @@ function KohaCard() {
           {koha.checking ? (
             <span className="rounded-full bg-tint px-2 py-0.5 text-[11px] font-bold text-ink-soft">Verificando…</span>
           ) : koha.available ? (
-            <span className="rounded-full bg-lime-soft px-2 py-0.5 text-[11px] font-bold text-lime-ink">Disponible</span>
+            <span className="rounded-full bg-espacios-soft px-2 py-0.5 text-[11px] font-bold text-espacios-ink">Disponible</span>
           ) : (
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">No disponible</span>
           )}

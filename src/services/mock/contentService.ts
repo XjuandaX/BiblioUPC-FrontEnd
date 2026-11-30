@@ -10,10 +10,11 @@ import type { HomePhoto, LibraryGuide, ManagedService, ServiceCategoryOption } f
 const categories: ServiceCategoryOption[] = [
   { id: '1', name: 'Préstamos', slug: 'prestamos' },
   { id: '2', name: 'Espacios', slug: 'espacios' },
+  { id: '3', name: 'Repositorio', slug: 'repositorio' },
   { id: '4', name: 'Asesorías', slug: 'asesorias' },
   { id: '5', name: 'Capacitaciones', slug: 'capacitaciones' },
 ]
-const categoryOf: Record<string, string> = { tablets: '1', espacios: '2', asesorias: '4', capacitaciones: '5' }
+const categoryOf: Record<string, string> = { 'prestamo-virtualteca': '1', prestamo: '1', 'reserva-de-espacios': '2', 'repositorio-institucional': '3', asesorias: '4', capacitaciones: '5' }
 let managedServices: ManagedService[] = mockServices.map((s) => ({
   slug: s.id,
   categoryId: categoryOf[s.id] ?? '1',

@@ -15,6 +15,10 @@ interface BackendUserRole {
 }
 
 export const usersService: IUsersService = {
+  async lookup(search) {
+    const people = await http.all<{ id: string; full_name: string; email: string }>('/users/lookup/', { search })
+    return people.map((p) => ({ id: p.id, name: p.full_name, email: p.email }))
+  },
   async list(options) {
     const users = await http.all<BackendUser>('/users/', { role: options?.role })
     return users.map((u) => toUser(u))

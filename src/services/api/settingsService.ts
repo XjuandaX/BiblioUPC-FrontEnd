@@ -113,6 +113,7 @@ function toSettings(r: Remote): GeneralSettings {
 }
 
 export const settingsService: ISettingsService = {
+  rules: () => http.get('/config/rules/', { auth: false }),
   async get() {
     return toSettings(await fetchRemote())
   },

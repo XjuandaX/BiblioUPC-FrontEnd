@@ -1,3 +1,4 @@
+import { PersonPicker } from '@/components/domain/PersonPicker'
 import { useState } from 'react'
 import type { Reservation, RequestStatus } from '@/types'
 import type { ReservationDecision } from '@/services/contracts'
@@ -35,7 +36,6 @@ export default function ReservationsAdminPage() {
   const query = useQuery({ queryKey: qk.reservations(), queryFn: () => services.spaces.listReservations() })
   const spaces = useQuery({ queryKey: qk.spaces, queryFn: () => services.spaces.list(), select: (list) => list.filter((s) => s.status === 'Activo') })
   const selectedSpace = spaces.data?.find((s) => s.id === form.spaceId)
-  const users = useQuery({ queryKey: qk.users, queryFn: () => services.users.list() })
   // HU-19: el historial completo se pide al abrir el detalle; mientras llega (o si falla) se muestra el de la lista.
   const detailId = dialog?.type === 'detalle' ? dialog.res.id : ''
   const detail = useQuery({ queryKey: ['reservations', 'detail', detailId], queryFn: () => services.spaces.getReservation(detailId), enabled: !!detailId })
@@ -52,7 +52,7 @@ export default function ReservationsAdminPage() {
 
   return (
     <>
-      <PageHeader title="Gestión de reservas" description="Crea reservas en nombre de terceros y revisa, aprueba, rechaza, modifica o cancela solicitudes." actions={<Button icon="plus" onClick={() => setCreating(true)}>Nueva reserva</Button>} />
+      <PageHeader title="Gestión de reservas" description="Crea reservas en nombre de terceros y revisa, aprueba, rechaza, modifica o cancela solicitudes." actions={<Button icon="plus" onClick={() => { setForm({ ...form, onBehalfOf: '' }); setCreating(true) }}>Nueva reserva</Button>} />
       <Card padded={false} className="p-2 sm:p-4">
         <QueryBoundary query={query}>
           {(all) => (
@@ -96,7 +96,7 @@ export default function ReservationsAdminPage() {
       >
         {dialog && (
           <div className="space-y-4 text-sm">
-            <StatusBadge status={dialog.res.status} />
+            <StatusBadge status={dialog.res.statusLabel ?? dialog.res.status} />
             <dl className="grid gap-3 sm:grid-cols-2">
               {[
                 ['Solicitante', dialog.res.requesterName],
@@ -127,9 +127,7 @@ export default function ReservationsAdminPage() {
 
       <Modal open={creating} title="Nueva reserva (en nombre de un tercero)" onClose={() => setCreating(false)} size="lg" footer={<><Button variant="ghost" onClick={() => setCreating(false)}>Volver</Button><Button loading={create.isPending} disabled={!form.onBehalfOf || !selectedSpace} onClick={() => create.mutate(undefined)}>Crear reserva</Button></>}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Solicitante" required>
-            {(p) => <Select {...p} value={form.onBehalfOf} onChange={(e) => setForm({ ...form, onBehalfOf: e.target.value })}><option value="">Selecciona…</option>{users.data?.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
-          </FormField>
+          {creating && <PersonPicker label="Solicitante" value={form.onBehalfOf} onChange={(id) => setForm({ ...form, onBehalfOf: id })} />}
           <FormField label="Espacio" required>
             {(p) => <Select {...p} value={selectedSpace?.id ?? ''} onChange={(e) => setForm({ ...form, spaceId: e.target.value })}><option value="">Selecciona…</option>{spaces.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}
           </FormField>
@@ -178,7 +176,7 @@ function ReservationList({ all, filter, setFilter, text, setText, onOpen }: List
               { header: 'Solicitante', cell: (r) => <><p className="font-semibold">{r.requesterName}</p><p className="font-mono text-xs text-ink-soft">#{r.id}</p></> },
               { header: 'Espacio', cell: (r) => <><p>{r.spaceName}</p><p className="text-xs text-ink-soft">{r.purpose} · {r.attendees} pers.</p></> },
               { header: 'Fecha y hora', cell: (r) => `${fmtShort(r.date)} · ${fmtTime(r.start)} – ${fmtTime(r.end)}` },
-              { header: 'Estado', cell: (r) => <StatusBadge status={r.status} /> },
+              { header: 'Estado', cell: (r) => <StatusBadge status={r.statusLabel ?? r.status} /> },
             ]}
           />
           <Pagination page={pg.page} pages={pg.pages} total={pg.total} onChange={pg.setPage} />

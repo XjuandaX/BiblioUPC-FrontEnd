@@ -27,9 +27,9 @@ export default function FacilitatorDashboardPage() {
           return (
             <div className="space-y-6">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-                <DashboardCard label="Asesorías de hoy" value={todayList.length} icon="calendar-days" tone="cyan" />
+                <DashboardCard label="Asesorías de hoy" value={todayList.length} icon="calendar-days" tone="asesorias" />
                 <DashboardCard label="Por atender esta semana" value={week.length} icon="clipboard-list" tone="brand" />
-                <DashboardCard label="Completadas (30 días)" value={all.filter((a) => a.status === 'Completada').length} icon="check-circle" tone="violet" />
+                <DashboardCard label="Completadas (30 días)" value={all.filter((a) => a.status === 'Completada').length} icon="check-circle" tone="capacitaciones" />
               </div>
               <Card>
                 <CardHeading title="Asesorías de hoy" />

@@ -60,10 +60,10 @@ export default function LibraryDashboardPage() {
 
       <div className={isAdmin ? 'grid items-start gap-6 xl:grid-cols-5' : 'grid gap-6 xl:grid-cols-[1.5fr_1fr]'}>
         <div className={isAdmin ? 'grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 xl:col-span-2 [&>*:last-child:nth-child(odd)]:col-span-2' : 'grid content-start grid-cols-2 gap-3 sm:gap-4 xl:col-span-2 [&>*:last-child:nth-child(odd)]:col-span-2'}>
-          {canArea('capacitaciones') && <DashboardCard label="Capacitaciones por revisar" value={pendingTraining.length} icon="graduation-cap" tone="violet" />}
-          {canArea('espacios') && <DashboardCard label="Reservas por aprobar" value={pendingRes.length} icon="door-open" tone="lime" />}
-          {canArea('asesorias') && <DashboardCard label={isAdmin ? 'Asesorías por aprobar' : 'Asesorías de hoy'} value={advisoryCount.data ?? 0} icon="headset" tone="cyan" />}
-          {canArea('tablets') && <DashboardCard label="Tablets disponibles" value={available} icon="tablet" tone="orange" />}
+          {canArea('capacitaciones') && <DashboardCard label="Capacitaciones por revisar" value={pendingTraining.length} icon="graduation-cap" tone="capacitaciones" />}
+          {canArea('espacios') && <DashboardCard label="Reservas por aprobar" value={pendingRes.length} icon="door-open" tone="espacios" />}
+          {canArea('asesorias') && <DashboardCard label={isAdmin ? 'Asesorías por aprobar' : 'Asesorías de hoy'} value={advisoryCount.data ?? 0} icon="headset" tone="asesorias" />}
+          {canArea('tablets') && <DashboardCard label="Tablets disponibles" value={available} icon="tablet" tone="tablets" />}
         </div>
         <Card className={isAdmin ? 'xl:col-span-3' : undefined}>
           <CardHeading title="Solicitudes pendientes" subtitle="Pendientes de decisión en tus áreas" />
@@ -71,13 +71,13 @@ export default function LibraryDashboardPage() {
             {canArea('capacitaciones') && pendingTraining.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div><p className="font-bold">{r.requesterName}</p><p className="text-sm text-ink-soft">Capacitación · {r.lineName} · {fmtShort(r.date)}</p></div>
-                <div className="flex items-center gap-2"><StatusBadge status={r.status} /><Link to="/biblioteca/capacitaciones" className="text-sm font-bold text-brand-700">Revisar</Link></div>
+                <div className="flex items-center gap-2"><StatusBadge status={r.statusLabel ?? r.status} /><Link to="/biblioteca/capacitaciones" className="text-sm font-bold text-brand-700">Revisar</Link></div>
               </li>
             ))}
             {canArea('espacios') && pendingRes.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div><p className="font-bold">{r.requesterName}</p><p className="text-sm text-ink-soft">Reserva · {r.spaceName} · {fmtShort(r.date)} {fmtTime(r.start)}</p></div>
-                <div className="flex items-center gap-2"><StatusBadge status={r.status} /><Link to="/biblioteca/reservas" className="text-sm font-bold text-brand-700">Revisar</Link></div>
+                <div className="flex items-center gap-2"><StatusBadge status={r.statusLabel ?? r.status} /><Link to="/biblioteca/reservas" className="text-sm font-bold text-brand-700">Revisar</Link></div>
               </li>
             ))}
             {(canArea('capacitaciones') ? pendingTraining.length : 0) + (canArea('espacios') ? pendingRes.length : 0) === 0 && (

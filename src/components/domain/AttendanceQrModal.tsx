@@ -1,14 +1,26 @@
+import { PersonPicker } from './PersonPicker'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { EmptyState, LoadingState } from '@/components/ui/States'
-import { useQuery } from '@/hooks/useData'
+import { useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { fmtDateTime } from '@/utils/dates'
 
 /** URL del portal que lleva el token: al escanearla con el celular, el asistente inicia sesión y queda registrado. */
 export const attendanceUrl = (token: string) => `${window.location.origin}/asistencia?token=${encodeURIComponent(token)}`
+
+function RegisterPerson({ requestId }: { requestId: number }) {
+  const [person, setPerson] = useState('')
+  const register = useAction(() => services.attendance.registerPerson(requestId, person), {
+    success: 'Asistencia registrada.', invalidate: ['attendance'], onSuccess: () => setPerson(''),
+  })
+  return <div className="grid gap-2">
+    <PersonPicker label="Asistente" value={person} onChange={setPerson} />
+    <Button disabled={!person} loading={register.isPending} onClick={() => register.mutate(undefined)}>Registrar asistencia</Button>
+  </div>
+}
 
 interface Props {
   /** `request_id` de la asesoría o la capacitación (no su id del módulo). null = cerrado. */
@@ -60,6 +72,7 @@ export function AttendanceQrModal({ requestId, title, onClose }: Props) {
               {notYet ? 'Aún no está abierto: ' : expired ? 'Ya venció: ' : 'Abierto: '}
               sirve desde el <strong>{fmtDateTime(qr.data.validFrom)}</strong> hasta el <strong>{fmtDateTime(qr.data.validUntil)}</strong>.
             </p>
+            {open && !notYet && <RegisterPerson key={requestId} requestId={requestId} />}
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="font-bold">Asistentes registrados ({list.data?.length ?? 0})</p>

@@ -1,3 +1,4 @@
+import { loanStatusCode, requestStatusLabel } from '@/config/requestStatus'
 import type { IRequestsService } from '../contracts'
 import { clone, delay } from '@/utils/misc'
 import { db, syncRequest } from './db'
@@ -8,6 +9,8 @@ export const requestsService: IRequestsService = {
   async listForUser(userId) {
     await delay()
     return clone(db.requests.filter((r) => r.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))).map((r) => {
+      const loan = r.kind === 'tablet' && db.loans.find((l) => l.id === r.id)
+      if (loan) return { ...r, statusLabel: requestStatusLabel(loanStatusCode[loan.status], loan.status, true) }
       const training = db.trainingRequests.find((x) => x.id === r.id)
       return { ...r, awaitingAnswer: training?.status === 'En revisión' && !!training.proposedDate }
     })

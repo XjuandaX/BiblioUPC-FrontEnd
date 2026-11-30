@@ -26,11 +26,11 @@ export const publicNav: NavItem[] = [
 ]
 
 /** Accesos por servicio (cinta de píldoras bajo la barra superior). */
-export const servicePills: (NavItem & { tone: 'violet' | 'cyan' | 'lime' | 'orange' | 'brand' })[] = [
-  { label: 'Capacitaciones', to: '/capacitaciones', icon: 'graduation-cap', tone: 'violet' },
-  { label: 'Asesorías', to: '/asesorias', icon: 'headset', tone: 'cyan' },
-  { label: 'Reserva de espacios', to: '/espacios', icon: 'door-open', tone: 'lime' },
-  { label: 'Préstamo de tablets', to: '/tablets', icon: 'tablet', tone: 'orange' },
+export const servicePills: (NavItem & { tone: 'capacitaciones' | 'asesorias' | 'espacios' | 'tablets' | 'brand' })[] = [
+  { label: 'Capacitaciones', to: '/capacitaciones', icon: 'graduation-cap', tone: 'capacitaciones' },
+  { label: 'Asesorías', to: '/asesorias', icon: 'headset', tone: 'asesorias' },
+  { label: 'Reserva de espacios', to: '/espacios', icon: 'door-open', tone: 'espacios' },
+  { label: 'Préstamo de tablets', to: '/tablets', icon: 'tablet', tone: 'tablets' },
 ]
 
 /** Sidebar del área de gestión. Cada ítem se muestra según el rol y las áreas asignadas. */

@@ -1,3 +1,4 @@
+import { useRules } from '@/hooks/useRules'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
@@ -56,6 +57,8 @@ type Parsed = z.output<typeof schema>
  * la solicitud y, al aprobarla, asigna la fecha real y quién la atiende. Ya no se escoge una franja libre.
  */
 export default function AdvisoryPage() {
+  const rules = useRules()
+
   const { user } = useAuth()
   const navigate = useNavigate()
   const [topicId, setTopicId] = useState<string>()
@@ -166,8 +169,8 @@ export default function AdvisoryPage() {
           {(list) => (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {list.map((t: AdvisoryTopic) => (
-                <button key={t.id} type="button" onClick={() => setTopicId(t.id)} aria-pressed={topicId === t.id} className={cn('rounded-2xl border-2 bg-white p-4 text-left transition-shadow hover:shadow-md', topicId === t.id ? 'border-cyan shadow-md' : 'border-line/70')}>
-                  <span className="grid size-10 place-items-center rounded-xl bg-cyan-soft text-cyan"><Icon name={t.icon} /></span>
+                <button key={t.id} type="button" onClick={() => setTopicId(t.id)} aria-pressed={topicId === t.id} className={cn('rounded-2xl border-2 bg-white p-4 text-left transition-shadow hover:shadow-md', topicId === t.id ? 'border-asesorias shadow-md' : 'border-line/70')}>
+                  <span className="grid size-10 place-items-center rounded-xl bg-asesorias-soft text-asesorias"><Icon name={t.icon} /></span>
                   <h3 className="mt-3 font-bold">{t.name}</h3>
                   <p className="text-xs text-ink-soft">{t.description}</p>
                 </button>
@@ -187,16 +190,16 @@ export default function AdvisoryPage() {
         <form onSubmit={onSubmit} noValidate className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <Card>
             <CardHeading icon="calendar" title="2. Datos de la solicitud" subtitle="Lo que necesitas y cuándo te gustaría la sesión" />
-            <div className="mb-4 rounded-xl border-l-4 border-cyan bg-tint p-3 text-sm">
+            <div className="mb-4 rounded-xl border-l-4 border-asesorias bg-tint p-3 text-sm">
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Temática seleccionada</p>
-              <p className="font-bold text-cyan">{topic.name}</p>
+              <p className="font-bold text-asesorias">{topic.name}</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <p className="mb-1.5 text-sm font-semibold">Modalidad</p>
                 <Segmented label="Modalidad" value={modality} onChange={setModality} options={[{ value: 'Virtual', label: 'Virtual' }, { value: 'Presencial', label: 'Presencial' }]} />
               </div>
-              <FormField label="Fecha deseada" required error={errors.desiredDate?.message ?? (sunday ? 'Los domingos la Biblioteca no atiende.' : undefined)} hint="Pídela con algunos días de anticipación y en un día hábil.">
+              <FormField label="Fecha deseada" required error={errors.desiredDate?.message ?? (sunday ? 'Los domingos la Biblioteca no atiende.' : undefined)} hint={rules.data ? `Anticipación mínima: ${rules.data.min_notice_days} días hábiles.` : 'Pídela con anticipación y en un día hábil.'}>
                 {(p) => <Input {...p} type="date" min={addDaysISO(today(), 1)} {...form.register('desiredDate', { onChange: () => form.setValue('desiredTime', '') })} invalid={p['aria-invalid']} />}
               </FormField>
               <FormField label="Hora deseada" required error={errors.desiredTime?.message} hint="La sesión dura aproximadamente 1 hora.">

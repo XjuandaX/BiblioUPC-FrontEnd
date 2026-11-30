@@ -5,6 +5,11 @@ import { db } from './db'
 import { matches, paginate } from './paginate'
 
 export const settingsService: ISettingsService = {
+  async rules() {
+    const { minNoticeDays, minHoursToCancel, limits } = db.settings
+    return { min_notice_days: minNoticeDays, cancel_min_hours: minHoursToCancel, tablet_loan_hours: limits.tabletLoanHours,
+      tablet_max_loan_hours: limits.tabletMaxLoanHours, tablet_max_days_ahead: limits.tabletMaxDaysAhead, tablet_pickup_minutes: limits.tabletPickupMinutes }
+  },
   async get() {
     await delay(200)
     return clone(db.settings)

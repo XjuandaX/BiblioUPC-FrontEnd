@@ -1,3 +1,4 @@
+import { requestStatusLabel } from '@/config/requestStatus'
 import { NoTabletsAvailable, type ITabletsService } from '../contracts'
 import type { IncidentTypeCode, LoanStatus, ReturnCondition, Tablet, TabletIncident, TabletLoan, TabletNextSlot, TabletStatus } from '@/types'
 import { ApiError, http } from './http'
@@ -18,6 +19,7 @@ interface BackendRecord {
   device_condition: 'GOOD' | 'MINOR_ISSUES' | 'DAMAGED'
   accessories: string
   observations: string
+  responsible_signature?: import('@/types').StaffSignature | null
   responsible: string
 }
 
@@ -84,17 +86,19 @@ const toLoan = (l: BackendLoan): TabletLoan => ({
   date: l.reserved_date,
   start: hhmm(l.start_time),
   end: hhmm(l.due_time),
+  statusLabel: requestStatusLabel(l.status, l.status, true),
   status: LOAN_STATUS[l.status] ?? 'Reservada',
   createdAt: l.conditions_accepted_at ?? `${l.reserved_date}T${l.start_time}`,
   tabletCode: l.tablet ?? undefined,
   tabletId: l.tablet ?? undefined,
   delivery: l.delivery
-    ? { at: l.delivery.delivered_at ?? '', by: l.delivery.responsible, accessories: toList(l.delivery.accessories), condition: CONDITION_LABEL[l.delivery.device_condition], notes: l.delivery.observations || undefined }
+    ? { at: l.delivery.delivered_at ?? '', by: l.delivery.responsible, signature: l.delivery.responsible_signature, accessories: toList(l.delivery.accessories), condition: CONDITION_LABEL[l.delivery.device_condition], notes: l.delivery.observations || undefined }
     : undefined,
   return: l.return_record
     ? {
         at: l.return_record.returned_at ?? '',
         by: l.return_record.responsible,
+        signature: l.return_record.responsible_signature,
         condition: (l.return_record.device_condition === 'GOOD' ? 'Buen estado' : 'Con novedad') as ReturnCondition,
         accessories: toList(l.return_record.accessories),
         notes: l.return_record.observations || undefined,
@@ -156,8 +160,8 @@ export const tabletsService: ITabletsService = {
   },
 
   async availability(date, hours) {
-    const res = await http.get<{ slots: { start: string; end: string; available: number }[] }>('/tablets/availability/', { query: { date, hours } })
-    return res.slots.map((s) => ({ start: hhmm(s.start), end: hhmm(s.end), available: s.available }))
+    const res = await http.get<{ total?: number; slots: { start: string; end: string; available: number }[] }>('/tablets/availability/', { query: { date, hours } })
+    return { total: res.total, slots: res.slots.map((s) => ({ start: hhmm(s.start), end: hhmm(s.end), available: s.available })) }
   },
 
   async requestLoan(_userId, payload) {
@@ -173,6 +177,10 @@ export const tabletsService: ITabletsService = {
       }
       throw e
     }
+  },
+
+  async getManagedLoan(id) {
+    return toLoan(await http.get<BackendLoan>(`/tablets/manage/loans/${loanPk(id)}/`))
   },
 
   async listLoans(filter) {

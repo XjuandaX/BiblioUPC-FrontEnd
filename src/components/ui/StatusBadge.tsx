@@ -7,7 +7,7 @@ const tones = {
   blue: 'bg-sky-100 text-sky-800',
   violet: 'bg-done-soft text-done',
   gray: 'bg-slate-100 text-slate-600',
-  lime: 'bg-lime-soft text-brand-900',
+  lime: 'bg-espacios-soft text-brand-900',
 } as const
 
 type Tone = keyof typeof tones
@@ -27,6 +27,11 @@ const map: Record<string, Tone> = {
   Agendada: 'blue',
   'Por atender': 'blue',
   Inasistencia: 'red',
+  Reservado: 'blue',
+  Entregado: 'violet',
+  Vencido: 'red',
+  Devuelto: 'green',
+  Cancelado: 'gray',
   Reservada: 'blue',
   Entregada: 'violet',
   Devuelta: 'green',

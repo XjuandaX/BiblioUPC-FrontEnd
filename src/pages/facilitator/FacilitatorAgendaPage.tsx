@@ -118,7 +118,7 @@ function AppointmentModal({ appt, onClose }: { appt: Appointment | null; onClose
       >
         {a && (
           <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={statusLabel(a.status)} tone={a.status === 'Aprobada' ? 'blue' : undefined} />{a.date === today() && <span className="rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase">Hoy</span>}</div>
+            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={a.statusLabel ?? statusLabel(a.status)} tone={a.status === 'Aprobada' ? 'blue' : undefined} />{a.date === today() && <span className="rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase">Hoy</span>}</div>
             {a.virtualLink && (
               <a href={a.virtualLink} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 font-semibold text-brand-800 hover:underline"><Icon name="video" size={18} /> Abrir la sesión virtual<span className="truncate text-xs font-normal text-ink-soft">{a.virtualLink}</span></a>
             )}
@@ -351,7 +351,7 @@ export default function FacilitatorAgendaPage() {
                     { header: 'Solicitante', cell: (a) => <><p className="font-semibold">{requesterOf(a)}</p><p className="font-mono text-xs text-ink-soft">#{a.id}{a.groupSize > 1 ? ` · ${a.groupSize} personas` : ''}</p></> },
                     { header: 'Tema', cell: (a) => a.topicName },
                     { header: 'Modalidad', cell: (a) => a.modality },
-                    { header: 'Estado', cell: (a) => <StatusBadge status={statusLabel(a.status)} tone={a.status === 'Aprobada' ? 'blue' : undefined} /> },
+                    { header: 'Estado', cell: (a) => <StatusBadge status={a.statusLabel ?? statusLabel(a.status)} tone={a.status === 'Aprobada' ? 'blue' : undefined} /> },
                   ]}
                 />
                 <Pagination page={pager.page} pages={pager.pages} total={pager.total} onChange={pager.setPage} />

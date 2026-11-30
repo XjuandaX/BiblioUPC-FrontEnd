@@ -1,20 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  /* Identidad institucional: Open Sans para el texto (catálogo Koha) y Poppins para los títulos (unicesar.edu.co). */
+  /* Tipografía del manual de identidad UPC. */
   --font-sans: "Open Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Poppins", "Open Sans", ui-sans-serif, system-ui, sans-serif;
-  /* Poppins ya es ancha: el «tracking-tight» de los títulos se suaviza. */
+  --font-display: "Open Sans", ui-sans-serif, system-ui, sans-serif;
   --tracking-tight: -0.01em;
 
   /* Paleta institucional: verdes de unicesar.edu.co y del catálogo Koha, con derivados AA para texto. */
-  --color-brand-50: #edf6e6;
+  --color-brand-50: #e8f4e8;
   --color-brand-100: #dcecce;
   --color-brand-200: #b8d99c;
   --color-brand-500: #67a623; /* verde de botones de unicesar.edu.co: solo decorativo, no texto */
-  --color-brand-600: #3c7f1e; /* primario (AA sobre blanco) */
-  --color-brand-700: #3c7f1e;
-  --color-brand-800: #2e6417; /* hover / primario oscuro */
+  --color-brand-600: #107b42; /* primario (AA sobre blanco) */
+  --color-brand-700: #107b42;
+  --color-brand-800: #0b5a30; /* hover / primario oscuro */
   --color-brand-900: #22490f;
   --color-brand-950: #10350a; /* banda oscura del catálogo Koha */
 
@@ -24,22 +23,28 @@
 
   /* Acentos por servicio: tono / fondo claro (90 % blanco). */
   --color-lime: #7cda24;      /* verde lima de unicesar.edu.co: solo de fondo, con texto ink encima */
-  --color-lime-soft: #ebf2eb; /* Espacios */
-  --color-lime-ink: #337f33;  /* Espacios: acento legible sobre blanco */
-  --color-violet: #a43ac1;    /* Capacitaciones */
-  --color-violet-soft: #f6ebf9;
-  --color-cyan: #2477a4;      /* Asesorías */
-  --color-cyan-soft: #e9f1f6;
-  --color-orange: #d4212c;    /* Tablets (rojo complementario) */
-  --color-orange-soft: #fbe9ea;
+  --color-espacios: #337f33;
+  --color-espacios-soft: #ebf2eb; /* Espacios */
+  --color-espacios-ink: #337f33;  /* Espacios: acento legible sobre blanco */
+  --color-capacitaciones: #a43ac1;    /* Capacitaciones */
+  --color-capacitaciones-soft: #f6ebf9;
+  --color-asesorias: #2477a4;      /* Asesorías */
+  --color-asesorias-soft: #e9f1f6;
+  --color-tablets: #d4212c;    /* Tablets (rojo complementario) */
+  --color-tablets-soft: #fbe9ea;
+
+  --color-repositorio: #107b42;
+  --color-repositorio-soft: #e7f2ec;
+  --color-prestamo: #1b5e86;
+  --color-prestamo-soft: #e8eff3;
 
   --color-ink: #131b2e;
   --color-ink-soft: #5b6375;
-  --color-line: #e2e6dd;
+  --color-line: #e1e7e1;
   --color-line-strong: #7a867a; /* borde de campos de texto (3:1) */
   --color-surface: #ffffff;
-  --color-canvas: #f6f7f4;
-  --color-tint: #eef1ea;
+  --color-canvas: #f5f8f5;
+  --color-tint: #eef2ee;
 
   /* Estados: las escalas de Tailwind que usan los avisos y StatusBadge, llevadas a la paleta. */
   --color-amber-50: #fff9f1; /* pendiente / avisos */

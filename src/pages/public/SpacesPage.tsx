@@ -131,7 +131,7 @@ export default function SpacesPage() {
 
           <Card className="h-fit">
             <CardHeading icon="door-open" title="Reservar espacio" subtitle="Solicitud en línea" />
-            <div className="mb-4 rounded-xl border-l-4 border-lime-ink bg-tint p-3 text-sm">
+            <div className="mb-4 rounded-xl border-l-4 border-espacios-ink bg-tint p-3 text-sm">
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Espacio preseleccionado</p>
               <p className="font-bold text-brand-700">{space.name}</p>
               <p className="text-xs text-ink-soft">Capacidad de referencia: {space.capacity} personas</p>

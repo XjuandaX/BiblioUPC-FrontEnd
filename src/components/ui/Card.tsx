@@ -4,10 +4,12 @@ import { Icon } from './Icon'
 import type { Tone } from '@/types'
 
 export const toneStyles: Record<Tone, { bg: string; text: string; bar: string; border: string }> = {
-  violet: { bg: 'bg-violet-soft', text: 'text-violet', bar: 'border-t-violet', border: 'border-violet/40' },
-  cyan: { bg: 'bg-cyan-soft', text: 'text-cyan', bar: 'border-t-cyan', border: 'border-cyan/40' },
-  lime: { bg: 'bg-lime-soft', text: 'text-lime-ink', bar: 'border-t-lime-ink', border: 'border-lime-ink/40' },
-  orange: { bg: 'bg-orange-soft', text: 'text-orange', bar: 'border-t-orange', border: 'border-orange/40' },
+  capacitaciones: { bg: 'bg-capacitaciones-soft', text: 'text-capacitaciones', bar: 'border-t-capacitaciones', border: 'border-capacitaciones/40' },
+  asesorias: { bg: 'bg-asesorias-soft', text: 'text-asesorias', bar: 'border-t-asesorias', border: 'border-asesorias/40' },
+  espacios: { bg: 'bg-espacios-soft', text: 'text-espacios-ink', bar: 'border-t-espacios-ink', border: 'border-espacios-ink/40' },
+  tablets: { bg: 'bg-tablets-soft', text: 'text-tablets', bar: 'border-t-tablets', border: 'border-tablets/40' },
+  repositorio: { bg: 'bg-repositorio-soft', text: 'text-repositorio', bar: 'border-t-repositorio', border: 'border-repositorio/40' },
+  prestamo: { bg: 'bg-prestamo-soft', text: 'text-prestamo', bar: 'border-t-prestamo', border: 'border-prestamo/40' },
   brand: { bg: 'bg-brand-50', text: 'text-brand-700', bar: 'border-t-brand-700', border: 'border-brand-500/40' },
 }
 

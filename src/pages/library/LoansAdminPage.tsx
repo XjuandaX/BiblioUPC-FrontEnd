@@ -1,3 +1,5 @@
+import { loanStatusCode, requestStatusLabel } from '@/config/requestStatus'
+import { SignatureView } from '@/components/domain/StaffSignature'
 import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import type { ReturnCondition, TabletLoan } from '@/types'
@@ -41,12 +43,17 @@ const overdueText = (l: TabletLoan) => {
 }
 
 /** HU-23 y HU-24: entrega y devolución de tablets, y consulta de préstamos vencidos e incidencias. */
+const loanLabel = (l: TabletLoan) => l.statusLabel ?? requestStatusLabel(loanStatusCode[l.status], l.status, true)
+
 export default function LoansAdminPage() {
   const { user } = useAuth()
   const by = user?.name ?? 'Responsable'
   const [tab, setTab] = useState<Tab>('entregar')
   const [text, setText] = useState('')
-  const [dialog, setDialog] = useState<Dialog>(null)
+  const [selection, setDialog] = useState<Dialog>(null)
+  const detailId = selection?.type === 'detalle' ? selection.loan.id : undefined
+  const detail = useQuery({ queryKey: ['loans', 'detail', detailId], queryFn: () => services.tablets.getManagedLoan(detailId!), enabled: !!detailId })
+  const dialog = selection?.type === 'detalle' && detail.data ? { ...selection, loan: detail.data } : selection
 
   // Entrega
   /** Código interno de la tablet que se entrega (del escáner de código de barras o escrito). */
@@ -131,9 +138,9 @@ export default function LoansAdminPage() {
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <DashboardCard label="Por entregar" value={count('entregar') ?? '—'} icon="clock" tone="cyan" />
-        <DashboardCard label="En préstamo" value={count('prestadas') ?? '—'} icon="tablet" tone="violet" />
-        <DashboardCard label="Vencidos" value={overdue} icon="alert-triangle" tone="orange" />
+        <DashboardCard label="Por entregar" value={count('entregar') ?? '—'} icon="clock" tone="asesorias" />
+        <DashboardCard label="En préstamo" value={count('prestadas') ?? '—'} icon="tablet" tone="capacitaciones" />
+        <DashboardCard label="Vencidos" value={overdue} icon="alert-triangle" tone="tablets" />
         <DashboardCard label="Disponibles hoy" value={freeTablets.length} icon="check-circle" tone="brand" />
       </div>
 
@@ -167,17 +174,17 @@ export default function LoansAdminPage() {
                     cell: (l) =>
                       tab === 'vencidos' ? (
                         <div className="space-y-1">
-                          {l.status === 'Vencida' ? <p className="text-sm font-bold text-red-700">{overdueText(l)}</p> : <StatusBadge status={l.status} />}
+                          {l.status === 'Vencida' ? <p className="text-sm font-bold text-red-700">{overdueText(l)}</p> : <StatusBadge status={loanLabel(l)} />}
                           {l.incidents?.filter((i) => l.status !== 'Vencida' || i.type !== 'OVERDUE').map((i, n) => <p key={n} className="text-sm"><span className="font-semibold">{i.typeLabel}.</span> {i.description}</p>)}
                           {!l.incidents?.length && l.return?.condition === 'Con novedad' && <p className="text-sm"><StatusBadge status="Con novedad" tone="amber" /> {l.return.notes}</p>}
                         </div>
                       ) : tab === 'historial' ? (
                         <div className="space-y-1">
-                          <StatusBadge status={l.status} />
+                          <StatusBadge status={loanLabel(l)} />
                           {l.return && <p className="text-xs text-ink-soft">Devuelta {fmtDateTime(l.return.at)} · {l.return.condition}</p>}
                         </div>
                       ) : (
-                        <StatusBadge status={l.status} />
+                        <StatusBadge status={loanLabel(l)} />
                       ),
                   },
                 ]}
@@ -199,7 +206,7 @@ export default function LoansAdminPage() {
       >
         {dialog && (
           <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={dialog.loan.status} />{dialog.loan.status === 'Vencida' && <span className="font-bold text-red-700">{overdueText(dialog.loan)}</span>}</div>
+            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={loanLabel(dialog.loan)} />{dialog.loan.status === 'Vencida' && <span className="font-bold text-red-700">{overdueText(dialog.loan)}</span>}</div>
             <dl className="grid gap-3 sm:grid-cols-2">
               {[
                 ['Usuario', dialog.loan.userName],
@@ -210,9 +217,11 @@ export default function LoansAdminPage() {
                 <div key={k} className="rounded-xl bg-tint p-3"><dt className="text-[11px] font-bold uppercase text-ink-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>
               ))}
             </dl>
+            {detail.isError && <p role="alert">No se pudo cargar la constancia del préstamo.</p>}
             {dialog.loan.delivery && (
               <div className="rounded-xl border border-line p-3">
                 <p className="text-[11px] font-bold uppercase text-ink-soft">Entrega</p>
+                {dialog.loan.delivery.signature && <SignatureView value={dialog.loan.delivery.signature} />}
                 <p>{fmtDateTime(dialog.loan.delivery.at)} · {dialog.loan.delivery.by}</p>
                 <p className="text-ink-soft">Accesorios: {dialog.loan.delivery.accessories.join(', ') || 'ninguno'} · Estado: {dialog.loan.delivery.condition}</p>
                 {dialog.loan.delivery.notes && <p className="text-ink-soft">Obs.: {dialog.loan.delivery.notes}</p>}
@@ -221,6 +230,7 @@ export default function LoansAdminPage() {
             {dialog.loan.return && (
               <div className={cn('rounded-xl border p-3', dialog.loan.return.condition === 'Con novedad' ? 'border-amber-300 bg-amber-50' : 'border-line')}>
                 <p className="text-[11px] font-bold uppercase text-ink-soft">Devolución</p>
+                {dialog.loan.return.signature && <SignatureView value={dialog.loan.return.signature} />}
                 <p>{fmtDateTime(dialog.loan.return.at)} · {dialog.loan.return.by} · {dialog.loan.return.condition}</p>
                 <p className="text-ink-soft">Accesorios devueltos: {dialog.loan.return.accessories.join(', ') || 'ninguno'}</p>
                 {dialog.loan.return.notes && <p className="font-semibold">Novedad: {dialog.loan.return.notes}</p>}

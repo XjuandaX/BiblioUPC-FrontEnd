@@ -90,6 +90,7 @@ export interface BackendUser {
   /** 2.1.0: sede, facultad, cargo y foto (URL o null). */
   campus?: string
   faculty?: string
+  signature?: User['signature']
   position?: string
   photo?: string | null
   is_active: boolean
@@ -114,6 +115,7 @@ export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperu
     active: u.is_active,
     phone: u.phone || undefined,
     campus: u.campus === 'VALLEDUPAR' || u.campus === 'AGUACHICA' ? u.campus : undefined,
+    signature: u.signature,
     position: u.position || undefined,
     photo: absoluteUrl(u.photo, API_URL ?? '') || undefined,
     userType: u.user_type_display || (u.user_type ? USER_TYPE_LABEL[u.user_type] : undefined),
