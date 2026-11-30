@@ -56,19 +56,19 @@ function KohaCard() {
           ) : koha.available ? (
             <span className="rounded-full bg-espacios-soft px-2 py-0.5 text-[11px] font-bold text-espacios-ink">Disponible</span>
           ) : (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">No disponible</span>
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">Sin verificar</span>
           )}
         </div>
         <p className="mb-3 text-sm text-ink-soft">Consulta disponibilidad y sede de los libros, revistas y material de la Biblioteca. Se abre el catálogo oficial en una pestaña nueva.</p>
         {!koha.checking && !koha.available && (
           <p role="status" className="mb-3 flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
             <Icon name="alert-triangle" size={16} className="mt-0.5 shrink-0" />
-            {koha.message ?? 'El catálogo en línea (OPAC) no está disponible temporalmente. Intenta de nuevo más tarde.'}
+            El servidor no pudo confirmar la disponibilidad. Puedes abrir el catálogo desde tu navegador.
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button href={koha.url} size="sm" variant={koha.available ? 'primary' : 'outline'} iconRight="external-link">
-            {koha.available ? 'Consultar catálogo' : 'Intentar abrir el catálogo'}
+          <Button href={koha.url} size="sm" variant="primary" iconRight="external-link">
+            Consultar catálogo
           </Button>
           {!koha.checking && !koha.available && <Button size="sm" variant="soft" icon="refresh" onClick={() => koha.recheck()}>Verificar de nuevo</Button>}
         </div>

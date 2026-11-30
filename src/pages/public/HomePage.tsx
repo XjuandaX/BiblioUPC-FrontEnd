@@ -173,7 +173,7 @@ export default function HomePage() {
               <h3 className="mt-4 text-lg font-extrabold">{r.name}</h3>
               <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">{r.tag}</p>
               <p className="mt-2 flex-1 text-sm text-ink-soft">{r.desc}</p>
-              {r.koha && !koha.checking && !koha.available && <p className="mt-2 text-xs font-semibold text-amber-900">No disponible temporalmente.</p>}
+              {r.koha && !koha.checking && !koha.available && <p className="mt-2 text-xs font-semibold text-amber-900">El servidor no pudo verificar el catálogo.</p>}
               <Button href={r.koha ? koha.url : r.href} variant={r.primary ? 'primary' : 'soft'} size="sm" iconRight="external-link" className="mt-4">{r.cta}</Button>
             </article>
           ))}
