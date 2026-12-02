@@ -9,7 +9,7 @@ export const externalLinks = {
   /** Vortal académico de la Universidad (notas, matrícula y trámites académicos). */
   vortal: 'https://vortal.unicesar.edu.co/unicesar/hermesoft/vortal/iniciarSesion.jsp',
   /** Descarga del aplicativo Android de BiblioUPC (el mismo enlace del código QR de `public/qr-app-android.png`). */
-  androidApp: 'https://expo.dev/accounts/biblioupc/projects/biblioteca-upc-movil/builds/ede2a1e7-4c13-41ce-aef4-cc6549d14c89',
+  androidApp: 'https://expo.dev/accounts/biblioupc/projects/biblioteca-upc-movil/builds/152dfec1-8d99-4926-b9dc-df384af4f4e1',
   /** Respaldo: la URL vigente la entrega el backend (`/portal/koha-opac/`, ver `hooks/useKoha.ts`). */
   koha: 'https://koha.unicesar.edu.co/cgi-bin/koha/opac-main.pl',
 } as const
