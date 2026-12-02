@@ -112,3 +112,23 @@
   h1, h2, h3 { font-family: var(--font-display); }
   :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; border-radius: 6px; }
 }
+
+@layer components {
+  .centered-card-list {
+    --card-columns: 1;
+    --card-gap: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--card-gap);
+
+    @variant sm {
+      --card-columns: 2;
+    }
+  }
+
+  .centered-card-list > * {
+    min-width: 0;
+    flex: 0 0 calc((100% + var(--card-gap)) / var(--card-columns) - var(--card-gap));
+  }
+}

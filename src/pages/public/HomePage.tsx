@@ -153,7 +153,7 @@ export default function HomePage() {
         <p className="mb-6 mt-1 text-ink-soft">Encuentra el servicio que necesitas y conoce cómo solicitarlo de forma ágil desde cualquier dispositivo.</p>
         <QueryBoundary query={servicesQuery} isEmpty={(d) => d.length === 0} empty={<NoServices />}>
           {(list) => (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="centered-card-list [--card-gap:1.25rem] lg:[--card-columns:4]">
               {list.map((s) => <ServiceCard key={s.id} service={s} />)}
             </div>
           )}
