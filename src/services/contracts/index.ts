@@ -3,6 +3,7 @@
  *
  * Cada interfaz describe lo que la interfaz de usuario necesita del backend.
  */
+import type { CancelCategory, RejectCategory, TabletCancelCategory } from '@/config/reasonCategories'
 import type {
   ActivityEntry,
   AppNotification,
@@ -156,11 +157,11 @@ export class ConfirmationRequired extends Error {
 
 export type TrainingDecision =
   | { action: 'aprobar' }
-  | { action: 'rechazar'; reason: string }
+  | { action: 'rechazar'; reason: string; category?: RejectCategory }
   | { action: 'proponer-fecha'; date: string; time: string; reason?: string }
   | { action: 'asignar'; assigneeId: string }
   | { action: 'realizada'; result: string; participants: number }
-  | { action: 'cancelar'; reason: string }
+  | { action: 'cancelar'; reason: string; category?: CancelCategory }
 
 export interface ITrainingService {
   listLines(onlyActive?: boolean): Promise<TrainingLine[]>
@@ -212,9 +213,9 @@ export interface IAdvisoryService {
   /** Detalle con historial (bandeja). */
   getManaged(id: string): Promise<Appointment>
   approve(id: string, approval: AppointmentApproval): Promise<Appointment>
-  reject(id: string, reason: string): Promise<Appointment>
+  reject(id: string, reason: string, category?: RejectCategory): Promise<Appointment>
   /** El personal cancela una solicitud pendiente o aprobada, en cualquier momento (motivo obligatorio). */
-  cancelAsStaff(id: string, reason: string): Promise<Appointment>
+  cancelAsStaff(id: string, reason: string, category?: CancelCategory): Promise<Appointment>
   /** HU-15: asesorías aprobadas o registradas que atiende el usuario de la sesión, entre dos fechas. */
   listAgenda(from: string, to: string): Promise<Appointment[]>
   /** Detalle de una cita de la agenda (integrantes, necesidad, calificación). */
@@ -237,8 +238,8 @@ export interface IAttendanceService {
 
 export type ReservationDecision =
   | { action: 'aprobar' }
-  | { action: 'rechazar'; reason: string }
-  | { action: 'cancelar'; reason: string }
+  | { action: 'rechazar'; reason: string; category?: RejectCategory }
+  | { action: 'cancelar'; reason: string; category?: CancelCategory }
   | { action: 'modificar'; patch: Partial<Pick<Reservation, 'date' | 'start' | 'end'>>; reason: string }
 
 export interface BlockPreview {
@@ -304,7 +305,7 @@ export interface ITabletsService {
   /** El solicitante cancela su préstamo antes de la franja. */
   cancelLoan(id: string, reason?: string): Promise<TabletLoan>
   /** El personal cancela un préstamo reservado (motivo obligatorio). */
-  cancelLoanAsStaff(id: string, reason: string): Promise<TabletLoan>
+  cancelLoanAsStaff(id: string, reason: string, category?: TabletCancelCategory): Promise<TabletLoan>
   /** `tabletCode` es el código interno de la tablet que se entrega (del escáner o escrito). */
   registerDelivery(id: string, data: { tabletCode: string; accessories: string[]; condition: string; notes?: string; by: string }): Promise<TabletLoan>
   registerReturn(id: string, data: { condition: ReturnCondition; accessories: string[]; notes?: string; by: string }): Promise<TabletLoan>
@@ -314,6 +315,7 @@ export interface ITabletsService {
 
 export interface IStatisticsService {
   getReport(filters: StatsFilters): Promise<StatsReport>
+  exportPowerBI(range: { from?: string; to?: string }): Promise<StatsExport>
   exportReport(filters: StatsFilters, format: 'xlsx' | 'csv' | 'pdf'): Promise<StatsExport>
 }
 

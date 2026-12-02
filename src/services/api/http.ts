@@ -228,11 +228,12 @@ export const http = {
   delete: (path: string) => http.request<void>(path, { method: 'DELETE' }),
 
   /** Descarga un archivo (exportaciones). El nombre sale de Content-Disposition o, si no llega, de `fallbackName`. */
-  async download(path: string, query: Options['query'], fallbackName: string): Promise<{ blob: Blob; filename: string }> {
+  async download(path: string, query: Options['query'], fallbackName?: string): Promise<{ blob: Blob; filename: string }> {
     const res = await send(buildUrl(path, query), {})
     if (!res.ok) await parse(res)
     const disposition = res.headers.get('Content-Disposition') ?? ''
     const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName
+    if (!filename) throw new ApiError('El servidor no indicó el nombre del archivo de exportación.', res.status)
     return { blob: await res.blob(), filename }
   },
 

@@ -47,6 +47,32 @@ function save(file: StatsExport) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 
+function PowerBIExport() {
+  const [open, setOpen] = useState(false)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const invalid = !!from && !!to && to < from
+  const download = useAction(() => services.statistics.exportPowerBI({ from, to }), {
+    onSuccess: (file) => { save(file); setOpen(false) },
+    onError: () => true,
+  })
+
+  return (
+    <>
+      <Button variant="soft" icon="download" onClick={() => { download.reset(); setOpen(true) }}>Exportar a Power BI</Button>
+      <Modal open={open} title="Exportar a Power BI" description="Descarga los 12 CSV en un ZIP. El rango incluye ambas fechas de solicitud, en hora de Bogotá."
+        onClose={() => { if (!download.isPending) setOpen(false) }}
+        footer={<Button icon="download" disabled={invalid} loading={download.isPending} onClick={() => download.mutate()}>Descargar ZIP</Button>}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Desde (opcional)" hint="En blanco, desde la primera solicitud.">{(p) => <Input {...p} type="date" value={from} disabled={download.isPending} onChange={(e) => setFrom(e.target.value)} />}</FormField>
+          <FormField label="Hasta (opcional)" hint="En blanco, hasta hoy." error={invalid ? 'La fecha final debe ser igual o posterior a la inicial.' : undefined}>{(p) => <Input {...p} type="date" min={from || undefined} value={to} invalid={invalid} disabled={download.isPending} onChange={(e) => setTo(e.target.value)} />}</FormField>
+        </div>
+        {download.error && <p role="alert" className="mt-3 text-sm text-red-700">{download.error.message}</p>}
+      </Modal>
+    </>
+  )
+}
+
 /** RF26 / HU-26: indicadores, gráficos y filtros sobre el registro estadístico (HU-25), con exportación a Excel y PDF e impresión. */
 export default function StatisticsPage() {
   const [period, setPeriod] = useState<StatsPeriod>('semestre')
@@ -103,6 +129,7 @@ export default function StatisticsPage() {
           <>
             <Button variant="soft" icon="download" disabled={!hasData || exporter.isPending} loading={exporter.isPending && exporter.variables === 'xlsx'} onClick={() => exporter.mutate('xlsx')}>Excel</Button>
             <Button variant="soft" icon="download" disabled={!hasData || exporter.isPending} loading={exporter.isPending && exporter.variables === 'pdf'} onClick={() => exporter.mutate('pdf')}>PDF</Button>
+            <PowerBIExport />
             <Button variant="ghost" icon="file-text" onClick={() => window.print()}>Imprimir</Button>
           </>
         }

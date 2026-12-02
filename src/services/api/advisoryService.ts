@@ -199,12 +199,12 @@ export const advisoryService: IAdvisoryService = {
     )
   },
 
-  async reject(id, reason) {
-    return toAppointment(await http.post<BackendAppointment>(`${manage(id)}/reject/`, { reason }))
+  async reject(id, reason, category) {
+    return toAppointment(await http.post<BackendAppointment>(`${manage(id)}/reject/`, { reason, reason_category: category }))
   },
 
-  async cancelAsStaff(id, reason) {
-    return toAppointment(await http.post<BackendAppointment>(`${manage(id)}/cancel/`, { reason }))
+  async cancelAsStaff(id, reason, category) {
+    return toAppointment(await http.post<BackendAppointment>(`${manage(id)}/cancel/`, { reason, reason_category: category }))
   },
 
   /** La agenda se consulta por semanas (lunes a domingo) y se recorta a [from, to]. */

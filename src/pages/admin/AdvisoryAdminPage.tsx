@@ -1,3 +1,4 @@
+import { rejectCategories, cancelCategories, type RejectCategory, type CancelCategory } from '@/config/reasonCategories'
 import { useEffect, useState } from 'react'
 import { parseISO } from 'date-fns'
 import type { AdvisoryTopic, Appointment, AppointmentStatus } from '@/types'
@@ -106,8 +107,8 @@ function RequestModal({ id, onClose }: { id: string | null; onClose: () => void 
   const detail = useQuery({ queryKey: ['advisoryInbox', 'detail', id], queryFn: () => services.advisory.getManaged(id!), enabled: !!id })
   const a = detail.data
   const done = { invalidate: ['advisoryInbox', 'appointments', 'agenda', 'requests'], onSuccess: () => setDialog(null) }
-  const reject = useAction((reason: string) => services.advisory.reject(id!, reason), { ...done, success: 'Solicitud rechazada. Se avisó al solicitante.' })
-  const cancel = useAction((reason: string) => services.advisory.cancelAsStaff(id!, reason), { ...done, success: 'Asesoría cancelada. Se avisó al solicitante.' })
+  const reject = useAction(({ reason, category }: { reason: string; category?: RejectCategory }) => services.advisory.reject(id!, reason, category), { ...done, success: 'Solicitud rechazada. Se avisó al solicitante.' })
+  const cancel = useAction(({ reason, category }: { reason: string; category?: CancelCategory }) => services.advisory.cancelAsStaff(id!, reason, category), { ...done, success: 'Asesoría cancelada. Se avisó al solicitante.' })
   const close = () => { setDialog(null); onClose() }
 
   const rows: [string, string | undefined][] = a
@@ -168,8 +169,8 @@ function RequestModal({ id, onClose }: { id: string | null; onClose: () => void 
         )}
       </Modal>
       {a && <ApproveModal appointment={a} open={dialog === 'aprobar'} onClose={() => setDialog(null)} onDone={close} />}
-      <ConfirmDialog open={dialog === 'rechazar'} title="Rechazar solicitud" message="El solicitante recibe el motivo por correo." reasonLabel="Motivo del rechazo" confirmLabel="Rechazar" tone="danger" loading={reject.isPending} onCancel={() => setDialog(null)} onConfirm={(reason) => reject.mutate(reason)} />
-      <ConfirmDialog open={dialog === 'cancelar'} title="Cancelar asesoría" message="Se cancela aunque ya esté aprobada; el solicitante recibe el motivo por correo." reasonLabel="Motivo de la cancelación" confirmLabel="Cancelar asesoría" tone="danger" loading={cancel.isPending} onCancel={() => setDialog(null)} onConfirm={(reason) => cancel.mutate(reason)} />
+      <ConfirmDialog open={dialog === 'rechazar'} title="Rechazar solicitud" message="El solicitante recibe el motivo por correo." categories={rejectCategories} reasonLabel="Motivo del rechazo" confirmLabel="Rechazar" tone="danger" loading={reject.isPending} onCancel={() => setDialog(null)} onConfirm={(reason, category) => reject.mutate({ reason, category })} />
+      <ConfirmDialog open={dialog === 'cancelar'} title="Cancelar asesoría" message="Se cancela aunque ya esté aprobada; el solicitante recibe el motivo por correo." categories={cancelCategories} reasonLabel="Motivo de la cancelación" confirmLabel="Cancelar asesoría" tone="danger" loading={cancel.isPending} onCancel={() => setDialog(null)} onConfirm={(reason, category) => cancel.mutate({ reason, category })} />
       <AttendanceQrModal requestId={qr} title={a ? `${a.topicName} · ${a.requester?.name ?? ''}` : undefined} onClose={() => setQr(null)} />
     </>
   )

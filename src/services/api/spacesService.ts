@@ -369,10 +369,10 @@ export const spacesService: ISpacesService = {
         detail = await http.post<BackendReservation>(`${base}/approve/`, {})
         break
       case 'rechazar':
-        detail = await http.post<BackendReservation>(`${base}/reject/`, { reason: decision.reason })
+        detail = await http.post<BackendReservation>(`${base}/reject/`, { reason: decision.reason, reason_category: decision.category })
         break
       case 'cancelar':
-        detail = await http.post<BackendReservation>(`${base}/cancel/`, { reason: decision.reason })
+        detail = await http.post<BackendReservation>(`${base}/cancel/`, { reason: decision.reason, reason_category: decision.category })
         break
       case 'modificar':
         detail = await http.patch<BackendReservation>(`${base}/`, {

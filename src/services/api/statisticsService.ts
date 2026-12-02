@@ -90,6 +90,9 @@ export const statisticsService: IStatisticsService = {
     }
   },
 
+  exportPowerBI({ from, to }) {
+    return http.download('/statistics/powerbi/', { from: from || undefined, to: to || undefined })
+  },
   exportReport(filters, format) {
     return http.download('/statistics/export/', { ...toQuery(filters), format }, `estadisticas_${filters.from}_${filters.to}.${format}`)
   },

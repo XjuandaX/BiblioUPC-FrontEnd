@@ -201,8 +201,8 @@ export const tabletsService: ITabletsService = {
     return toLoan(await http.post<BackendLoan>(`/tablets/loans/${loanPk(id)}/cancel/`, { reason: reason ?? '' }))
   },
 
-  async cancelLoanAsStaff(id, reason) {
-    return toLoan(await http.post<BackendLoan>(`/tablets/manage/loans/${loanPk(id)}/cancel/`, { reason }))
+  async cancelLoanAsStaff(id, reason, category) {
+    return toLoan(await http.post<BackendLoan>(`/tablets/manage/loans/${loanPk(id)}/cancel/`, { reason, reason_category: category }))
   },
 
   async registerDelivery(id, data) {
