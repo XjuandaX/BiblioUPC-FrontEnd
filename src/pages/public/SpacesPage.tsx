@@ -59,7 +59,7 @@ export default function SpacesPage() {
         <h2 id="paso-espacio" className="mb-3 text-xl font-extrabold">Selecciona el espacio de trabajo</h2>
         <QueryBoundary query={spaces}>
           {(list) => (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="centered-card-list lg:[--card-columns:3]">
               {list.map((s) => <SpaceCard key={s.id} space={s} selected={s.id === spaceId} onSelect={() => setSpaceId(s.id)} />)}
             </div>
           )}

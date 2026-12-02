@@ -167,7 +167,7 @@ export default function AdvisoryPage() {
         <h2 id="paso1" className="mb-3 text-xl font-extrabold">Selecciona la temática de la asesoría</h2>
         <QueryBoundary query={topics} isEmpty={(d) => d.length === 0} empty={<p className="text-ink-soft">No hay asesorías disponibles por ahora.</p>}>
           {(list) => (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="centered-card-list lg:[--card-columns:4]">
               {list.map((t: AdvisoryTopic) => (
                 <button key={t.id} type="button" onClick={() => setTopicId(t.id)} aria-pressed={topicId === t.id} className={cn('rounded-2xl border-2 bg-white p-4 text-left transition-shadow hover:shadow-md', topicId === t.id ? 'border-asesorias shadow-md' : 'border-line/70')}>
                   <span className="grid size-10 place-items-center rounded-xl bg-asesorias-soft text-asesorias"><Icon name={t.icon} /></span>
