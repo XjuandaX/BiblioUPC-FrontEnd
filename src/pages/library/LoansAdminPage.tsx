@@ -1,3 +1,4 @@
+import { tabletCancelCategories, type TabletCancelCategory } from '@/config/reasonCategories'
 import { loanStatusCode, requestStatusLabel } from '@/config/requestStatus'
 import { SignatureView } from '@/components/domain/StaffSignature'
 import { useState } from 'react'
@@ -80,7 +81,7 @@ export default function LoansAdminPage() {
   const deliver = useAction((l: TabletLoan) => services.tablets.registerDelivery(l.id, { tabletCode, accessories, condition, notes, by }), { ...done, success: 'Entrega registrada.' })
   const giveBack = useAction((l: TabletLoan) => services.tablets.registerReturn(l.id, { condition: returnCondition, accessories: returned, notes, by }), { ...done, success: 'Devolución registrada.' })
   const [toCancel, setToCancel] = useState<TabletLoan | null>(null)
-  const cancel = useAction((v: { loan: TabletLoan; reason: string }) => services.tablets.cancelLoanAsStaff(v.loan.id, v.reason), {
+  const cancel = useAction((v: { loan: TabletLoan; reason: string; category?: TabletCancelCategory }) => services.tablets.cancelLoanAsStaff(v.loan.id, v.reason, v.category), {
     invalidate: done.invalidate,
     success: 'Préstamo cancelado. Se avisó al usuario.',
     onSuccess: () => { setToCancel(null); setDialog(null) },
@@ -122,12 +123,13 @@ export default function LoansAdminPage() {
         open={!!toCancel}
         title="Cancelar préstamo"
         message={toCancel ? `${toCancel.userName} · ${fmtShort(toCancel.date)}, ${fmtTime(toCancel.start)}–${fmtTime(toCancel.end)}. Se avisará al usuario por correo.` : undefined}
+        categories={tabletCancelCategories}
         reasonLabel="Motivo de la cancelación"
         confirmLabel="Cancelar préstamo"
         tone="danger"
         loading={cancel.isPending}
         onCancel={() => setToCancel(null)}
-        onConfirm={(reason) => toCancel && cancel.mutate({ loan: toCancel, reason })}
+        onConfirm={(reason, category) => toCancel && cancel.mutate({ loan: toCancel, reason, category })}
       />
       <PageHeader title="Préstamos de tablets" description="Registra la entrega y la devolución de los equipos y consulta los préstamos vencidos y las novedades." />
 

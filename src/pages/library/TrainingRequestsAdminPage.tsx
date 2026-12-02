@@ -1,3 +1,4 @@
+import { rejectCategories, cancelCategories } from '@/config/reasonCategories'
 import { useState } from 'react'
 import type { RequestStatus, TrainingRequest } from '@/types'
 import type { TrainingDecision } from '@/services/contracts'
@@ -120,8 +121,8 @@ export default function TrainingRequestsAdminPage() {
         )}
       </Modal>
 
-      <ConfirmDialog open={dialog?.type === 'rechazar'} title="Rechazar solicitud" message="El motivo se enviará al solicitante." reasonLabel="Motivo del rechazo" confirmLabel="Rechazar" tone="danger" loading={decide.isPending} onCancel={back} onConfirm={(reason) => dialog && run(dialog.req, { action: 'rechazar', reason })} />
-      <ConfirmDialog open={dialog?.type === 'cancelar'} title="Cancelar solicitud" message="La solicitud quedará cancelada y se avisará al solicitante." reasonLabel="Motivo de la cancelación" confirmLabel="Cancelar solicitud" tone="danger" loading={decide.isPending} onCancel={back} onConfirm={(reason) => dialog && run(dialog.req, { action: 'cancelar', reason })} />
+      <ConfirmDialog open={dialog?.type === 'rechazar'} title="Rechazar solicitud" message="El motivo se enviará al solicitante." categories={rejectCategories} reasonLabel="Motivo del rechazo" confirmLabel="Rechazar" tone="danger" loading={decide.isPending} onCancel={back} onConfirm={(reason, category) => dialog && run(dialog.req, { action: 'rechazar', reason, category })} />
+      <ConfirmDialog open={dialog?.type === 'cancelar'} title="Cancelar solicitud" message="La solicitud quedará cancelada y se avisará al solicitante." categories={cancelCategories} reasonLabel="Motivo de la cancelación" confirmLabel="Cancelar solicitud" tone="danger" loading={decide.isPending} onCancel={back} onConfirm={(reason, category) => dialog && run(dialog.req, { action: 'cancelar', reason, category })} />
 
       <Modal open={dialog?.type === 'fecha'} title="Proponer otra fecha" description="El solicitante debe aceptarla desde Mis solicitudes; mientras tanto conserva su fecha original." onClose={back} footer={<><Button variant="ghost" onClick={back}>Volver</Button><Button disabled={!date || !time} loading={decide.isPending} onClick={() => dialog && run(dialog.req, { action: 'proponer-fecha', date, time })}>Proponer</Button></>}>
         <div className="grid gap-4 sm:grid-cols-2">

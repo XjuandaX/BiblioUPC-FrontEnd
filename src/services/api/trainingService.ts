@@ -88,7 +88,7 @@ function decisionRequest(d: TrainingDecision): [string, object] {
     case 'aprobar':
       return ['approve', {}]
     case 'rechazar':
-      return ['reject', { reason: d.reason }]
+      return ['reject', { reason: d.reason, reason_category: d.category }]
     case 'proponer-fecha':
       return ['propose-date', { proposed_date: d.date, proposed_time: d.time, reason: d.reason ?? '' }]
     case 'asignar':
@@ -96,7 +96,7 @@ function decisionRequest(d: TrainingDecision): [string, object] {
     case 'realizada':
       return ['close', { result: d.result, actual_participants: d.participants }]
     case 'cancelar':
-      return ['cancel', { reason: d.reason }]
+      return ['cancel', { reason: d.reason, reason_category: d.category }]
   }
 }
 

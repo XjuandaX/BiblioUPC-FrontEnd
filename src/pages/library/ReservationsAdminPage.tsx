@@ -1,3 +1,4 @@
+import { rejectCategories, cancelCategories } from '@/config/reasonCategories'
 import { PersonPicker } from '@/components/domain/PersonPicker'
 import { useState } from 'react'
 import type { Reservation, RequestStatus } from '@/types'
@@ -68,8 +69,8 @@ export default function ReservationsAdminPage() {
         </QueryBoundary>
       </Card>
 
-      <ConfirmDialog open={dialog?.type === 'rechazar'} title="Rechazar reserva" message="El motivo quedará registrado y se notificará al solicitante." reasonLabel="Motivo del rechazo" confirmLabel="Rechazar" tone="danger" loading={decide.isPending} onCancel={() => setDialog(null)} onConfirm={(reason) => dialog && run(dialog.res, { action: 'rechazar', reason })} />
-      <ConfirmDialog open={dialog?.type === 'cancelar'} title="Cancelar reserva" message="La cancelación queda registrada en el historial." reasonLabel="Motivo de la cancelación" confirmLabel="Cancelar reserva" tone="danger" loading={decide.isPending} onCancel={() => setDialog(null)} onConfirm={(reason) => dialog && run(dialog.res, { action: 'cancelar', reason })} />
+      <ConfirmDialog open={dialog?.type === 'rechazar'} title="Rechazar reserva" message="El motivo quedará registrado y se notificará al solicitante." categories={rejectCategories} reasonLabel="Motivo del rechazo" confirmLabel="Rechazar" tone="danger" loading={decide.isPending} onCancel={() => setDialog(null)} onConfirm={(reason, category) => dialog && run(dialog.res, { action: 'rechazar', reason, category })} />
+      <ConfirmDialog open={dialog?.type === 'cancelar'} title="Cancelar reserva" message="La cancelación queda registrada en el historial." categories={cancelCategories} reasonLabel="Motivo de la cancelación" confirmLabel="Cancelar reserva" tone="danger" loading={decide.isPending} onCancel={() => setDialog(null)} onConfirm={(reason, category) => dialog && run(dialog.res, { action: 'cancelar', reason, category })} />
 
       <Modal open={dialog?.type === 'modificar'} title="Modificar reserva" description={dialog?.res.spaceName} onClose={() => setDialog(null)} footer={<><Button variant="ghost" onClick={() => setDialog(null)}>Volver</Button><Button loading={decide.isPending} disabled={edit.reason.trim().length < 5} onClick={() => dialog && run(dialog.res, { action: 'modificar', patch: { date: edit.date, start: edit.start, end: edit.end }, reason: edit.reason })}>Guardar</Button></>}>
         <div className="grid gap-4 sm:grid-cols-3">
