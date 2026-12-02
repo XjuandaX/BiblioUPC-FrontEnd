@@ -39,7 +39,7 @@ const academicSchema = z.object({
 })
 type Academic = z.infer<typeof academicSchema>
 
-type Step = 'cuenta' | 'academico' | 'listo'
+type Step = 'cuenta' | 'academico' | 'listo' | 'pendiente'
 
 /** Aceptación de la política de tratamiento de datos personales (obligatoria: `accept_privacy`). */
 export function Agreement({ checked, onChange, error }: { checked: boolean; onChange: (v: boolean) => void; error?: string }) {
@@ -75,12 +75,15 @@ export default function RegisterPage() {
 
   if (user) return <Navigate to={from ?? homeByRole[user.role]} replace />
 
-  /** La cuenta queda activa de inmediato: se crea y se inicia sesión con los mismos datos. */
   const send = async (extra?: Academic) => {
     setServerError('')
     const a = account.getValues()
     try {
-      await services.auth.register({ firstName: a.firstName, lastName: a.lastName, institutionalId: a.institutionalId, userType: a.userType, email: a.email, password: a.password, phone: a.phone, privacyAccepted: terms, ...(extra ?? {}) })
+      const result = await services.auth.register({ firstName: a.firstName, lastName: a.lastName, institutionalId: a.institutionalId, userType: a.userType, email: a.email, password: a.password, phone: a.phone, privacyAccepted: terms, ...(extra ?? {}) })
+      if (!result.active) {
+        setStep('pendiente')
+        return
+      }
     } catch (e) {
       setServerError(e instanceof Error ? e.message : 'No pudimos crear la cuenta. Intenta de nuevo.')
       return
@@ -129,12 +132,12 @@ export default function RegisterPage() {
       <div className="w-full max-w-xl">
         <Link to="/login" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-brand-700"><Icon name="arrow-left" size={16} /> Volver a iniciar sesión</Link>
         <div className="overflow-hidden rounded-2xl border-t-4 border-brand-700 bg-white shadow-xl">
-          {step === 'listo' ? (
+          {step === 'listo' || step === 'pendiente' ? (
             <div className="space-y-5 p-8 text-center">
               <LogoFull className="mx-auto h-14" />
               <span className="mx-auto grid size-16 place-items-center rounded-full bg-brand-50 text-brand-700"><Icon name="check-circle" size={32} /></span>
-              <h1 className="text-2xl font-extrabold">¡Tu cuenta se creó correctamente!</h1>
-              <p className="text-sm text-ink-soft">Te damos la bienvenida a BiblioUPC. Ya puedes ingresar con tu correo institucional y tu contraseña.</p>
+              <h1 className="text-2xl font-extrabold">{step === 'pendiente' ? 'Tu cuenta está pendiente de validación' : '¡Tu cuenta se creó correctamente!'}</h1>
+              <p className="text-sm text-ink-soft">{step === 'pendiente' ? 'Guardamos tu solicitud. Podrás iniciar sesión cuando el administrador valide tu cuenta institucional.' : 'Ya puedes ingresar con tu correo institucional y tu contraseña.'}</p>
               <Button to="/login" size="lg" iconRight="arrow-right">Ir a iniciar sesión</Button>
             </div>
           ) : (
@@ -179,7 +182,7 @@ export default function RegisterPage() {
                   {passwordField('password', 'Contraseña', 'new-password')}
                   {passwordField('confirm', 'Confirmar contraseña', 'new-password')}
                   <FormField label="Teléfono celular" required error={e1.phone?.message} hint="10 dígitos, empieza por 3." className="sm:col-span-2">{(p) => <Input {...p} {...account.register('phone')} invalid={p['aria-invalid']} type="tel" inputMode="tel" placeholder="300 123 4567" autoComplete="tel" />}</FormField>
-                  {userType && <p className="flex gap-2 rounded-xl bg-brand-50 p-3 text-xs text-brand-900 sm:col-span-2"><Icon name="info" size={16} className="shrink-0" /> {isStudent ? 'En el siguiente paso registras tu programa y tu semestre.' : 'Tu cuenta queda activa de inmediato y entras a BiblioUPC al terminar.'}</p>}
+                  {userType && <p className="flex gap-2 rounded-xl bg-brand-50 p-3 text-xs text-brand-900 sm:col-span-2"><Icon name="info" size={16} className="shrink-0" /> {isStudent ? 'En el siguiente paso registras tu programa y tu semestre.' : 'El administrador revisará tu solicitud antes de habilitar el acceso.'}</p>}
                   {userType && !isStudent && <Agreement checked={terms} onChange={accept} error={extraErrors.terms} />}
                 </div>
               ) : (
@@ -210,7 +213,7 @@ export default function RegisterPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {step === 'academico' ? <Button variant="ghost" icon="arrow-left" onClick={() => { setExtraErrors({}); setStep('cuenta') }}>Atrás</Button> : <span />}
                 <Button type="submit" size="lg" loading={busy} iconRight={step === 'cuenta' && (isStudent || !userType) ? 'arrow-right' : 'check'}>
-                  {step === 'cuenta' ? (isStudent || !userType ? 'Continuar' : 'Crear mi cuenta') : 'Crear mi cuenta'}
+                  {step === 'cuenta' ? (isStudent || !userType ? 'Continuar' : 'Solicitar validación') : 'Crear mi cuenta'}
                 </Button>
               </div>
               <p className="text-center text-sm text-ink-soft">¿Ya tienes una cuenta? <Link to="/login" className="font-bold text-brand-700 hover:underline">Inicia sesión</Link></p>

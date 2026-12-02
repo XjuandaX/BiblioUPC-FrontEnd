@@ -73,7 +73,13 @@ export const managementNav: NavGroup[] = [
   {
     title: 'Administración',
     items: [
-      { label: 'Usuarios y permisos', to: '/admin/usuarios', icon: 'users', roles: adminRoles },
+      {
+        label: 'Usuarios', to: '/admin/usuarios', icon: 'users', roles: adminRoles,
+        children: [
+          { label: 'Roles y permisos', to: '/admin/usuarios/roles', icon: 'key', roles: adminRoles },
+          { label: 'Validar cuentas', to: '/admin/usuarios/validar', icon: 'shield-check', roles: adminRoles },
+        ],
+      },
       { label: 'Líneas de formación', to: '/admin/lineas-formacion', icon: 'book-open', roles: adminRoles },
       // Bandeja de solicitudes de asesoría y temas (permiso `advisories.manage_advisories`).
       { label: 'Solicitudes de asesoría', to: '/admin/asesorias', icon: 'headset', roles: adminRoles },

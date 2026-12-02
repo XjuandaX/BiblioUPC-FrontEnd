@@ -15,6 +15,22 @@ interface BackendUserRole {
 }
 
 export const usersService: IUsersService = {
+  async pendingPage(query) {
+    try {
+      const { items, count } = await http.page<BackendUser>('/users/pending/', query)
+      return { items: items.map((u) => toUser(u)), count }
+    } catch (error) {
+      if (query.page === 1 && error instanceof ApiError && error.status === 404) {
+        throw new Error('La bandeja de validación aún no está disponible en el servidor.')
+      }
+      throw error
+    }
+  },
+
+  async approve(userId) {
+    await http.post(`/users/${userId}/approve/`)
+  },
+
   async lookup(search) {
     const people = await http.all<{ id: string; full_name: string; email: string }>('/users/lookup/', { search })
     return people.map((p) => ({ id: p.id, name: p.full_name, email: p.email }))

@@ -67,7 +67,7 @@ export interface IAuthService {
   /** `photo`: archivo nuevo (JPG, PNG o WEBP de hasta 5 MB) o null para quitarla. */
   updateProfile(userId: string, patch: ProfilePatch): Promise<User>
   /** Crea la cuenta con el correo institucional: queda activa de inmediato y sin rol. Después se inicia sesión. */
-  register(payload: RegistrationPayload): Promise<void>
+  register(payload: RegistrationPayload): Promise<{ active: boolean }>
   /** Registra que el usuario acepta la versión vigente de la política de datos y devuelve el perfil. */
   acceptPrivacy(): Promise<User>
 }
@@ -87,6 +87,8 @@ export interface Page<T> {
 export type StaffRole = Extract<Role, 'administrador' | 'facilitador' | 'gestor_espacios'>
 
 export interface IUsersService {
+  pendingPage(query: PageQuery): Promise<Page<User>>
+  approve(userId: string): Promise<void>
   lookup(search: string): Promise<{ id: string; name: string; email: string }[]>
   /** Todos los usuarios o, con `role`, solo quienes tienen ese rol del personal. */
   list(options?: { role?: StaffRole }): Promise<User[]>

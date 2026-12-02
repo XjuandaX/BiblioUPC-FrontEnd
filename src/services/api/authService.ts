@@ -78,28 +78,38 @@ export const authService: IAuthService = {
 
   /**
    * Registro de la comunidad (`POST /register/`, sin sesión). Solo se acepta el dominio @unicesar.edu.co; la cuenta
-   * queda activa y sin rol, y se registra la aceptación de la política de datos. Después se inicia sesión.
+   * se activa al registrarse si es estudiantil y queda pendiente de validación en los demás casos.
    */
   async register(p) {
     const student = p.userType === 'Estudiante'
-    await http.post(
-      '/register/',
-      {
-        email: p.email.trim().toLowerCase(),
-        password: p.password,
-        institutional_id: p.institutionalId.trim(),
-        first_name: p.firstName.trim(),
-        last_name: p.lastName.trim(),
-        user_type: USER_TYPE_TO_BACKEND[p.userType],
-        phone: normalizePhone(p.phone),
-        department: p.faculty ?? '',
-        faculty: p.faculty ?? '',
-        ...(p.campus ? { campus: p.campus } : {}),
-        ...(student ? { program: p.program ?? '', semester: p.semester ?? '' } : {}),
-        accept_privacy: p.privacyAccepted,
-      },
-      { auth: false },
-    )
+    const body = {
+      email: p.email.trim().toLowerCase(),
+      password: p.password,
+      institutional_id: p.institutionalId.trim(),
+      first_name: p.firstName.trim(),
+      last_name: p.lastName.trim(),
+      user_type: USER_TYPE_TO_BACKEND[p.userType],
+      phone: normalizePhone(p.phone),
+      department: p.faculty ?? '',
+      faculty: p.faculty ?? '',
+      ...(p.campus ? { campus: p.campus } : {}),
+      ...(student ? { program: p.program ?? '', semester: p.semester ?? '' } : {}),
+      accept_privacy: p.privacyAccepted,
+    }
+    if (student) {
+      const account = await http.post<BackendUser>('/register/', body, { auth: false })
+      return { active: account.is_active }
+    }
+    try {
+      const receipt = await http.post<{ status: string }>('/registration-requests/', body, { auth: false })
+      if (receipt.status !== 'pending') throw new Error('El servidor no confirmó la solicitud de validación.')
+      return { active: false }
+    } catch (error) {
+      if (error instanceof ApiError && [404, 405, 501].includes(error.status)) {
+        throw new Error('La recepción de solicitudes institucionales aún no está habilitada. Inténtalo más adelante.')
+      }
+      throw error
+    }
   },
 
   /** Cuentas anteriores al registro o cambio de versión de la política (`privacy_acceptance_required`). */
