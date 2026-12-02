@@ -198,7 +198,14 @@ async function send(url: string, opts: Options, retry = true): Promise<Response>
 async function parse<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T
   const text = await res.text()
-  const data = text ? (JSON.parse(text) as unknown) : undefined
+  let data: unknown
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      if (res.ok) throw new ApiError('El servidor devolvió una respuesta inesperada.', res.status)
+    }
+  }
   if (res.status === 429) throw new ApiError('Demasiados intentos. Espera un minuto e inténtalo de nuevo.', 429, data)
   if (!res.ok) {
     const fallback =

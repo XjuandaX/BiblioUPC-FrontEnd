@@ -7,7 +7,6 @@ import { Icon } from '@/components/ui/Icon'
 import { DataTable } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, LoadingState, QueryBoundary } from '@/components/ui/States'
-import { Segmented } from '@/components/ui/Segmented'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
@@ -18,16 +17,14 @@ import { qk, useAction, useQuery } from '@/hooks/useData'
 import { useServerPage } from '@/hooks/useServerPage'
 import { services } from '@/services'
 import { cn, initials } from '@/utils/misc'
-import { fmtDateTime } from '@/utils/dates'
 
 /**
  * RF07: asignar o retirar roles y activar o desactivar cuentas. La verificación real de permisos la hace el backend.
- * Las cuentas de la comunidad ya no se aprueban: el registro con el correo institucional las deja activas y sin rol.
  */
 export default function UsersAdminPage() {
   return (
     <>
-      <PageHeader title="Usuarios y permisos" description="Asigna el rol de Facilitador o de Gestor de espacios a tus trabajadores. La comunidad se registra sola con su correo institucional y no necesita rol." />
+      <PageHeader title="Roles y permisos" description="Asigna o retira los roles de facilitador y gestor de espacios a las cuentas administrativas validadas." />
       <UsersSection />
     </>
   )
@@ -139,9 +136,9 @@ function UsersSection() {
                   hideLabelOnMobile: true,
                   cell: (u) => (
                     <div className="flex flex-wrap gap-1.5">
-                      {positionOf(u) !== 'administrador' && <Button size="sm" variant="soft" icon="user-cog" onClick={() => open(u)}>Cambiar rol</Button>}
+                      {u.userType === 'Administrativo' && positionOf(u) !== 'administrador' && <Button size="sm" variant="soft" icon="user-cog" onClick={() => open(u)}>Cambiar rol</Button>}
                       {/* Solo a quien tiene un rol del personal: el backend no da permisos adicionales sin rol. */}
-                      {(positionOf(u) === 'facilitador' || positionOf(u) === 'gestor_espacios') && <Button size="sm" variant="ghost" icon="key" onClick={() => setExtraFor(u)}>Permisos</Button>}
+                      {u.userType === 'Administrativo' && (positionOf(u) === 'facilitador' || positionOf(u) === 'gestor_espacios') && <Button size="sm" variant="ghost" icon="key" onClick={() => setExtraFor(u)}>Permisos</Button>}
                       {u.id !== me?.id && <Button size="sm" variant={u.active ? 'dangerSoft' : 'ghost'} onClick={() => setToToggle(u)}>{u.active ? 'Desactivar' : 'Activar'}</Button>}
                     </div>
                   ),
