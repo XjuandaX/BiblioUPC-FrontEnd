@@ -78,11 +78,11 @@ export const authService: IAuthService = {
 
   /**
    * Registro de la comunidad (`POST /register/`, sin sesión). Solo se acepta el dominio @unicesar.edu.co; la cuenta
-   * queda activa y sin rol, y se registra la aceptación de la política de datos. Después se inicia sesión.
+   * se activa al registrarse si es estudiantil y queda pendiente de validación en los demás casos.
    */
   async register(p) {
     const student = p.userType === 'Estudiante'
-    await http.post(
+    const result = await http.post<BackendUser>(
       '/register/',
       {
         email: p.email.trim().toLowerCase(),
@@ -100,6 +100,7 @@ export const authService: IAuthService = {
       },
       { auth: false },
     )
+    return { active: result.is_active }
   },
 
   /** Cuentas anteriores al registro o cambio de versión de la política (`privacy_acceptance_required`). */

@@ -160,7 +160,8 @@ Las cuatro primeras van dentro de `user/AccountLayout.tsx`, que pinta las pesta�
 | `/biblioteca/tablets` | Inventario de tablets | Área **tablets** |
 | `/biblioteca/prestamos` | Préstamos de tablets | Área **tablets** |
 | `/admin/contenidos` | Contenidos del portal | Solo Administrador |
-| `/admin/usuarios` | Usuarios y permisos | Solo Administrador |
+| `/admin/usuarios/roles` | Usuarios → Roles y permisos | Solo Administrador |
+| `/admin/usuarios/validar` | Usuarios → Validar cuentas | Solo Administrador |
 | `/admin/lineas-formacion` | Líneas de formación | Solo Administrador |
 | `/admin/asesorias` | Solicitudes y temas de asesoría | Área **asesorías** |
 | `/admin/espacios` | Catálogo de espacios | Solo Administrador |
