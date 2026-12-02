@@ -5,11 +5,9 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '@/context/AuthContext'
 import { homeByRole } from '@/config/roles'
-import { mockUsers } from '@/mocks/users'
 import { LogoFull } from '@/components/layout/Logo'
 import { Icon } from '@/components/ui/Icon'
 import { Button } from '@/components/ui/Button'
-import { apiMode } from '@/config/env'
 import { FormField, Input } from '@/components/ui/FormField'
 import { institutionalEmailSchema } from '@/utils/validation'
 
@@ -19,11 +17,6 @@ const schema = z.object({
 })
 type Values = z.infer<typeof schema>
 
-/**
- * Inicio de sesión institucional (HU-05) — maqueta.
- * Valida el formulario, muestra estados de carga y error y redirige al destino.
- * No hay autenticación real: la implementación de `services.auth.signIn` la reemplaza el backend.
- */
 export default function LoginPage() {
   const { user, signIn } = useAuth()
   const navigate = useNavigate()
@@ -45,14 +38,6 @@ export default function LoginPage() {
       setServerError(e instanceof Error ? e.message : 'No pudimos iniciar sesión. Intenta de nuevo.')
     }
   })
-
-  const fillDemo = (userId: string) => {
-    const u = mockUsers.find((x) => x.id === userId)
-    if (!u) return
-    form.setValue('email', u.email, { shouldValidate: true })
-    form.setValue('password', 'demo', { shouldValidate: true })
-    setServerError('')
-  }
 
   return (
     <div className="grid min-h-screen place-items-center bg-canvas px-4 py-10">
@@ -93,17 +78,6 @@ export default function LoginPage() {
 
             <p className="text-center text-sm text-ink-soft">¿No tienes una cuenta? <Link to="/registro" className="font-bold text-brand-700 hover:underline">Regístrate aquí</Link></p>
 
-            {!apiMode && (
-              <fieldset className="rounded-xl border border-dashed border-amber-400 bg-amber-50 p-3">
-                <legend className="px-1 text-xs font-bold text-amber-800">Demostración: llenar con un usuario de ejemplo</legend>
-                <p className="mb-2 text-[11px] text-amber-900">Cualquier contraseña funciona con un correo de ejemplo. Prueba también un correo inexistente para ver el error.</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {[['u-est', 'Estudiante'], ['u-fac', 'Facilitador'], ['u-adn', 'Administrador']].map(([id, label]) => (
-                    <button key={id} type="button" onClick={() => fillDemo(id)} className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-soft hover:bg-brand-100">{label}</button>
-                  ))}
-                </div>
-              </fieldset>
-            )}
           </form>
         </div>
         <p className="mt-6 text-center text-xs text-ink-soft">© {new Date().getFullYear()} Universidad Popular del Cesar – BiblioUPC.</p>

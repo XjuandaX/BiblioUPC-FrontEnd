@@ -31,7 +31,7 @@ export interface User {
   semester?: string
   active: boolean
   phone?: string
-  /** URL de la foto de perfil (`photo` de `/me/`); en la demostración, un data URL. */
+  /** URL de la foto de perfil (`photo` de `/me/`). */
   photo?: string
   /** Sede (`campus`). */
   campus?: Campus
@@ -133,9 +133,6 @@ export interface TrainingLine {
   name: string
   description: string
   active: boolean
-  /** Solo en datos de demostración: el backend no maneja duración ni modalidad por línea. */
-  durationHours?: number
-  modality?: Modality
 }
 
 export interface TrainingRequest {
@@ -316,8 +313,6 @@ export interface Space {
   openTime: string
   closeTime: string
   status: SpaceStatus
-  /** Etiquetas que se derivan de datos del backend (p. ej. aprobación automática); no se editan. */
-  features: string[]
 }
 
 export interface ReservationEvent {
@@ -400,12 +395,11 @@ export interface ContentItem {
   title: string
   type: ContentType
   status: ContentStatus
-  location: string
   body: string
-  updatedAt: string
+  updatedAt?: string
   /** Desde cuándo se ve en el portal (HU-04). Con fecha futura queda programado. */
   publishedAt?: string | null
-  order: number
+  order?: number
 }
 
 export type Tone = 'capacitaciones' | 'asesorias' | 'espacios' | 'tablets' | 'repositorio' | 'prestamo' | 'brand'
@@ -428,32 +422,6 @@ export interface ServiceInfo {
   requiresLogin?: boolean
 }
 
-/** Servicio del portal tal como lo administra la Biblioteca (`/portal/manage/services/`, 2.1.0). */
-export interface ManagedService {
-  /** El backend lo identifica por el slug. */
-  slug: string
-  categoryId: string
-  categoryName: string
-  name: string
-  summary: string
-  description: string
-  audience: string
-  howTo: string
-  schedule: string
-  /** Ruta interna (p. ej. /espacios) o URL externa; vacía = atención presencial. */
-  accessUrl: string
-  requiresLogin: boolean
-  /** false = no aparece en el portal. */
-  published: boolean
-  /** false = aparece deshabilitado («temporalmente no disponible»). */
-  active: boolean
-}
-export interface ServiceCategoryOption {
-  id: string
-  name: string
-  slug: string
-}
-
 /** Guía de la biblioteca (HU-29): escrita, con enlace o con un PDF. */
 export interface LibraryGuide {
   id: string
@@ -474,7 +442,7 @@ export type GuideDraft = Omit<LibraryGuide, 'id' | 'file' | 'updatedAt'> & { id?
 /** Foto del carrusel de Inicio (#290). Máximo 5 publicadas, en orden. */
 export interface HomePhoto {
   id: string
-  /** URL de la imagen (o data URL en la demostración). */
+  /** URL de la imagen. */
   image: string
   /** Texto alternativo: lo lee el lector de pantalla. */
   description: string

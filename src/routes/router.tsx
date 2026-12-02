@@ -43,7 +43,6 @@ import AdvisoryAdminPage from '@/pages/admin/AdvisoryAdminPage'
 import SpacesAdminPage from '@/pages/admin/SpacesAdminPage'
 import StatisticsPage from '@/pages/admin/StatisticsPage'
 import SettingsPage from '@/pages/admin/SettingsPage'
-import PortalServicesAdminPage from '@/pages/admin/PortalServicesAdminPage'
 import GuidesAdminPage from '@/pages/admin/GuidesAdminPage'
 import HomePhotosAdminPage from '@/pages/admin/HomePhotosAdminPage'
 
@@ -138,7 +137,6 @@ export const router = createBrowserRouter([
           {
             element: <ProtectedRoute allow={canManagePortalContent} />,
             children: [
-              { path: 'admin/servicios', element: <PortalServicesAdminPage /> },
               { path: 'admin/guias', element: <GuidesAdminPage /> },
             ],
           },

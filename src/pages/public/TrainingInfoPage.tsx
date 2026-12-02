@@ -19,12 +19,12 @@ export default function TrainingInfoPage() {
       <PageHeader
         crumbs={[{ label: 'Inicio', to: '/' }, { label: 'Servicios', to: '/servicios' }, { label: 'Capacitaciones' }]}
         title={<>Capacitaciones <span className="text-capacitaciones">y formación</span></>}
-        description="Estudiantes, docentes y administrativos pueden solicitar una capacitación para su grupo, curso, semillero o dependencia y fortalecer sus competencias informacionales e investigativas."
+        description="Docentes y administrativos pueden solicitar una capacitación para su grupo, curso, semillero o dependencia y fortalecer sus competencias informacionales e investigativas."
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.7fr_1fr]">
         <Card className="border-t-4 border-t-capacitaciones">
-          <CardHeading icon="send" title="Solicitar una capacitación" subtitle="Cuéntanos qué necesitas y el equipo de la Biblioteca revisará tu solicitud." />
+          {user?.userType !== 'Estudiante' && <CardHeading icon="send" title="Solicitar una capacitación" subtitle="Cuéntanos qué necesitas y el equipo de la Biblioteca revisará tu solicitud." />}
           {user ? (
             <TrainingRequestForm />
           ) : (
@@ -46,7 +46,6 @@ export default function TrainingInfoPage() {
                       <div>
                         <h3 className="font-bold leading-tight">{l.name}</h3>
                         <p className="mt-1 text-sm text-ink-soft">{l.description}</p>
-                        {(l.durationHours || l.modality) && <p className="mt-2 text-xs font-semibold text-ink-soft">{[l.durationHours && `${l.durationHours} h`, l.modality].filter(Boolean).join(' · ')}</p>}
                       </div>
                     </div>
                   </li>

@@ -1,5 +1,5 @@
 import type { IContentService } from '../contracts'
-import type { Campus, ContentItem, ContentStatus, ContentType, HomePhoto, LibraryGuide, ManagedService, ServiceInfo, Tone } from '@/types'
+import type { Campus, ContentItem, ContentStatus, ContentType, HomePhoto, LibraryGuide, ServiceInfo, Tone } from '@/types'
 import { API_URL } from '@/config/env'
 import { absoluteUrl } from './shared'
 import { ApiError, http } from './http'
@@ -77,16 +77,15 @@ const KIND_FROM_BACKEND: Record<BackendKind, ContentType> = { NOTICE: 'Aviso', N
 const STATUS_TO_BACKEND: Record<ContentStatus, BackendStatus> = { Publicado: 'PUBLISHED', Borrador: 'DRAFT', Oculto: 'HIDDEN' }
 const STATUS_FROM_BACKEND: Record<BackendStatus, ContentStatus> = { PUBLISHED: 'Publicado', DRAFT: 'Borrador', HIDDEN: 'Oculto' }
 
-const toContentItem = (c: BackendContent, index: number): ContentItem => ({
+const toContentItem = (c: BackendContent): ContentItem => ({
   id: String(c.id ?? c.slug),
   title: c.title,
   type: KIND_FROM_BACKEND[c.content_type],
   status: STATUS_FROM_BACKEND[c.status ?? 'PUBLISHED'],
-  location: 'Portal',
   body: c.body,
-  updatedAt: (c.updated_at ?? c.published_at ?? new Date().toISOString()).slice(0, 10),
+  updatedAt: c.updated_at?.slice(0, 10),
   publishedAt: c.published_at ?? null,
-  order: c.order ?? index,
+  order: c.order,
 })
 
 const slugify = (text: string) =>
@@ -108,38 +107,6 @@ async function slugOf(id: string): Promise<string> {
 }
 
 // ---------------------------------------------------------------- administración del portal (2.1.0)
-
-interface BackendServiceWrite {
-  id: number
-  category: number
-  category_name: string
-  name: string
-  slug: string
-  summary: string
-  description: string
-  target_audience: string
-  request_method: string
-  schedule: string
-  access_url: string
-  requires_authentication: boolean
-  is_published: boolean
-  is_active: boolean
-}
-const toManagedService = (s: BackendServiceWrite): ManagedService => ({
-  slug: s.slug,
-  categoryId: String(s.category),
-  categoryName: s.category_name,
-  name: s.name,
-  summary: s.summary,
-  description: s.description,
-  audience: s.target_audience,
-  howTo: s.request_method,
-  schedule: s.schedule,
-  accessUrl: s.access_url,
-  requiresLogin: s.requires_authentication,
-  published: s.is_published,
-  active: s.is_active,
-})
 
 interface BackendGuide {
   id: number
@@ -196,7 +163,7 @@ export const contentService: IContentService = {
 
   async listPublished() {
     const list = await http.all<BackendContent>('/portal/contents/', undefined, false)
-    return list.map((c, i) => toContentItem({ ...c, status: 'PUBLISHED' }, i))
+    return list.map((c) => toContentItem({ ...c, status: 'PUBLISHED' }))
   },
 
   async moveContent(id, direction) {
@@ -217,55 +184,23 @@ export const contentService: IContentService = {
 
     if (item.id) {
       const saved = await http.patch<BackendContent>(`/portal/manage/contents/${await slugOf(item.id)}/`, body)
-      return toContentItem(saved, 0)
+      return toContentItem(saved)
     }
     body.content_type ??= 'NEWS'
     body.status ??= 'DRAFT'
     body.slug = `${slugify(item.title)}-${Date.now().toString(36)}`
-    return toContentItem(await http.post<BackendContent>('/portal/manage/contents/', body), 0)
+    return toContentItem(await http.post<BackendContent>('/portal/manage/contents/', body))
   },
 
   async setContentStatus(id, status) {
     const slug = await slugOf(id)
     const action = status === 'Publicado' ? 'publish' : status === 'Oculto' ? 'hide' : null
-    if (action) return toContentItem(await http.post<BackendContent>(`/portal/manage/contents/${slug}/${action}/`), 0)
-    return toContentItem(await http.patch<BackendContent>(`/portal/manage/contents/${slug}/`, { status: 'DRAFT' }), 0)
+    if (action) return toContentItem(await http.post<BackendContent>(`/portal/manage/contents/${slug}/${action}/`))
+    return toContentItem(await http.patch<BackendContent>(`/portal/manage/contents/${slug}/`, { status: 'DRAFT' }))
   },
 
   async removeContent(id) {
     await http.delete(`/portal/manage/contents/${await slugOf(id)}/`)
-  },
-
-  // --- Servicios del portal: `/portal/manage/services/` (por slug) y sus categorías.
-  async listManagedServices() {
-    const list = await http.all<BackendServiceWrite>('/portal/manage/services/')
-    return list.map(toManagedService)
-  },
-
-  async listServiceCategories() {
-    const list = await http.all<{ id: number; name: string; slug: string }>('/portal/manage/service-categories/')
-    return list.map((c) => ({ id: String(c.id), name: c.name, slug: c.slug }))
-  },
-
-  async saveService(s, originalSlug) {
-    const body = {
-      category: Number(s.categoryId),
-      name: s.name.trim(),
-      slug: s.slug.trim(),
-      summary: s.summary.trim(),
-      description: s.description.trim(),
-      target_audience: s.audience.trim(),
-      request_method: s.howTo.trim(),
-      schedule: s.schedule.trim(),
-      access_url: s.accessUrl.trim(),
-      requires_authentication: s.requiresLogin,
-      is_published: s.published,
-      is_active: s.active,
-    }
-    const saved = originalSlug
-      ? await http.patch<BackendServiceWrite>(`/portal/manage/services/${originalSlug}/`, body)
-      : await http.post<BackendServiceWrite>('/portal/manage/services/', body)
-    return toManagedService(saved)
   },
 
   // --- Guías de la biblioteca (HU-29)

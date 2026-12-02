@@ -1,14 +1,13 @@
 # Biblioteca UPC — Frontend
 
 Portal integrado de servicios de la Biblioteca (Biblioteca) de la Universidad Popular del Cesar.
-**Avance de frontend** (incluye las correcciones del Sprint 4 y los cambios de noviembre de 2026 por las respuestas de la bibliotecóloga), conectado al backend (Django) en lo que este ya expone; el resto usa datos de demostración.
+Los servicios usan la API Django configurada mediante `VITE_API_URL`. Define esa variable también en el entorno de compilación.
 
 ## Ejecutar
 
 ```bash
 npm install
 npm run dev       # con backend (usa .env.development → http://localhost:8000/api/v1)
-npm run dev:mock  # sin backend: todo con datos de demostración
 npm run build     # compila y verifica tipos
 ```
 
@@ -17,21 +16,17 @@ npm run build     # compila y verifica tipos
 > Los cambios de noviembre de 2026 (registro, asesorías por aprobación, QR de asistencia, tablets por horas…) necesitan el backend 2.0.0 (`main`, 0dfcded) o posterior. La calificación por el usuario y el QR desde la agenda del facilitador necesitan la 2.0.1. **Desde el 24 de noviembre el portal necesita la 2.1.0** (`main` b708755, PR #29): la capacitación y la reserva envían `accept_terms`, la foto de perfil, «Tus datos», guías, fotos de Inicio, servicios del portal y permisos adicionales. Al desplegarla: `migrate` y `python manage.py backfill_usage --refresh` una vez.
 
 1. Clonar el backend fuera de OneDrive: `git clone https://github.com/LibniT/BackEnd-Biblioteca.git C:\dev\BackEnd-Biblioteca-main` (rama `main`), crear su `.env` (`copy .env.example .env`) y levantarlo con Docker Desktop abierto: `docker compose up --build -d` → http://localhost:8000/api/docs/. Para actualizarlo: `git pull` y otra vez `docker compose up --build -d` (las migraciones se aplican solas; el servicio `jobs` corre las tareas periódicas cada 15 minutos).
-2. Cargar datos: `docker compose exec web python manage.py loaddata portal_services fixtures/advisories_demo.json fixtures/tablets_demo.json` (usuarios demo con contraseña `Demo1234!`, solo uso local: `admin.demo@`, `facilitador.demo@`, `estudiante.demo@` y `prestamos.demo@unicesar.edu.co`).
 3. (Opcional) superusuario para el admin de Django: `docker compose exec web python manage.py createsuperuser`.
 4. `npm run dev` e iniciar sesión. Las **líneas de formación** se crean desde el portal (Administración → Líneas de formación).
 5. Para HU-11: publicar el contenido `autoarchivo` (Administración → Contenidos) y escribir la URL del repositorio en Parámetros generales.
 
-**Modo mixto:** con API real: login y sesión, perfil, servicios, catálogo Koha, contenidos, servicios del portal, guías, fotos de Inicio, usuarios, roles y permisos adicionales, parámetros generales y plantillas de correo, **capacitaciones** (líneas, solicitud, gestión con nueva fecha, responsable y cierre), **autoarchivo** (guía y estado del repositorio), **asesorías**, **espacios**, **tablets**, **"Mis solicitudes"** unificado con detalle e historial, y **estadísticas** con exportación a Excel, CSV y PDF. También el **registro** con el correo institucional, la **política de datos** y la **asistencia con QR**. La campana de notificaciones también es real. Ya no queda ningún módulo con datos de ejemplo en modo API. Ver las tablas de estado más abajo.
+**Servicios conectados:** login y sesión, perfil, servicios, catálogo Koha, contenidos, servicios del portal, guías, fotos de Inicio, usuarios, roles y permisos adicionales, parámetros generales y plantillas de correo, **capacitaciones** (líneas, solicitud, gestión con nueva fecha, responsable y cierre), **autoarchivo** (guía y estado del repositorio), **asesorías**, **espacios**, **tablets**, **"Mis solicitudes"** unificado con detalle e historial, y **estadísticas** con exportación a Excel, CSV y PDF. También el **registro** con el correo institucional, la **política de datos** y la **asistencia con QR**. La campana de notificaciones también es real. Ya no queda ningún módulo con datos de ejemplo en modo API. Ver las tablas de estado más abajo.
 
 ## Stack
 
 Vite · React 19 · TypeScript · React Router · Tailwind CSS 4 · TanStack Query · react-hook-form + zod · Recharts · date-fns · lucide-react.
 
-## Demo por roles
-
-Usa el selector **“Demo: …”** de la barra superior (o `/login`) para cambiar de rol: **Visitante, Comunidad universitaria, Facilitador, Gestor de espacios y Administración de la biblioteca**.
-Los datos son ficticios y viven en memoria: se reinician al recargar.
+## Acceso institucional
 
 **Esquema de roles** (plan de roles del backend): el personal tiene tres roles y la comunidad ninguno.
 
@@ -52,24 +47,14 @@ src/
   types/       modelos de datos (contrato con el backend)
   services/
     contracts/ interfaces que la UI necesita (ISpacesService, …)
-    mock/      implementación con datos en memoria
-    api/       implementación real (modo mixto) — ver README interno
-    index.ts   ÚNICO lugar que elige mock o api
-  mocks/       datos de demostración, separados de los componentes
-  context/     AuthContext (sesión demo por rol)
+    api/       implementación API — ver README interno
+    index.ts   exporta los servicios de la API
+  context/     AuthContext (sesión institucional)
   hooks/       useData (claves de caché y mutaciones con avisos)
   components/  ui/ · layout/ · calendar/ · domain/ · upecito/ (asistente de ayuda y datos curiosos)
   pages/       public/ · user/ · facilitator/ · library/ · admin/
   routes/      router.tsx y ProtectedRoute (guardas por rol)
 ```
-
-## Conectar el backend
-
-1. Implementar cada interfaz de `src/services/contracts/index.ts` en `src/services/api/`.
-2. En `src/services/index.ts` exportar la implementación API en lugar de `mockImplementation`.
-3. Reemplazar `AuthContext`/`services.auth` por la autenticación institucional y retirar `RoleSwitcher`.
-
-Las páginas no deben cambiar. La disponibilidad pública de espacios **nunca** incluye datos del solicitante.
 
 ## Pendientes conocidos
 
@@ -84,7 +69,6 @@ Cada fila es una funcionalidad (o "variable") del sistema. **Importancia** (1 a 
 
 **Estados:** ✅ Conectada (usa la API real) · 🟡 Parcial (algo conectado, algo no) · ❌ No conectada (usa datos de demostración).
 
-> Los contratos de cada servicio están en `src/services/contracts/index.ts`; la conexión real vive en `src/services/api/` (modo mixto: lo que no está allí sale de `src/services/mock/`). Para conectar un módulo basta con implementar su servicio en `src/services/api/` y registrarlo en `src/services/api/index.ts`.
 
 ### Sprint 1 — Portal, autenticación y configuración base (HU-01 a HU-07 y HU-28)
 
@@ -164,46 +148,6 @@ Backend Release 1.0 (carpeta `BACKEND NUEVO 3`).
 
 ---
 
-## Datos de demostración existentes
-
-**Meta del proyecto:** que al finalizar el desarrollo **no exista ningún dato de demostración**: todo debe venir del backend y poder gestionarse desde la aplicación.
-
-Todos los datos de demostración viven **en memoria** (`src/services/mock/db.ts`) y se reinician al recargar la página. Con `npm run dev` (modo API) solo se usan en lo que el backend aún no tiene; con `npm run dev:mock` se usan en todo.
-
-### Datos de ejemplo (src/mocks)
-
-| Dato | Archivo | Qué contiene | Dónde se ve | Se reemplaza con |
-|---|---|---|---|---|
-| Usuarios | `mocks/users.ts` | Usuarios ficticios: estudiantes, 3 facilitadores, 1 gestor de espacios, 1 administrador, 1 de primer ingreso, y el usuario demo por rol. | Selector "Demo", chips del login (solo modo mock), listas de solicitantes, citas y reservas. | `/users/`, `/me/` (usuarios reales). |
-| Servicios del portal | `mocks/services.ts` | 4 tarjetas (capacitaciones, asesorías, espacios, tablets). | Inicio y Servicios (solo modo mock). | (**Ya conectado**: en modo API sin servicios se muestra un aviso.) |
-| Contenidos | `mocks/contents.ts` y `exampleContents` en `ContentsAdminPage.tsx` | 6 contenidos (modo mock) y 3 filas ilustrativas cuando la lista está vacía. | Gestión de contenidos. | `/portal/manage/contents/` (ya conectado). |
-| Líneas y solicitudes de capacitación | `mocks/training.ts` | 5 líneas (4 activas) y 6 solicitudes. | Capacitaciones y gestión (solo modo mock). | (**Ya conectado**: en modo API ya no se usa.) |
-| Asesorías | `mocks/advisories.ts` | 4 temas y 12 solicitudes (pendientes, aprobadas, completadas, inasistencia, rechazada y cancelada). | Asesorías, bandeja, agenda del facilitador. | Módulo de asesorías. (**Ya conectado**: en modo API ya no se usa.) |
-| Espacios y reservas | `mocks/spaces.ts` | 2 salas, 7 reservas, 1 bloqueo y la lista de propósitos. | Espacios, reservas, bloqueos, gestión. | Módulo de espacios. (**Ya conectado**: en modo API ya no se usa.) |
-| Tablets y préstamos | `mocks/tablets.ts`, `mocks/tabletLoans.ts` | 14 equipos ficticios (códigos `TAB-DEMO-###`) y 5 préstamos (uno vencido, uno por entregar, devueltos con y sin novedad). | Tablets, solicitud, entrega/devolución, vencidos. | Módulo de tablets. (**Ya conectado**: en modo API ya no se usa.) |
-| Solicitudes del usuario | `mocks/requests.ts` | 6 solicitudes del estudiante demo. | Mis solicitudes (solo modo mock). | (**Ya conectado**: `GET /me/requests/`.) |
-| Notificaciones | `mocks/notifications.ts` | 2 notificaciones del estudiante demo (el resto se genera al operar). | Campana y Notificaciones. | Módulo de notificaciones. |
-| Parámetros | `mocks/settings.ts` | Periodos, festivos, horarios y 5 plantillas de correo de ejemplo; en modo API el tiempo mínimo para cancelar se guarda solo en la sesión. | Parámetros generales. | `/config/...` y `/notifications/templates/` (ya conectados). |
-| Estadísticas | `mocks/statistics.ts` | Cifras generadas por fórmula según los filtros. | Estadísticas y gráfica del panel principal (solo modo mock). | (**Ya conectado**.) |
-| Guía de autoarchivo | `mocks/resources.ts` (`mockSelfArchiveGuide`) | Texto de ejemplo de la guía. | `/autoarchivo` (solo modo mock). | (**Ya conectado**: contenido `autoarchivo` del backend.) |
-
-### Datos y textos de demostración incrustados en el código
-
-| Dato | Dónde | Qué es | Se reemplaza con |
-|---|---|---|---|
-| Fotografía de portada | `public/hero.jpg` | Foto del campus (de un medio de prensa; falta confirmar su uso). | Imagen oficial de la Universidad. |
-| Fotografías de espacios | `components/domain/SpaceCard.tsx` | Marcador (degradado + ícono) cuando el espacio no tiene foto. | Fotos subidas por el administrador. |
-| Texto de la política de datos | `pages/public/RegisterPage.tsx`, `components/domain/PrivacyGate.tsx` | Párrafo de ejemplo de la política de tratamiento de datos y del reglamento. | Texto oficial de la Universidad. |
-| Condiciones de uso de tablets | `components/domain/TabletConditions.tsx`, `pages/user/TabletRequestPage.tsx` | Reglas de respaldo mientras la Biblioteca no publique la página `condiciones-tablets` (2.1.0); publicada, el portal muestra su texto (una condición por línea). | Página `condiciones-tablets` del portal. |
-| Datos de contacto y redes sociales | `components/layout/Footer.tsx`, `config/externalLinks.ts` | "Datos de contacto: por definir con la Biblioteca" y las URL de Facebook, Instagram y YouTube, fijas en el código. | Datos oficiales (contenido administrable) y parámetros del backend (opcional). |
-| Facultades y programas | `config/academics.ts` | Lista real, pero fija en el código. | Catálogo del backend (administrable). |
-| Horario de oficina | `config/schedule.ts` | L–V 8–12 y 14–18, sáb 8–12, fijo en el código (no sale de Parámetros generales). | Parámetros generales del backend. |
-| Roles y áreas de gestión | `config/roles.ts`, `services/api/roleMapping.ts` | Tres roles del personal: facilitador (asesorías + capacitaciones), gestor de espacios (espacios) y administrador (todo, incluidas las tablets). Los nombres anteriores del backend se traducen al rol nuevo. | `Role.code` del backend (plan de roles). |
-| Usuario demo y selector de rol | `components/layout/RoleSwitcher.tsx`, `pages/public/LoginPage.tsx` | Solo existen en modo mock. | Desaparecen con la autenticación real. |
-
----
-
-## Caché de datos y datos de muestra (modo API)
+## Caché de datos
 
 - **Caché en memoria** (`src/services/queryClient.ts`): los datos se consideran frescos 5 minutos y se conservan 10 sin uso; sin refetch al volver a la pestaña y un solo reintento (nunca ante errores 4xx). Las acciones (`useAction`) invalidan solo las consultas afectadas. Al cerrar sesión o cambiar de cuenta se cancela y vacía toda la caché (`AuthContext`). Nada se guarda en el navegador.
-- **Datos de muestra en gestión** (`src/services/api/fallback.ts`): mientras el backend no tenga inventario de tablets o préstamos, esos listados se completan con información de muestra en memoria. Los usuarios nunca se completan con muestras: el backend rechaza a quien no exista o no tenga el rol, así que los selectores de personas solo ofrecen cuentas reales. No se persiste y las operaciones sobre ella se resuelven localmente. Cuando el backend devuelve datos reales, no interviene. 

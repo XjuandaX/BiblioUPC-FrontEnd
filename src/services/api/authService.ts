@@ -1,7 +1,6 @@
 import type { IAuthService } from '../contracts'
 import type { User } from '@/types'
 import { ApiError, http, tokenStore } from './http'
-import { db } from '../mock/db'
 import { toUser, type BackendUser } from './roleMapping'
 import { sessionAccess, type Access } from './session'
 import { normalizePhone } from '@/utils/validation'
@@ -21,12 +20,7 @@ async function fetchUser(profile?: BackendUser): Promise<User> {
   const accessRequest = http.get<Access>('/me/access/')
   sessionAccess.track(accessRequest)
   const [me, access] = await Promise.all([profile ?? http.get<BackendUser>('/me/'), accessRequest])
-  const full = toUser(me, access.roles, access.is_superuser, access.permissions)
-  // Los módulos que aún usan datos de ejemplo (espacios, asesorías…) necesitan conocer al usuario de la sesión.
-  const i = db.users.findIndex((u) => u.id === full.id)
-  if (i >= 0) db.users[i] = full
-  else db.users.push(full)
-  return full
+  return toUser(me, access.roles, access.is_superuser, access.permissions)
 }
 
 export const authService: IAuthService = {
@@ -50,11 +44,6 @@ export const authService: IAuthService = {
       sessionAccess.clear()
       return null
     }
-  },
-
-  /** No aplica con el backend real: el rol lo define el backend. */
-  async signInDemo() {
-    return null
   },
 
   async signOut() {

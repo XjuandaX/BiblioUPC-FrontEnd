@@ -5,17 +5,11 @@ import { services } from '@/services'
 import { canSee } from '@/config/navigation'
 import { hasArea } from '@/config/roles'
 
-/**
- * Sesión DEMO: permite cambiar de rol para mostrar todos los paneles.
- * Cuando exista la autenticación institucional, solo cambia la implementación
- * de `services.auth` (y se retira el selector de rol); el resto de la app usa `useAuth()`.
- */
 interface AuthState {
   user: User | null
   role: Role
   loading: boolean
   signIn: (email: string, password: string) => Promise<User>
-  signInAs: (role: Role) => Promise<User | null>
   signOut: () => Promise<void>
   setUser: (u: User) => void
   can: (roles?: Role[]) => boolean
@@ -24,45 +18,23 @@ interface AuthState {
 }
 
 const Ctx = createContext<AuthState | null>(null)
-const STORAGE_KEY = 'crai.demoRole'
-
-const storeRole = (role: Role | null) => {
-  try {
-    role ? localStorage.setItem(STORAGE_KEY, role) : localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    /* almacenamiento no disponible: la demo funciona igual */
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const qc = useQueryClient()
   const lastUserId = useRef<string | null | undefined>(undefined)
 
-  const signInAs = useCallback(async (role: Role) => {
-    if (role === 'visitante') {
-      await services.auth.signOut()
-      storeRole(null)
-      setUser(null)
-      return null
-    }
-    const u = await services.auth.signInDemo(role)
-    setUser(u)
-    storeRole(u ? role : null)
-    return u
-  }, [])
-
   const signIn = useCallback(async (email: string, password: string) => {
     const u = await services.auth.signIn(email, password)
     setUser(u)
-    storeRole(u.role)
     return u
   }, [])
 
-  const signOut = useCallback(() => signInAs('visitante').then(() => undefined), [signInAs])
+  const signOut = useCallback(async () => {
+    await services.auth.signOut()
+    setUser(null)
+  }, [])
 
-  // Al recargar: recupera la sesión guardada (token del backend, o el rol de la demostración).
   useEffect(() => {
     services.auth
       .restoreSession()
@@ -90,8 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthState>(() => {
     const role = user?.role ?? 'visitante'
-    return { user, role, loading, signIn, signInAs, signOut, setUser, can: (roles) => canSee({ roles }, user), canArea: (area) => hasArea(user, area) }
-  }, [user, loading, signIn, signInAs, signOut])
+    return { user, role, loading, signIn, signOut, setUser, can: (roles) => canSee({ roles }, user), canArea: (area) => hasArea(user, area) }
+  }, [user, loading, signIn, signOut])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

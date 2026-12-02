@@ -7,7 +7,6 @@ import { cn } from '@/utils/misc'
 import { Avatar } from '@/components/ui/Avatar'
 import { Icon } from '@/components/ui/Icon'
 import { LogoFull } from './Logo'
-import { RoleSwitcher } from './RoleSwitcher'
 import { NotificationBell } from '@/components/domain/NotificationBell'
 import { useKoha } from '@/hooks/useKoha'
 
@@ -95,8 +94,6 @@ export function ManagementLayout() {
           <Icon name="x" />
         </button>
       </div>
-      {/* En pantallas pequeñas el selector de rol de demostración no cabe en la cabecera: se muestra aquí. */}
-      <RoleSwitcher className="mx-5 mb-3 block sm:hidden" />
       <nav aria-label="Gestión" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {groups.map((g) => (
           <div key={g.title}>
@@ -163,7 +160,6 @@ export function ManagementLayout() {
             <span className="block truncate text-sm font-bold text-ink">{section}</span>
           </p>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <RoleSwitcher className="hidden sm:block" />
             <NotificationBell />
             {user && (
               <Link to="/mi-espacio" aria-label="Ir a mi cuenta" className="flex items-center gap-2 rounded-xl p-1 hover:bg-tint">
