@@ -29,7 +29,7 @@ interface IconProps {
   className?: string
 }
 
-/** Resuelve íconos por nombre para poder declararlos en configuración/mocks. */
+/** Resuelve íconos por nombre para poder declararlos en configuración. */
 export function Icon({ name, size = 18, className }: IconProps) {
   const Cmp = icons[name] ?? Info
   return <Cmp size={size} className={className} aria-hidden="true" />

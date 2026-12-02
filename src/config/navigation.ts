@@ -79,11 +79,10 @@ export const managementNav: NavGroup[] = [
       { label: 'Solicitudes de asesoría', to: '/admin/asesorias', icon: 'headset', roles: adminRoles },
       {
         label: 'Portal',
-        to: '/admin/servicios',
+        to: '/admin/guias',
         icon: 'globe',
         can: (u) => canManagePortalContent(u) || canManageHomePhotos(u),
         children: [
-          { label: 'Servicios del portal', to: '/admin/servicios', icon: 'layout-grid', can: canManagePortalContent },
           { label: 'Guías', to: '/admin/guias', icon: 'book-open', can: canManagePortalContent },
           { label: 'Fotos de Inicio', to: '/admin/fotos-inicio', icon: 'image', can: canManageHomePhotos },
         ],

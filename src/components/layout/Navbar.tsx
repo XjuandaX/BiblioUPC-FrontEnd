@@ -11,7 +11,6 @@ import { toneStyles } from '@/components/ui/Card'
 import { externalLinks } from '@/config/externalLinks'
 import { Logo } from './Logo'
 import { NotificationBell } from '@/components/domain/NotificationBell'
-import { RoleSwitcher } from './RoleSwitcher'
 
 /** Menú principal al estilo de unicesar.edu.co: mayúsculas, negrita y verde institucional. */
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -64,7 +63,6 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
         </nav>
 
         <div className="flex items-center justify-self-end gap-2">
-          <RoleSwitcher className="hidden xl:block" />
           {user ? (
             <>
               <NotificationBell />
@@ -118,7 +116,6 @@ export function Navbar({ showPills = true }: { showPills?: boolean }) {
               <Icon name="log-out" />Cerrar sesión
             </button>
           )}
-          <RoleSwitcher className="block pt-2" />
         </nav>
       )}
 

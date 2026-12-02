@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useToast } from '@/components/ui/Toast'
 
-/** Claves de caché centralizadas. Al cambiar de mock a API no se modifican. */
+/** Claves de caché centralizadas. */
 export const qk = {
   services: ['services'] as const,
   contents: ['contents'] as const,

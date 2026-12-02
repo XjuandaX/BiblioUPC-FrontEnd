@@ -2,9 +2,6 @@
  * CONTRATOS DE SERVICIO
  *
  * Cada interfaz describe lo que la interfaz de usuario necesita del backend.
- * Hoy las implementa `services/mock`; cuando exista la API real, se crea la
- * implementación en `services/api` y se cambia UNA línea en `services/index.ts`.
- * Las páginas y componentes no deben cambiar.
  */
 import type {
   ActivityEntry,
@@ -27,8 +24,6 @@ import type {
   HomePhoto,
   HomePhotoDraft,
   LibraryGuide,
-  ManagedService,
-  ServiceCategoryOption,
   GeneralSettings,
   Holiday,
   ProfilePatch,
@@ -63,12 +58,10 @@ import type {
 } from '@/types'
 
 export interface IAuthService {
-  /** Sesión de demostración. La implementación real usará la autenticación institucional. */
   /** Inicio de sesión con correo y contraseña. Lanza Error con el mensaje a mostrar al usuario. */
   signIn(email: string, password: string): Promise<User>
   /** Recupera la sesión guardada al recargar la página (null si no hay). */
   restoreSession(): Promise<User | null>
-  signInDemo(role: Role): Promise<User | null>
   signOut(): Promise<void>
   /** `photo`: archivo nuevo (JPG, PNG o WEBP de hasta 5 MB) o null para quitarla. */
   updateProfile(userId: string, patch: ProfilePatch): Promise<User>
@@ -118,11 +111,6 @@ export interface IContentService {
   saveContent(item: Partial<ContentItem> & Pick<ContentItem, 'title'>): Promise<ContentItem>
   setContentStatus(id: string, status: ContentStatus): Promise<ContentItem>
   removeContent(id: string): Promise<void>
-  /** Servicios del portal (permiso `portal.manage_content`). No se borran: se ocultan o se desactivan. */
-  listManagedServices(): Promise<ManagedService[]>
-  listServiceCategories(): Promise<ServiceCategoryOption[]>
-  /** `originalSlug`: el slug con el que existe hoy (vacío = crear). */
-  saveService(service: ManagedService, originalSlug?: string): Promise<ManagedService>
   /** Guías publicadas (sin sesión). */
   listGuides(): Promise<LibraryGuide[]>
   /** Todas las guías (permiso `portal.manage_content`). */

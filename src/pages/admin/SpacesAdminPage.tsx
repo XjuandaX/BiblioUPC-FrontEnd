@@ -73,8 +73,8 @@ export default function SpacesAdminPage() {
                     <dl className="flex-1 space-y-0.5 text-xs text-ink-soft">
                       <div><dt className="sr-only">Ubicación</dt><dd className="font-semibold text-ink">{s.location || 'Espacio de la Biblioteca'}</dd></div>
                       <div className="flex gap-1"><dt>Capacidad:</dt><dd className="font-semibold">{s.capacity} personas</dd></div>
-                      <div className="flex gap-1"><dt>Hora de apertura:</dt><dd className="font-semibold">{fmtTime(s.openTime)}</dd></div>
-                      <div className="flex gap-1"><dt>Hora de cierre:</dt><dd className="font-semibold">{fmtTime(s.closeTime)}</dd></div>
+                      <div className="flex gap-1"><dt>Hora de apertura:</dt><dd className="font-semibold">{s.openTime ? fmtTime(s.openTime) : 'Sin configurar'}</dd></div>
+                      <div className="flex gap-1"><dt>Hora de cierre:</dt><dd className="font-semibold">{s.closeTime ? fmtTime(s.closeTime) : 'Sin configurar'}</dd></div>
                     </dl>
                   </div>
                 </div>

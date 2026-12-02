@@ -118,7 +118,7 @@ export function toUser(u: BackendUser, roles: string[] = u.roles ?? [], isSuperu
     signature: u.signature,
     position: u.position || undefined,
     photo: absoluteUrl(u.photo, API_URL ?? '') || undefined,
-    userType: u.user_type_display || (u.user_type ? USER_TYPE_LABEL[u.user_type] : undefined),
+    userType: (u.user_type && USER_TYPE_LABEL[u.user_type]) || u.user_type_display || undefined,
     backendRoles: roles,
     ...(permissions ? { permissions } : {}),
     institutionalId: u.institutional_id || undefined,

@@ -72,7 +72,7 @@ export default function SpacesPage() {
           <Card>
             <CardHeading
               title={space.name}
-              subtitle={`${space.location ? `${space.location} · ` : ''}horario ${fmtTime(space.openTime)} – ${fmtTime(space.closeTime)} · disponibilidad en tiempo real`}
+              subtitle={`${space.location ? `${space.location} · ` : ''}${space.openTime && space.closeTime ? `${fmtTime(space.openTime)} – ${fmtTime(space.closeTime)}` : 'Horario sin configurar'} · disponibilidad en tiempo real`}
               action={
                 <div className="flex flex-wrap items-center gap-2">
                   <Segmented label="Tipo de vista" value={view} onChange={setView} options={[{ value: 'semana', label: 'Semanal' }, { value: 'mes', label: 'Mensual' }]} />

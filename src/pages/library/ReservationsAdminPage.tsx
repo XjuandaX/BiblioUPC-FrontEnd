@@ -17,7 +17,7 @@ import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
 import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
-import { spacePurposes } from '@/mocks/spaces'
+import { spacePurposes } from '@/config/spacePurposes'
 import { fmt, fmtDateTime, fmtShort, fmtTime, today } from '@/utils/dates'
 
 type Dialog = { type: 'rechazar' | 'cancelar' | 'modificar' | 'detalle'; res: Reservation } | null

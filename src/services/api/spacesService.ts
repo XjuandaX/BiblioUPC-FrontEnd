@@ -48,11 +48,10 @@ const toSpace = (s: BackendSpace): Space => {
     description: s.description,
     capacity: s.capacity,
     photo: absoluteUrl(s.photo, API_URL ?? ""),
-    openTime: opens[0] ?? '08:00',
-    closeTime: closes[closes.length - 1] ?? '18:00',
+    openTime: opens[0] ?? '',
+    closeTime: closes.at(-1) ?? '',
     status: STATUS_FROM_BACKEND[s.status ?? 'ACTIVE'] ?? 'Activo',
     // Toda reserva queda Pendiente hasta que la aprueba el gestor de espacios (ya no hay aprobación automática).
-    features: [],
   }
 }
 

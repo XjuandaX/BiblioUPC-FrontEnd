@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { Modality, TrainingRequest, TrainingRequestPayload } from '@/types'
+import { Upecito } from '@/components/upecito/Upecito'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField'
@@ -35,7 +36,19 @@ type Values = z.input<typeof schema>
 /** RF10: formulario de solicitud de capacitación (con su confirmación). Envía un TrainingRequestPayload (JSON) al servicio. */
 export function TrainingRequestForm({ showCancel }: { showCancel?: boolean }) {
   const { user } = useAuth()
-  // Las capacitaciones las piden estudiantes, docentes y administrativos; el administrativo la pide para su dependencia.
+  if (user?.userType === 'Estudiante') {
+    return (
+      <div className="flex flex-wrap items-center gap-4 rounded-xl bg-tint p-4">
+        <Upecito expression="pensando" className="w-20" label="Upecito" />
+        <p className="min-w-48 flex-1">Tu cuenta de estudiante no tiene acceso a las solicitudes de capacitación. Un docente o administrativo puede solicitar una para tu grupo.</p>
+      </div>
+    )
+  }
+  return <RequestFields showCancel={showCancel} />
+}
+
+function RequestFields({ showCancel }: { showCancel?: boolean }) {
+  const { user } = useAuth()
   const administrative = isAdministrative(user)
   const [done, setDone] = useState<TrainingRequest | null>(null)
   const rules = useRules()

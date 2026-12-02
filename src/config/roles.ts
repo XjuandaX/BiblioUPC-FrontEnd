@@ -51,7 +51,7 @@ export const canManageParameters = (user: Pick<User, 'role' | 'permissions'> | n
 const hasPermission = (user: Pick<User, 'role' | 'permissions'> | null | undefined, code: string) =>
   !!user && (user.permissions ? user.permissions.includes(code) : user.role === 'administrador')
 
-/** Servicios del portal y guías (permiso `portal.manage_content`, «novedades»). */
+/** Guías (permiso `portal.manage_content`, «novedades»). */
 export const canManagePortalContent = (user: Pick<User, 'role' | 'permissions'> | null | undefined) => hasPermission(user, 'portal.manage_content')
 /** Fotos del carrusel de Inicio (permiso `portal.manage_home_photos`). */
 export const canManageHomePhotos = (user: Pick<User, 'role' | 'permissions'> | null | undefined) => hasPermission(user, 'portal.manage_home_photos')
@@ -61,7 +61,7 @@ export const canManagePortal = (user: Pick<User, 'role' | 'permissions'> | null 
 
 /** Permisos que se pueden dar por persona, además de los de su rol (`/users/{id}/permissions/`). */
 export const extraPermissionOptions: { code: ExtraPermission; label: string; help: string }[] = [
-  { code: 'portal.manage_content', label: 'Novedades y contenidos del portal', help: 'Servicios del portal y guías de la biblioteca.' },
+  { code: 'portal.manage_content', label: 'Novedades y contenidos del portal', help: 'Guías de la biblioteca.' },
   { code: 'portal.manage_home_photos', label: 'Fotos de Inicio', help: 'Las imágenes del carrusel de la portada.' },
   { code: 'system_config.manage_parameters', label: 'Parámetros generales', help: 'Plazos, horarios, festivos, límites y correo institucional.' },
 ]

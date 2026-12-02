@@ -18,7 +18,7 @@ import { useAuth } from '@/context/AuthContext'
 import { qk, useAction, useQuery } from '@/hooks/useData'
 import { services } from '@/services'
 import { SPACE_SLOTS, slotKey } from '@/config/schedule'
-import { spacePurposes } from '@/mocks/spaces'
+import { spacePurposes } from '@/config/spacePurposes'
 import { fmt, fmtTime, mondayOf, today } from '@/utils/dates'
 import { canReserveSpaces, cn, errorCodeOf } from '@/utils/misc'
 
@@ -139,7 +139,7 @@ export default function ReservePage() {
         </Card>
 
         <Card data-upecito="horario">
-          <CardHeading title="2. Fecha y horario" subtitle={space ? `${space.name} · funciona de ${fmtTime(space.openTime)} a ${fmtTime(space.closeTime)}` : undefined} />
+          <CardHeading title="2. Fecha y horario" subtitle={space ? `${space.name} · ${space.openTime && space.closeTime ? `${fmtTime(space.openTime)} – ${fmtTime(space.closeTime)}` : 'Horario sin configurar'}` : undefined} />
           <FormField label="Fecha" className="max-w-xs">
             {(p) => <Input {...p} type="date" min={today()} value={date} onChange={(e) => { setDate(e.target.value); setSlot('') }} />}
           </FormField>
